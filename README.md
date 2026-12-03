@@ -4,8 +4,8 @@
 > **共享副本 · Shared copy（2026-12-03）**：这一版截至 2026-11-25；去掉了「Loop City · 3 张量场底图」、「Loop City 真实地图（底图）」和「VR · Quest 3S」三个 app。毛线带第 17 步选好地块后保存为地块文件、GeoJSON 或 DXF。
 > This copy is the version of 25 Nov 2026 without three apps: Loop City step 3 (base for the tensor field), Loop City on the real map, and VR. The wool's step 17 ends by saving the parcels (parcel file, GeoJSON, DXF).
 >
-> **另加 · Added（2026-12-03）**：`incubator/special-parcel-test/` 是 FORM / ASSEMBLY（[HaoWang310/Special-Parcel-Test](https://github.com/HaoWang310/Special-Parcel-Test) 截至 2026-11-20 的 `84491af`）的文件，不带提交记录；目录里有它的卡片。
-> `incubator/special-parcel-test/` holds the files of FORM / ASSEMBLY (Special-Parcel-Test at `84491af`, 20 Nov 2026), without its history; it has a card in the catalogue.
+> **另加 · Added（2026-12-03）**：`incubator/special-parcel-test/` 是 FORM / ASSEMBLY（原库 Special-Parcel-Test 截至 2026-11-20 的 `84491af`，原库已于 2026-12-03 删除）的文件，不带提交记录；目录里有它的卡片。
+> `incubator/special-parcel-test/` holds the files of FORM / ASSEMBLY (Special-Parcel-Test at `84491af`, 20 Nov 2026; that repository was deleted on 3 Dec 2026), without its history; it has a card in the catalogue.
 >
 > **另加 · Added（2026-12-03）**：`incubator/stepback-tower-studio/` 是 [HaoWang310/stepback-tower-studio](https://github.com/HaoWang310/stepback-tower-studio) 截至 2026-11-27（`15eff61`）的文件，不带提交记录；里面有三个 app，目录里两张卡片：STEPBACK 多塔生长工作室，和极小曲面目录（从它进入单体塔楼生成器）。
 > `incubator/stepback-tower-studio/` holds the files of stepback-tower-studio at `15eff61` (27 Nov 2026), without its history: three apps, two catalogue cards (STEPBACK, and the minimal surface catalogue, which leads to the unit tower generator).
