@@ -576,6 +576,42 @@
           "#langSw"
         ]
       }
+    },
+    {
+      "id": "special-parcel-test",
+      "href": "incubator/special-parcel-test/",
+      "cover": {
+        "zh": "assets/catalogue/special-parcel-test-zh.webp",
+        "en": "assets/catalogue/special-parcel-test.webp"
+      },
+      "status": "incubating",
+      "title": {
+        "zh": "FORM / ASSEMBLY · 特殊地块",
+        "en": "FORM / ASSEMBLY · Special parcel"
+      },
+      "short": {
+        "zh": "特殊地块",
+        "en": "Special parcel"
+      },
+      "desc": {
+        "zh": "2100 年伦敦以水为本的生产性城市：由 Rhino 模型 2.3dm 读出的场地、道路与水，地块与农田，建筑与两座塔楼，以及一体的结构；可在三维中查看，含真实日照与风的气候模式。",
+        "en": "A water-informed, productive London for 2100: the site, roads and water read from the Rhino model 2.3dm, the plots and farmland, the buildings and two towers, and the structure as one body; viewed in 3D, with a climate mode from real sun and wind."
+      },
+      "tags": [
+        {
+          "zh": "Rhino 模型",
+          "en": "Rhino model"
+        },
+        {
+          "zh": "生产性城市",
+          "en": "Productive city"
+        },
+        {
+          "zh": "水",
+          "en": "Water"
+        }
+      ],
+      "owner": "HaoWang310"
     }
   ],
   "parked": [
