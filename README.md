@@ -3,6 +3,9 @@
 
 > **共享副本 · Shared copy（2026-12-03）**：这一版截至 2026-11-25；去掉了「Loop City · 3 张量场底图」、「Loop City 真实地图（底图）」和「VR · Quest 3S」三个 app。毛线带第 17 步选好地块后保存为地块文件、GeoJSON 或 DXF。
 > This copy is the version of 25 Nov 2026 without three apps: Loop City step 3 (base for the tensor field), Loop City on the real map, and VR. The wool's step 17 ends by saving the parcels (parcel file, GeoJSON, DXF).
+>
+> **另加 · Added（2026-12-03）**：`incubator/special-parcel-test/` 是 FORM / ASSEMBLY（[HaoWang310/Special-Parcel-Test](https://github.com/HaoWang310/Special-Parcel-Test) 截至 2026-11-20 的 `84491af`）的文件，不带提交记录；目录里有它的卡片。
+> `incubator/special-parcel-test/` holds the files of FORM / ASSEMBLY (Special-Parcel-Test at `84491af`, 20 Nov 2026), without its history; it has a card in the catalogue.
 
 一个在统一地图工作空间中，从伦敦全域逐级生成城市路网的设计软件：
 
