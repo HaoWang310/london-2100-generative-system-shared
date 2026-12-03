@@ -3,7 +3,7 @@
 // needs: npm i playwright-core, and Chrome (set CHROME=/path/to/chrome if it is not /usr/bin/google-chrome)
 import { chromium } from 'playwright-core';
 import fs from 'fs';
-const URL_ = process.argv[2] || 'https://haowang310.github.io/london-2100-generative-system/incubator/tensor-studio/';
+const URL_ = process.argv[2] || 'https://haowang310.github.io/london-2100-generative-system-shared/incubator/tensor-studio/';
 const OUT = process.argv[3] || 'data/station-p2.scene.json';
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 1400, height: 900 } });

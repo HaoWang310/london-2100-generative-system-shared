@@ -1,6 +1,6 @@
 # London 2100 · VR / MR
 
-在线：https://haowang310.github.io/london-2100-generative-system/incubator/vr/
+在线：https://haowang310.github.io/london-2100-generative-system-shared/incubator/vr/
 
 London 2100 生成式城市系统的 VR / MR 设计文件夹，目标设备是 **Meta Quest 3S**。用 Quest 自带浏览器打开即可（WebXR），不需要安装 app。
 
@@ -213,7 +213,7 @@ London 2100 生成式城市系统的 VR / MR 设计文件夹，目标设备是 *
 
 ## 从伦敦地图进入 VR（v0.4 起）
 
-打开 **`map.html`**：https://haowang310.github.io/london-2100-generative-system/incubator/vr/map.html
+打开 **`map.html`**：https://haowang310.github.io/london-2100-generative-system-shared/incubator/vr/map.html
 
 **打开就直接是 VR 界面**（默认是上面的移动加载；地图在后台加载），方便反复检查：
 - `map.html?at=51.5007,-0.1246,16`：指定位置（纬度、经度、缩放）

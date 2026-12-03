@@ -29,7 +29,7 @@ git push -u origin module/04-tensor-roads/streamline-step
 ## 孵化区 `incubator/`
 
 已经做好的独立 app 可以**原样**放进 `incubator/<app 名>/`，保留自己的 `index.html`，部署后可以在
-`https://haowang310.github.io/london-2100-generative-system/incubator/<app 名>/` 单独访问。
+`https://haowang310.github.io/london-2100-generative-system-shared/incubator/<app 名>/` 单独访问。
 它不需要遵守模块接口；准备融合时，再为它写一个 `modules/NN-xxx/` 适配模块。
 
 融合有两种方式：把算法原样放进模块的 `legacy/`（与孵化区各自独立）；或者像 `01-growth-simulator` 那样**直连**——

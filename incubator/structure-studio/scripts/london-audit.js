@@ -1,5 +1,5 @@
 // 结构工作室 · 伦敦全域检查（v0.9.32）
-// 用法：在线上 google-map-live 页面（https://haowang310.github.io/london-2100-generative-system/incubator/google-map-live/）的控制台里粘贴运行；
+// 用法：在线上 google-map-live 页面（https://haowang310.github.io/london-2100-generative-system-shared/incubator/google-map-live/）的控制台里粘贴运行；
 // 结果在 window.__AUDIT.res（每块地 7 组参数），进度在 window.__AUDIT.log，全部跑完 window.__AUDIT.done = true（约 12 分钟）。
 // 每块地按真实流程：伦敦地图（OSM 街道、水面、大建筑、OS Terrain 50）→ 张量场工作室生成路网 → 结构工作室第 2–6 步，记录：
 //   badPlates（节点板外圈打结）、wedge23（三层坡顶收尖没做成曲线）、joinMoved、塔座 hangIn / hangOut（板边沿法向外 4 m 下面没有板，

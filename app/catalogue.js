@@ -178,7 +178,7 @@ export function createCatalogue(root, { onOpenWorkspace, onOpenApp } = {}) {
   }
 
   function slot(i) {
-    return h('a', { class: 'cat-card cat-slot', href: 'https://github.com/HaoWang310/london-2100-generative-system/tree/main/incubator',
+    return h('a', { class: 'cat-card cat-slot', href: 'https://github.com/HaoWang310/london-2100-generative-system-shared/tree/main/incubator',
       target: '_blank', rel: 'noopener', style: `--i:${i}` },
       h('div', { class: 'cat-cover' }, h('div', { class: 'cat-plus', 'aria-hidden': 'true' }, '+')),
       h('div', { class: 'cat-body' },

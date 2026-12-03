@@ -1,6 +1,6 @@
 # Tensor Studio · 张量场工作室
 
-在线：https://haowang310.github.io/london-2100-generative-system/incubator/tensor-studio/
+在线：https://haowang310.github.io/london-2100-generative-system-shared/incubator/tensor-studio/
 
 由等高线、全年风场与吸引点叠加成张量场，从锚点生长道路（v8 引擎，苹果风格界面）。
 界面与伦敦地图（google-map-live）统一：**左侧浮动控制面板**（参数、预设、高级参数，可收起），**右侧显示面板**（模式、场分析、张量场、道路、显示开关、浅色 / 深色、暂停与显示结果）。平面图自动适配两块面板之间的区域。
