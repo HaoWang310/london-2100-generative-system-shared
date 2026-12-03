@@ -2742,7 +2742,7 @@ const bdStage = () => ({ 21: 'bands', 22: 'integrated' }[S.step] || 'final');
 STEP_LAYERS[21] = { towns: 1, roads: 1, rail: 1, threads: 1, edge: 1, bdband: 1 }; STEP_LAYERS[22] = { towns: 1, roads: 1, rail: 1, bdband: 1 };
 STEP_LAYERS[23] = { towns: 1, roads: 1, rail: 1, bdband: 1 }; STEP_LAYERS[24] = { towns: 1, roads: 1, rail: 1, bdband: 1 }; STEP_LAYERS[25] = { rail: 1, bduse: 1, bdtown: 1, bdband: 1 };
 STEP_LAYERS[26] = { rail: 1, bduse: 1, bdtown: 1, bdroad: 1, bdex: 1 }; STEP_LAYERS[27] = { rail: 1, bduse: 1, bdtown: 1, bdroad: 1, bdex: 1, bdpick: 1 };
-STEP_HINT[27] = 'The last step, always at true road widths: the parcels that go on to the tensor field. Click an urban parcel, shift-click for more, double-click to open them in the base for the tensor field. Parks can be taken with them and stay parks. Farming and protected land is not taken.';
+STEP_HINT[27] = 'The last step, always at true road widths: the parcels that go on to the tensor field. Click an urban parcel, shift-click for more, then save them as a parcel file, GeoJSON or DXF. Parks can be taken with them and stay parks. Farming and protected land is not taken.';
 const bdOp = k => (V.op[k] === undefined ? 100 : V.op[k]) / 100;
 STEP_HINT[21] = 'The relaxed wool read as one mass: every thread is a band, wider where more threads run together, and where bands meet the corner is rounded. The band is the road; its two edges are the double line.';
 STEP_HINT[22] = 'The same mass with the existing roads and the cell edge in it. A new band that runs beside an existing road, in its direction, is pulled onto it, so the two merge.';
@@ -3346,14 +3346,14 @@ function bdNums() {
     'Charcoal boundary, grey-brown roads': '炭黑边界，灰棕道路', 'Grey-brown': '灰棕色系', 'Grey, red, blue, brown': '灰、红、蓝、棕',
     'Parcels by use': '地块用途', 'Built-up area today': '现状建成区', 'Network mass (bands)': '路网团块（带）', 'Roads at their widths, by class': '按等级和宽度绘制的道路', 'Existing roads: centre line and number': '现有道路：中心线与编号', 'Parcels taken': '已选取的地块',
     'Save GeoJSON': '保存 GeoJSON',
-    'Click an urban parcel: it turns red and the map closes in. Shift-click for more. Double-click one to open them all in the base for the tensor field. Parks can be taken too: they are carried along and stay parks. Farming and protected land is not taken.': '点击一个城市地块：它变为红色，地图随之拉近。按住 Shift 点击可多选。双击其中一个，即可在张量场底图中打开全部所选地块。公园也可一并选取：它们随地块一起传递，并保持为公园。农业用地和受保护用地不可选取。',
+    'Click an urban parcel: it turns red and the map closes in. Shift-click for more. Save them as a parcel file, GeoJSON or DXF. Parks can be taken too: they are carried along and stay parks. Farming and protected land is not taken.': '点击一个城市地块：它变为红色，地图随之拉近。按住 Shift 点击可多选。可保存为地块文件、GeoJSON 或 DXF。公园也可一并选取：它们随地块一起传递，并保持为公园。农业用地和受保护用地不可选取。',
     'The relaxed wool read as one mass: every thread is a band, wider where more threads run together, and where bands meet the corner is rounded. The band is the road; its two edges are the double line.': '松弛后的毛线被读作一个整体：每根线是一条带，多根线并行处更宽，带与带相交处转角被倒圆。带即道路，其两条边线即双线。',
     'The same mass with the existing roads and the cell edge in it. A new band that runs beside an existing road, in its direction, is pulled onto it, so the two merge.': '同一团块，加入现有道路和单元边界。与现有道路并行且方向一致的新带被拉到该道路上，两者合而为一。',
     'Fine tuning: wide masses where many bands meet are rebuilt as the roads that run through them, blocks too narrow to be parcels are closed, and every open end is carried straight on to the next road.': '微调：多条带交汇形成的宽团块被重建为穿过其中的道路，过窄而不能成为地块的街区被闭合，每个断头都沿直线延伸至下一条道路。',
     'Small blocks that sit next to each other are merged into bigger parcels. Never across an existing road or the cell edge.': '相邻的小街区合并为更大的地块。绝不跨越现有道路或单元边界。',
     'The parcels by use, read from the growth result: urban where over half is built, farming where over half is farming, a park where the parcel is small, kept open inside a protected landscape. Built-up area today on top.': '由增长结果读出的地块用途：过半为建设用地则为城市地块，过半为农业则为农业地块，小地块为公园，位于受保护景观内则保持开敞。现状建成区叠加在上。',
     'The road hierarchy in four classes, at true widths. The cell edge is the boundary highway. Every existing road keeps one class from end to end, and a whole existing road is raised before a new road is made. On the right, draw the roads wider than true to read them from afar.': '道路分为四个等级，按真实宽度绘制。单元边界即边界高速路。每条现有道路从头到尾保持同一等级，并且先整条提升现有道路，再新建道路。右侧可将道路加宽绘制，便于远观。',
-    'The last step, always at true road widths: the parcels that go on to the tensor field. Click an urban parcel, shift-click for more, double-click to open them in the base for the tensor field. Parks can be taken with them and stay parks. Farming and protected land is not taken.': '最后一步，始终按道路真实宽度：选取进入张量场的地块。点击一个城市地块，按住 Shift 点击可多选，双击即可在张量场底图中打开。公园可一并选取并保持为公园。农业用地和受保护用地不可选取。',
+    'The last step, always at true road widths: the parcels that go on to the tensor field. Click an urban parcel, shift-click for more, then save them as a parcel file, GeoJSON or DXF. Parks can be taken with them and stay parks. Farming and protected land is not taken.': '最后一步，始终按道路真实宽度：选取进入张量场的地块。点击一个城市地块，按住 Shift 点击可多选，再保存为地块文件、GeoJSON 或 DXF。公园可一并选取并保持为公园。农业用地和受保护用地不可选取。',
     'the wool as bands: wider where more threads run together': '毛线读作带：多根线并行处更宽', 'main roads: the bands, the existing roads and the cell edge': '主干路：带、现有道路和单元边界',
     'urban parcels (over half built in the growth result)': '城市地块（增长结果中过半为建设用地）', 'farming parcels (over half farming in the growth result)': '农业地块（增长结果中过半为农业）', 'protected landscape, kept open': '受保护景观，保持开敞',
     'left open (no use in the growth result)': '留空（增长结果中无用途）', 'main roads (bands)': '主干路（带）', 'centre line and number: the road exists today, one class from end to end': '中心线与编号：该道路现已存在，全程同一等级',
@@ -3375,8 +3375,8 @@ function bdNums() {
     [/^2 primary road: (\d+) m$/, '2 一级道路：$1 米'], [/^2 primary road: (\d+) m, drawn ([\d.]+) times wider$/, '2 一级道路：$1 米，按 $2 倍加宽绘制'],
     [/^3 A road: (\d+) m$/, '3 A 级道路：$1 米'], [/^3 A road: (\d+) m, drawn ([\d.]+) times wider$/, '3 A 级道路：$1 米，按 $2 倍加宽绘制'],
     [/^4 B road: (\d+) to (\d+) m$/, '4 B 级道路：$1 至 $2 米'], [/^4 B road: (\d+) to (\d+) m, drawn ([\d.]+) times wider$/, '4 B 级道路：$1 至 $2 米，按 $3 倍加宽绘制'],
-    [/^Taken: (\d+) urban parcels? and (\d+) parks? \(parks stay parks\)\. Shift-click for more, double-click to open them\.$/, '已选取：$1 个城市地块和 $2 个公园（公园保持为公园）。按住 Shift 点击可多选，双击打开。'],
-    [/^Taken: (\d+) urban parcels?\. Shift-click for more, double-click to open them\.$/, '已选取：$1 个城市地块。按住 Shift 点击可多选，双击打开。'], [/^(C\d+\.\d+) \(park\)$/, '$1（公园）']];
+    [/^Taken: (\d+) urban parcels? and (\d+) parks? \(parks stay parks\)\. Shift-click for more\.$/, '已选取：$1 个城市地块和 $2 个公园（公园保持为公园）。按住 Shift 点击可多选。'],
+    [/^Taken: (\d+) urban parcels?\. Shift-click for more\.$/, '已选取：$1 个城市地块。按住 Shift 点击可多选。'], [/^(C\d+\.\d+) \(park\)$/, '$1（公园）']];
   (function reg(n) {                              // the page's dictionary may not be there yet: wait for it, then translate what is already on the page
     if (!window.__ZH || !window.__ZH_RX) { if (n < 200) setTimeout(() => reg(n + 1), 150); return; }      // the builder lets the page's language part show its dictionary as window.__ZH
     try { Object.assign(window.__ZH, zh, zh2); for (const q of rx2) window.__ZH_RX.push(q); if (typeof LANG !== 'undefined' && LANG === 'zh' && window.__zhWalk) window.__zhWalk(document.body); } catch (e) { console.error(e); }
@@ -3414,10 +3414,10 @@ function bdNums() {
         cb.addEventListener('change', () => { S.layers[k] = cb.checked; legend(); schedule(); }); sl.addEventListener('input', () => { V.op[k] = +sl.value; saveLook(); schedule(); }); } }
     const ex = $('hint');
     if (ex) { const d = document.createElement('div'); d.id = 'bdExtract'; d.hidden = true;
-      d.innerHTML = `<p class="hint">Click an urban parcel: it turns red and the map closes in. Shift-click for more. Double-click one to open them all in the base for the tensor field. Parks can be taken too: they are carried along and stay parks. Farming and protected land is not taken.</p>`
-        + `<div class="btns"><button class="btn" id="bdSend" style="border-color:#FFD84A;color:#FFD84A">Open in the base for the tensor field</button><button class="btn" id="bdPkg">Save the parcels (file)</button><button class="btn" id="bdGeo">Save GeoJSON</button><button class="btn" id="bdDxf">Save DXF (Rhino)</button><button class="btn" id="bdClear">Clear</button></div>`;
+      d.innerHTML = `<p class="hint">Click an urban parcel: it turns red and the map closes in. Shift-click for more. Save them as a parcel file, GeoJSON or DXF. Parks can be taken too: they are carried along and stay parks. Farming and protected land is not taken.</p>`
+        + `<div class="btns"><button class="btn" id="bdPkg">Save the parcels (file)</button><button class="btn" id="bdGeo">Save GeoJSON</button><button class="btn" id="bdDxf">Save DXF (Rhino)</button><button class="btn" id="bdClear">Clear</button></div>`;
       ex.parentNode.insertBefore(d, ex.nextSibling);
-      $('bdSend').onclick = () => bdSend(); $('bdPkg').onclick = () => bdSavePkg(); $('bdGeo').onclick = () => bdSaveGeo(); $('bdDxf').onclick = () => bdSaveDxf(); $('bdClear').onclick = () => { BP.sel = new Map(); nums(); schedule(); }; } }
+      $('bdPkg').onclick = () => bdSavePkg(); $('bdGeo').onclick = () => bdSaveGeo(); $('bdDxf').onclick = () => bdSaveDxf(); $('bdClear').onclick = () => { BP.sel = new Map(); nums(); schedule(); }; } }
   window.BD_OPPW = BD.p.oppw;
   const netSync = () => document.querySelectorAll('#bdNet [data-net]').forEach(b => b.classList.toggle('on', (b.dataset.net === 'opp') === !!OPP));
   document.querySelectorAll('#bdNet [data-net]').forEach(b => b.onclick = () => { OPP = b.dataset.net === 'opp'; netSync(); rebuildNet(); buttons(); }); netSync();
@@ -3856,7 +3856,7 @@ function bpData(t) {                             // one parcel as the roads leav
 }
 function bpList() { bpFresh(); return [...BP.sel.values()]; }
 
-// ---------------------------------------------------------------- picking: click one, shift-click for more, double-click to open them
+// ---------------------------------------------------------------- picking: click one, shift-click for more
 function bdPickAt(px, py, add, dbl) {
   bpFresh(); clearTimeout(BP.wait); clearTimeout(BP.zoomT);
   const R = BD.res; if (!R) { setStatus('The network is not traced yet.'); return; }
@@ -3864,14 +3864,14 @@ function bdPickAt(px, py, add, dbl) {
   if (!t || !u) { if (!add && !dbl && BP.sel.size) { BP.sel = new Map(); nums(); schedule(); } return; }
   if (u !== 1 && u !== 3) { setStatus(BP_NO[u] || 'This parcel is not taken for the tensor field.'); return; }
   const take = () => { if (!BP.sel.has(t)) { const d = bpData(t); if (d) BP.sel.set(t, d); } return BP.sel.get(t); };
-  if (dbl) { take(); nums(); schedule(); bdSend(); return; }
+  if (dbl) { take(); nums(); schedule(); return; }   // (shared copy) the base for the tensor field is not in this copy
   if (add) { if (BP.sel.has(t)) BP.sel.delete(t); else take(); }
   else if (BP.sel.size > 1 && BP.sel.has(t)) {    // perhaps the first half of a double-click: wait before keeping only this one
     const d = BP.sel.get(t);
     BP.wait = setTimeout(() => { BP.sel = new Map([[t, d]]); nums(); schedule(); pickZoom(d); }, PICK.DELAY); return;
   } else { const d = BP.sel.get(t) || bpData(t); if (!d) return; BP.sel = new Map([[t, d]]); BP.zoomT = setTimeout(() => pickZoom(d), PICK.DELAY); }
   const L = [...BP.sel.values()], nu = L.filter(d => d.use === 'urban').length, np = L.length - nu;
-  setStatus(L.length ? `Taken: ${nu} urban parcel${nu === 1 ? '' : 's'}${np ? ` and ${np} park${np === 1 ? '' : 's'} (parks stay parks)` : ''}. Shift-click for more, double-click to open them.` : 'Nothing taken.');
+  setStatus(L.length ? `Taken: ${nu} urban parcel${nu === 1 ? '' : 's'}${np ? ` and ${np} park${np === 1 ? '' : 's'} (parks stay parks)` : ''}. Shift-click for more.` : 'Nothing taken.');
   nums(); schedule();
 }
 function bdPickHover(e) {                        // the parcel under the pointer shows its outline before the click

@@ -1,6 +1,9 @@
 # London 2100 — Multi-Scale Generative Urban System
 # 伦敦 2100 · 多尺度参数化城市生成系统
 
+> **共享副本 · Shared copy（2026-12-03）**：这一版截至 2026-11-25；去掉了「Loop City · 3 张量场底图」、「Loop City 真实地图（底图）」和「VR · Quest 3S」三个 app。毛线带第 17 步选好地块后保存为地块文件、GeoJSON 或 DXF。
+> This copy is the version of 25 Nov 2026 without three apps: Loop City step 3 (base for the tensor field), Loop City on the real map, and VR. The wool's step 17 ends by saving the parcels (parcel file, GeoJSON, DXF).
+
 一个在统一地图工作空间中，从伦敦全域逐级生成城市路网的设计软件：
 
 ```

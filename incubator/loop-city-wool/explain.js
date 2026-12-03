@@ -137,7 +137,7 @@
         prm: [[T('No place further from a primary road than', '离一级道路不超过'), f(bp('r2'), 2) + ' km', 'bd_r2'], [T('No place further from an A road than', '离 A 级道路不超过'), f(bp('r3'), 2) + ' km', 'bd_r3'], [T('Existing roads first', '现有道路优先'), bp('exfirst') ? T('yes', '是') : T('no', '否'), 'bd_exfirst']],
         res: o2 ? [[o2['new roads'], T('new primary roads', '条新一级道路')], [o3 ? o3['new roads'] : 0, T('new A roads', '条新 A 级道路')], [o2.raised.length + (o3 ? o3.raised.length : 0), T('existing roads raised whole', '条现有道路整条提升')], [o2['land within reach %'] + ' %', T('of the land near a primary road', '用地在一级路覆盖内')]] : [], leg: 4 }; }
       case 27: return { t: T('Take the parcels on to the tensor field', '选出地块，交给张量场'),
-        did: T('Click an urban parcel to take it, shift-click for more; double-click to open them in the base for the tensor field.', '点击城市地块选中，按住 Shift 多选；双击把它们在张量场底图里打开。'),
+        did: T('Click an urban parcel to take it, shift-click for more; then save them as a parcel file, GeoJSON or DXF.', '点击城市地块选中，按住 Shift 多选；再保存为地块文件、GeoJSON 或 DXF。'),
         why: T('The street pattern inside each parcel is made in the next step, the tensor field.', '每块地里面的街道在下一步（张量场）生成。'),
         prm: [], res: [], leg: 3 };
     }

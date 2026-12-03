@@ -1,3 +1,5 @@
+> **共享副本（2026-12-03）· Shared copy:** 这里没有第 3 步「张量场底图」；第 17 步选好的地块用「保存地块（文件）」「保存 GeoJSON」「保存 DXF」带走。 Step 3 (the base for the tensor field) is not in this copy: step 17's parcels are saved as a file, GeoJSON or DXF.
+
 > **2026-11-22 · 拆成一步一个孵化器 app · split into one incubator app per step.** 这个文件夹现在是第 2 步「毛线带」：`index.html`（原 02 页）和 `four-cells.html`（原 02b 页，已打开四个单元的演示）。第 1 步在 `incubator/loop-city-mould-growth/`（原 01 页），第 3 步在 `incubator/loop-city-tensor-base/`（原 03 页）。页面内容不变，只改了「打开下一步」的那一行路径；下面的说明里的旧文件名对应如上。作者 sawhneyshreyadesign-1602。
 
 > **手机界面 · The phone (23 Nov 2026).** 手机上换成统一的手机布局（`shared/ui/phone.css`、`phone.js`）：地图铺满屏幕，左上角「显示」打开右侧面板的内容（整宽、上半屏），左侧面板成为底部的卡，收起时留名称、当前步骤和「上一步 / 下一步」。iPad 和电脑不变。只在手机模拟里验证过；这个页面本身占内存约 1 GB，在 iPhone 上仍可能被系统关闭，这一点还没有处理。 On a phone the page takes the shared phone layout: the map fills the screen, Display (top left) opens what the right panel holds, and the left panel is a sheet along the bottom that folds to its name, the current step and Back / Next. Checked in phone emulation only; the page still holds about 1 GB of memory, which an iPhone may not allow, and that is not dealt with yet.

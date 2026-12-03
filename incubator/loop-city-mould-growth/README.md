@@ -64,9 +64,8 @@ The slime mould and the city growth run together over the whole loop (2025-2100)
 | 步骤 | 文件夹 | 交给下一步 |
 |---|---|---|
 | 1 整环：黏菌与生长 | `incubator/loop-city-mould-growth/` | 单元包 `loop-city-cell-package` |
-| 2 毛线带 | `incubator/loop-city-wool/` | 地块包 `loop-city-parcel-package` |
-| 3 张量场底图 | `incubator/loop-city-tensor-base/` | 场地文件 `tensor-site-input` |
-| 4 张量场工作室 | `incubator/tensor-studio/` | 街道 |
-| 5 结构工作室 | `incubator/structure-studio/` | |
+| 2 毛线带 | `incubator/loop-city-wool/` | 地块包 `loop-city-parcel-package`（本副本：保存为文件） |
+| 3 张量场工作室 | `incubator/tensor-studio/` | 街道 |
+| 4 结构工作室 | `incubator/structure-studio/` | |
 
 每一步可以自动打开下一步（浏览器询问时请允许弹出窗口），也可以把结果存成文件，到下一步里打开。规则和数据来源见 `incubator/loop-city-wool/README.md`、`SOURCE.md` 和 `docs/`。
