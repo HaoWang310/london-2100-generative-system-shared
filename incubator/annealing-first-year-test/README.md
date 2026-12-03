@@ -1,7 +1,7 @@
 # Loop City v10 — the wool thread on several cells, with roads, views and a measure
 
-> **测试版 · 共享副本 · Test build, shared copy（2026-12-03）**：这里是 [HaoWang310/Annealing-Algorithm-Initial-Testing-in-the-First-Year-](https://github.com/HaoWang310/Annealing-Algorithm-Initial-Testing-in-the-First-Year-) 截至 2026-09-26（`dad19e0`）的文件，不带提交记录；第一年的退火算法初始测试。在共享网站上打开：https://haowang310.github.io/london-2100-generative-system-shared/incubator/annealing-first-year-test/ 。这里 `.github/workflows/` 里的流程不会运行。浏览器存储的名字加了前缀，和原网站互不影响。
-> The files of the first-year annealing test at `dad19e0` (26 Sep 2026), without its history: a test build. Its workflow does not run here; browser storage names are prefixed, so this copy and the original site keep separate settings.
+> **测试版 · 共享副本 · Test build, shared copy（2026-12-03）**：这里是 原库 Annealing-Algorithm-Initial-Testing-in-the-First-Year-（已于 2026-12-03 删除） 截至 2026-09-26（`dad19e0`）的文件，不带提交记录；第一年的退火算法初始测试。在共享网站上打开：https://haowang310.github.io/london-2100-generative-system-shared/incubator/annealing-first-year-test/ 。这里 `.github/workflows/` 里的流程不会运行。浏览器存储的名字加了前缀，和原网站互不影响。
+> The files of the first-year annealing test at `dad19e0` (26 Sep 2026), without its history: a test build. The original repository was deleted on 3 Dec 2026. Its workflow does not run here; browser storage names are prefixed, so this copy and the original site keep separate settings.
 
 **Open `Loop City.html`.** The whole loop, one quadrant and its cells in one window. The bar along the top —
 `Loop › Quadrant › Cell` — takes you down and back up; a scale you leave stays exactly as you left it.
