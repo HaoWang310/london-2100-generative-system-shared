@@ -612,6 +612,85 @@
         }
       ],
       "owner": "HaoWang310"
+    },
+    {
+      "id": "stepback-tower-studio",
+      "href": "incubator/stepback-tower-studio/",
+      "cover": {
+        "zh": "assets/catalogue/stepback-zh.webp",
+        "en": "assets/catalogue/stepback.webp"
+      },
+      "status": "incubating",
+      "title": {
+        "zh": "STEPBACK · 多塔生长工作室",
+        "en": "STEPBACK · Tower studio"
+      },
+      "short": {
+        "zh": "多塔生长",
+        "en": "STEPBACK"
+      },
+      "desc": {
+        "zh": "由 Rhino 的真实闭合轮廓和参考线逐层生长退台塔楼：按全年 EPW 日照与风决定退台方向，500 步退火优化朝向与退台，可做多塔与连接层，导出 OBJ。",
+        "en": "Stepped towers grown floor by floor from real closed Rhino contours and reference curves: the setback follows a year of EPW sun and wind, 500 annealing steps tune the azimuth and setback, with several towers and bridges; exports OBJ."
+      },
+      "tags": [
+        {
+          "zh": "退台",
+          "en": "Setback"
+        },
+        {
+          "zh": "气候",
+          "en": "Climate"
+        },
+        {
+          "zh": "Rhino 轮廓",
+          "en": "Rhino contours"
+        }
+      ],
+      "owner": "HaoWang310",
+      "embed": {
+        "langStorageKey": "stepback.language"
+      }
+    },
+    {
+      "id": "minimal-surfaces",
+      "href": "incubator/stepback-tower-studio/minimal-surfaces/",
+      "cover": {
+        "zh": "assets/catalogue/minimal-surfaces-zh.webp",
+        "en": "assets/catalogue/minimal-surfaces.webp"
+      },
+      "status": "incubating",
+      "title": {
+        "zh": "极小曲面目录 · 单体塔楼",
+        "en": "Minimal surfaces · Unit tower"
+      },
+      "short": {
+        "zh": "极小曲面",
+        "en": "Minimal surfaces"
+      },
+      "desc": {
+        "zh": "按周期性和端的类型分类的极小曲面目录（单周期、双周期、三周期），带建筑用途标签；可导出 STL，或交给单体塔楼生成器堆叠、扭转、收腰成塔。",
+        "en": "A catalogue of minimal surfaces by periodicity and end type (singly, doubly, triply periodic), tagged by architectural use; export STL, or hand a unit to the tower generator to stack, twist and waist it into a tower."
+      },
+      "tags": [
+        {
+          "zh": "极小曲面",
+          "en": "Minimal surfaces"
+        },
+        {
+          "zh": "TPMS",
+          "en": "TPMS"
+        },
+        {
+          "zh": "可打印",
+          "en": "Printable"
+        }
+      ],
+      "owner": "HaoWang310",
+      "embed": {
+        "langStorageKey": "ms-lang",
+        "langButton": ".lang button[data-l=\"{lang}\"]"
+      }
     }
   ],
   "parked": [

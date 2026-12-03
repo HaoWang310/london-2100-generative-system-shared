@@ -6,6 +6,9 @@
 >
 > **另加 · Added（2026-12-03）**：`incubator/special-parcel-test/` 是 FORM / ASSEMBLY（[HaoWang310/Special-Parcel-Test](https://github.com/HaoWang310/Special-Parcel-Test) 截至 2026-11-20 的 `84491af`）的文件，不带提交记录；目录里有它的卡片。
 > `incubator/special-parcel-test/` holds the files of FORM / ASSEMBLY (Special-Parcel-Test at `84491af`, 20 Nov 2026), without its history; it has a card in the catalogue.
+>
+> **另加 · Added（2026-12-03）**：`incubator/stepback-tower-studio/` 是 [HaoWang310/stepback-tower-studio](https://github.com/HaoWang310/stepback-tower-studio) 截至 2026-11-27（`15eff61`）的文件，不带提交记录；里面有三个 app，目录里两张卡片：STEPBACK 多塔生长工作室，和极小曲面目录（从它进入单体塔楼生成器）。
+> `incubator/stepback-tower-studio/` holds the files of stepback-tower-studio at `15eff61` (27 Nov 2026), without its history: three apps, two catalogue cards (STEPBACK, and the minimal surface catalogue, which leads to the unit tower generator).
 
 一个在统一地图工作空间中，从伦敦全域逐级生成城市路网的设计软件：
 
