@@ -1,7 +1,7 @@
 # STEPBACK · 多塔生长工作室
 
-> **共享副本 · Shared copy（2026-12-03）**：这里是 [HaoWang310/stepback-tower-studio](https://github.com/HaoWang310/stepback-tower-studio) 截至 2026-11-27（`15eff61`）的文件，不带提交记录。在共享网站上打开：https://haowang310.github.io/london-2100-generative-system-shared/incubator/stepback-tower-studio/ （极小曲面目录在 `minimal-surfaces/`，单体塔楼在 `unit-tower/`）。文件里提到的原网址说的是原库；这里 `.github/workflows/` 里的流程不会运行。浏览器存储的名字加了前缀，和原网站互不影响。
-> The files of stepback-tower-studio at `15eff61` (27 Nov 2026), without its history. URLs in these files are about the original repository; the workflows in this folder do not run here. Browser storage names are prefixed, so this copy and the original site keep separate settings.
+> **共享副本 · Shared copy（2026-12-03）**：这里是 原库 stepback-tower-studio（已于 2026-12-03 删除） 截至 2026-11-27（`15eff61`）的文件，不带提交记录。在共享网站上打开：https://haowang310.github.io/london-2100-generative-system-shared/incubator/stepback-tower-studio/ （极小曲面目录在 `minimal-surfaces/`，单体塔楼在 `unit-tower/`）。这里就是它现在的地方。文件里提到的原网址说的是已删除的原库；这里 `.github/workflows/` 里的流程不会运行。浏览器存储的名字加了前缀，和原网站互不影响。
+> The files of stepback-tower-studio at `15eff61` (27 Nov 2026), without its history; the original repository was deleted on 3 Dec 2026 and this is where it lives now. URLs in these files are about the original repository; the workflows in this folder do not run here. Browser storage names are prefixed, so this copy and the original site keep separate settings.
 
 Self-contained architectural study app using three real closed NURBS contours and three reference curves sampled from the supplied Rhino file (metres). Browser geometry follows STEPBACK v25.50 concepts; this is not execution of Grasshopper/RhinoCommon, and exact Rhino geometry equivalence is not claimed.
 
