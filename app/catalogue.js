@@ -134,7 +134,7 @@ export function createCatalogue(root, { onOpenWorkspace, onOpenApp } = {}) {
       items = (await res.json()).items || [];
     } catch (e) {
       console.warn('catalogue.json could not be loaded', e);
-      items = [{ id: 'workspace', href: '#workspace', status: 'ready', cover: 'assets/catalogue/workspace.webp',
+      items = [{ id: 'workspace', href: '#workspace', status: 'ready', cover: { zh: 'assets/catalogue/workspace-line-zh.webp', en: 'assets/catalogue/workspace-line.webp' },
         title: { zh: '多尺度城市生成系统', en: 'Multi-scale generative system' }, desc: { zh: '', en: '' }, tags: [] }];
     }
     loaded = true;
