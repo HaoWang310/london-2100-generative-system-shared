@@ -26,6 +26,9 @@ function prepareLanguage(item) {
 function embed(frame, item) {
   let doc;
   try { doc = frame.contentDocument; } catch { return; }
+  // On a phone (up to 760 px) the shell's language switch floats over the app's top right corner, level with the
+  // Display button at the top left (appview.css). An app keeps that corner free when its <html> has this class.
+  doc?.documentElement?.classList.add('l2-shell-lang');
   if (!doc?.head || doc.getElementById('l2100-embed')) return;
   const hide = item.embed?.hide || [];
   if (hide.length) {
@@ -95,6 +98,18 @@ function followPages(frame, alive, onPage) {
   check();
 }
 
+// The bar's title: the full name, and on a phone the short one ("short" in catalogue.json, as short as "Tensor Studio")
+// when the app has one. appview.css shows one or the other; a name that still does not fit ends in "…".
+function setTitle(el, item) {
+  const full = pick(item.title), short = item.short ? pick(item.short) : '';
+  el.title = full;
+  if (!short || short === full) { el.textContent = full; return; }
+  const a = document.createElement('span'), b = document.createElement('span');
+  a.className = 'appview-title-full'; a.textContent = full;
+  b.className = 'appview-title-short'; b.textContent = short;
+  el.replaceChildren(a, b);
+}
+
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.16,1,.3,1)';
 
@@ -121,7 +136,7 @@ export function createAppView(root, { items: loadItems } = {}) {
 
   onLangChange(() => {
     if (!current) return;
-    title.textContent = pick(current.title);
+    setTitle(title, current);
     pushLanguage(iframe, current);
     for (const [frame, item] of nested) {
       if (!frame.isConnected) { nested.delete(frame); continue; }
@@ -179,7 +194,7 @@ export function createAppView(root, { items: loadItems } = {}) {
       const gen = ++generation;
       current = item; origin = coverEl || null;
       loadItems?.().then(list => { items = list || []; }).catch(() => {});
-      title.textContent = pick(item.title);
+      setTitle(title, item);
       external.href = item.href;
 
       // Fresh frame each time: heavy apps (live traffic, 3D) shouldn't keep running once closed.
@@ -218,7 +233,14 @@ export function createAppView(root, { items: loadItems } = {}) {
       frameWrap.append(iframe);
       setTimeout(poll, 100);
       nested.clear();
-      followPages(frame, () => frame === iframe, doc => watchApps(doc, () => frame === iframe, 1));
+      // As soon as the app's own page has a <head>: hide its switch and give it the language. Doing this only at
+      // "reveal" and at `load` left a gap on a slow connection: reveal can fire (after 2.5 s) while the frame is still
+      // about:blank, and `load` waits for the app's pictures, so its own EN / 中文 switch stood there until then.
+      followPages(frame, () => frame === iframe, doc => {
+        embed(frame, item);
+        pushLanguage(frame, item);
+        watchApps(doc, () => frame === iframe, 1);
+      });
 
       root.hidden = false;
       root.classList.add('is-open');

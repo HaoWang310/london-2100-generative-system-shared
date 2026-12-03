@@ -1,0 +1,277 @@
+/* Loop City step 1 · the interface, after the Growth Simulator (22 Nov 2026).
+   An outer layer: it restyles and rearranges the page's own controls and changes nothing in the engine.
+   Remove the two lines that load skin.css and skin.js at the end of index.html to get the old interface back. */
+@font-face { font-family:'DM Sans'; src:url(font/DMSans.ttf) format('truetype'); font-weight:100 1000; font-display:swap; }
+html.lcskin { --ink:#f5f5f7; --ink2:#c7c7cc; --ink3:#8e8e93; --line:#26262a; --line2:#1e1e21; --card:rgba(11,11,13,.94); --surface:#151517; --elev:#1f1f22; --bd:#2f2f33; --bdon:#d8d8dc; --acc2:#EFA65C; }
+html.lcskin body { font-family:'DM Sans',-apple-system,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif; font-size:14px; -webkit-font-smoothing:antialiased; }
+
+/* ---- the two floating panels */
+html.lcskin #panelL, html.lcskin #panel { margin:20px; height:auto; align-self:stretch; border:1px solid #2a2a2e; border-radius:30px; background:var(--card); box-shadow:0 18px 50px rgba(0,0,0,.55); overflow:hidden; }
+html.lcskin #panelL { flex:0 0 372px; margin-right:0; }
+html.lcskin #panel { flex:0 0 316px; margin-left:0; margin-bottom:84px; }
+html.lcskin #panelL.hidden, html.lcskin #panel.hidden { display:flex; }
+html.lcskin #panelL.lc-col, html.lcskin #panel.lc-col { align-self:flex-start; }
+html.lcskin .lc-col #panelScrollL, html.lcskin .lc-col #panelScroll { display:none; }
+html.lcskin #toggleTab, html.lcskin #toggleW { display:none; }
+html.lcskin #panelScrollL { padding:0 20px 22px 24px; scrollbar-width:thin; scrollbar-color:#3a3a3e transparent; }
+html.lcskin #panelScroll { padding:0 16px 18px 22px; scrollbar-width:thin; scrollbar-color:#3a3a3e transparent; }
+html.lcskin .lc-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; padding:22px 20px 10px 24px; }
+html.lcskin #panel .lc-head { padding:16px 16px 6px 22px; align-items:center; }
+html.lcskin .lc-head h1 { flex:1 1 150px; margin:0; padding-top:4px; font-size:24px; font-weight:700; letter-spacing:-.01em; line-height:1.15; color:var(--ink); }
+html.lcskin .lc-head .rh { font-size:17px; font-weight:700; }
+html.lcskin .lc-hb { display:flex; gap:8px; align-items:center; flex:none; }
+html.lcskin .lc-icon { width:40px; height:40px; padding:0; border-radius:14px; border:1px solid var(--bd); background:var(--surface); color:var(--ink); font:inherit; font-size:19px; line-height:1; cursor:pointer; }
+html.lcskin .lc-icon:hover { border-color:#5a5a60; }
+html.lcskin .lc-lead { color:#a1a1a6; font-size:13.5px; line-height:1.5; margin:0 0 12px; }
+html.lcskin .lc-badge { display:inline-block; margin:0 0 16px; padding:8px 16px; border-radius:999px; background:var(--elev); border:1px solid var(--bd); font-size:12.5px; font-weight:600; color:#e5e5ea; }
+html.lcskin .lc-h2 { font-size:13px; letter-spacing:.04em; color:#a1a1a6; margin:0 0 10px; font-weight:600; }
+html.lcskin .lc-sec { border-top:1px solid var(--line); padding:16px 0 8px; }
+html.lcskin .lc-sec:first-child { border-top:0; padding-top:4px; }
+
+/* ---- language switch, as the Growth Simulator's */
+html.lcskin #langbar, html.lcskin #hud #langbar { position:static; margin:0; display:flex; background:var(--surface); border:1px solid var(--bd); border-radius:14px; padding:3px; gap:0; pointer-events:auto; }
+html.lcskin #langbar button { border-radius:11px; padding:7px 10px; font-size:12.5px; font-weight:600; color:#a1a1a6; letter-spacing:0; }
+html.lcskin #langbar button.on { background:var(--elev); color:#fff; }
+
+/* ---- step cards */
+html.lcskin .lc-step { border:1px solid var(--bd); border-radius:14px; margin:8px 0; background:rgba(255,255,255,.015); transition:border-color .15s, background .15s; }
+html.lcskin .lc-step.open { border-color:#55555b; background:rgba(255,255,255,.04); }
+html.lcskin .lc-sh { display:flex; gap:12px; align-items:flex-start; width:100%; text-align:left; background:none; border:0; color:inherit; padding:12px 14px; cursor:pointer; font:inherit; }
+html.lcskin .lc-ck { flex:0 0 24px; height:24px; border-radius:50%; background:transparent; color:#8e8e93; border:1.5px solid #3a3a3e; position:relative; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:12.5px; line-height:1; }
+html.lcskin .lc-step.open .lc-ck, html.lcskin .lc-step.done .lc-ck { background:#f2f2f2; color:#111; border-color:#f2f2f2; }
+html.lcskin .lc-step.done .lc-ck::after { content:""; position:absolute; right:-5px; bottom:-5px; width:14px; height:14px; border-radius:50%; box-shadow:0 0 0 2px #0b0b0d; background:#30D158 no-repeat center / 8px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 4.2l2 2L7 1.8' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+html.lcskin .lc-st { flex:1; min-width:0; } html.lcskin .lc-st b { display:block; font-size:14.5px; font-weight:600; color:var(--ink); }
+html.lcskin .lc-ss { display:block; color:#a1a1a6; font-size:12px; margin-top:3px; line-height:1.45; }
+html.lcskin .lc-chev { color:#6e6e73; transition:transform .2s; margin-top:2px; } html.lcskin .lc-step.open .lc-chev { transform:rotate(90deg); }
+html.lcskin .lc-sb { display:none; padding:0 14px 10px; } html.lcskin .lc-step.open .lc-sb { display:block; }
+html.lcskin .lc-sb > details.grp { border-top:1px solid var(--line); margin-top:10px; }
+
+/* ---- the fold with every setting */
+html.lcskin .lc-adv { border-top:1px solid var(--line); margin-top:10px; padding-top:4px; }
+html.lcskin .lc-advbtn { width:100%; display:flex; align-items:center; gap:10px; background:transparent; border:0; padding:12px 0; color:#a1a1a6; font:inherit; font-size:13.5px; font-weight:600; text-align:left; cursor:pointer; }
+html.lcskin .lc-advbtn:hover { color:var(--ink); }
+html.lcskin .lc-advbtn .lc-chev { font-size:18px; line-height:1; margin:0; } html.lcskin .lc-adv.open .lc-advbtn .lc-chev { transform:rotate(90deg); }
+html.lcskin .lc-adv:not(.open) .lc-advbody { display:none; }
+html.lcskin .lc-advnote { color:#6e6e73; font-size:12px; line-height:1.45; margin:0 0 8px; }
+html.lcskin #chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 12px; }
+html.lcskin .chip { background:var(--surface); border:1px solid var(--bd); border-radius:999px; padding:5px 11px; font-size:12px; color:var(--ink2); }
+
+/* ---- the page's own controls, restyled */
+html.lcskin .panelHead { font-size:13px; letter-spacing:.04em; color:#a1a1a6; font-weight:600; border-bottom:0; padding:0; margin:18px 0 4px; }
+html.lcskin .panelSub, html.lcskin .v5sub, html.lcskin .hint { font-size:12.5px; line-height:1.5; color:#8e8e93; }
+html.lcskin details.grp { border-top:1px solid var(--line); padding:12px 0 6px; margin:0; }
+html.lcskin details.grp > summary { font-size:13px; letter-spacing:.02em; text-transform:none; color:var(--ink2); font-weight:600; padding:3px 0; text-align:left; justify-content:space-between; }
+html.lcskin details.why > summary { font-size:12px; letter-spacing:0; text-transform:none; }
+html.lcskin .row { gap:8px; margin:8px 0; }
+html.lcskin button.btn { padding:11px 12px; border-radius:14px; border:1px solid var(--bd); background:var(--surface); color:var(--ink); font-size:13.5px; font-weight:600; transition:border-color .15s, background .15s; }
+html.lcskin button.btn:hover { background:var(--surface); border-color:#5a5a60; filter:none; }
+html.lcskin button.btn.primary { background:#f5f5f7; border-color:#f5f5f7; color:#0b0b0d; }
+html.lcskin button.btn.primary:hover { background:#fff; }
+html.lcskin button.btn.running { background:var(--acc2); border-color:var(--acc2); color:#0b0b0d; }
+html.lcskin button.btn.sm { padding:9px 8px; font-size:12.5px; border-radius:12px; }
+html.lcskin button.btn:disabled { opacity:.4; }
+html.lcskin .f { margin:12px 0 14px; }
+html.lcskin .f .lab span:first-child { font-size:13.5px; color:var(--ink); }
+html.lcskin .f .lab span:last-child { color:var(--acc2); font-size:13px; font-weight:500; }
+html.lcskin input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:20px; margin:2px 0 0; background:transparent; cursor:pointer; border-radius:0; }
+html.lcskin input[type=range]::-webkit-slider-runnable-track { height:4px; background:#2f2f33; border-radius:2px; }
+html.lcskin input[type=range]::-moz-range-track { height:4px; background:#2f2f33; border-radius:2px; }
+html.lcskin input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; margin-top:-7px; border-radius:50%; background:#f5f5f7; border:0; box-shadow:0 1px 4px rgba(0,0,0,.6); }
+html.lcskin input[type=range]::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:#f5f5f7; border:0; }
+html.lcskin select { width:100%; background-color:var(--surface); color:var(--ink); border:1px solid var(--bd); border-radius:14px; padding:11px 34px 11px 12px; font:inherit; font-size:13.5px; appearance:none; -webkit-appearance:none; background-image:linear-gradient(45deg, transparent 50%, #a1a1a6 50%), linear-gradient(135deg, #a1a1a6 50%, transparent 50%); background-position:calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size:5px 5px; background-repeat:no-repeat; cursor:pointer; }
+html.lcskin label.tg { font-size:13.5px; color:var(--ink); }
+html.lcskin .note, html.lcskin .stat { background:var(--surface); border-color:var(--bd); border-radius:12px; font-size:12.5px; }
+html.lcskin #rv2View { border:0; padding:0; margin:0; background:none; }
+html.lcskin #rv2View .rv2h { display:none; }
+html.lcskin #rv2View .rv2l { display:none; }
+html.lcskin .rv2seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+html.lcskin .rv2seg button { padding:10px 8px; border-radius:14px; border:1px solid var(--bd); background:var(--surface); color:var(--ink); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
+html.lcskin .rv2seg button.on { border-color:var(--bdon); background:var(--elev); color:#fff; }
+html.lcskin details.rv2hl { border:0; border-top:1px solid var(--line); border-radius:0; background:none; padding:12px 0 6px; margin:0; }
+
+/* ---- the display panel: playback and readout */
+html.lcskin #yearbar { display:none; }
+html.lcskin .lc-play { display:flex; gap:8px; align-items:center; }
+html.lcskin #btnPlay { flex:1; height:46px; border-radius:14px; border:1px solid #f5f5f7; background:#f5f5f7; color:#0b0b0d; font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
+html.lcskin #btnPlay:hover { background:#fff; }
+html.lcskin #btnRewind { height:46px; padding:0 14px; border-radius:14px; border:1px solid var(--bd); background:var(--surface); color:var(--ink); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
+html.lcskin #btnPlay:disabled, html.lcskin #btnRewind:disabled { opacity:.4; cursor:default; }
+html.lcskin .lc-yrow { margin:12px 0 10px; }
+html.lcskin .lc-spd { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+html.lcskin .lc-spd button { height:auto; padding:9px 0; border-radius:14px; border:1px solid var(--bd); background:var(--surface); color:var(--ink); font:inherit; font-size:13.5px; cursor:pointer; }
+html.lcskin .lc-spd button.on { border-color:var(--bdon); background:var(--elev); color:#fff; }
+html.lcskin #vYear { font-size:52px; font-weight:700; line-height:1; letter-spacing:-.02em; min-width:0; color:var(--ink); }
+html.lcskin .lc-big { font-size:26px; margin-top:12px; font-variant-numeric:tabular-nums; }
+html.lcskin .lc-sub { color:#a1a1a6; font-size:13px; }
+html.lcskin .lc-tab { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:12px; }
+html.lcskin .lc-tab td { padding:7px 0; border-bottom:1px solid #1e1e21; } html.lcskin .lc-tab td:last-child { text-align:right; }
+html.lcskin .lc-sw { display:inline-block; width:12px; height:12px; margin-right:8px; vertical-align:-1px; border-radius:3px; }
+
+/* ---- on the map */
+html.lcskin #hud { display:none; }
+html.lcskin #lcSampleNote { display:none !important; }
+html.lcskin #zoombar { left:20px; bottom:20px; gap:8px; }
+html.lcskin #zoombar button { width:auto; min-width:40px; height:40px; padding:0 12px; border-radius:14px; border:1px solid #2a2a2e; background:var(--card); color:var(--ink); font-size:15px; }
+html.lcskin #zoombar .lab { font-size:12.5px; }
+html.lcskin #scalebar { bottom:22px; font-size:11.5px; }
+html.lcskin #lcPill, html.lcskin #lcPrep { position:fixed; right:20px; bottom:20px; z-index:65; height:50px; display:flex; align-items:center; padding:0 20px; border-radius:18px; background:var(--card); border:1px solid #2a2a2e; box-shadow:0 10px 30px rgba(0,0,0,.5); font:500 14px/1 'DM Sans',-apple-system,'PingFang SC',system-ui,sans-serif; color:var(--ink); white-space:nowrap; max-width:316px; overflow:hidden; text-overflow:ellipsis; }
+html.lcskin #lcPill #yearNote { font-size:14px; color:var(--ink); min-width:0; text-align:left; overflow:hidden; text-overflow:ellipsis; }
+html.lcskin body:has(#lcPrep) #lcPill { display:none; }
+html.lcskin #loading .t { font-size:14px; }
+
+/* ---- narrow screens: the two panels above and below the map */
+@media (max-width:900px) {
+  html.lcskin body { flex-direction:column; }
+  html.lcskin #panelL { flex:0 0 auto; margin:10px 10px 0; max-height:38vh; border-radius:24px; }
+  html.lcskin #panel { flex:0 0 auto; margin:0 10px 10px; max-height:34vh; border-radius:24px; }
+  html.lcskin #stage { min-height:0; }
+  html.lcskin #lcPill { display:none; } html.lcskin #lcPrep { right:50%; transform:translateX(50%); bottom:auto; top:40vh; }
+  html.lcskin .lc-head h1 { font-size:21px; }
+  html.lcskin #panelL.lc-col, html.lcskin #panel.lc-col { align-self:stretch; }
+}
+
+/* ---- second pass: the rules the page's later modules set by id */
+html.lcskin .lc-head h1 { font-size:21px; white-space:nowrap; }
+html.lcskin #rv2View select, html.lcskin #rv2Mode { border-radius:14px; padding:11px 34px 11px 12px; font-size:13.5px; border:1px solid var(--bd); background-color:var(--surface); }
+html.lcskin #rv2View .rv2seg button { padding:10px 8px; border-radius:14px; font-size:13.5px; }
+html.lcskin #panel details.grp > summary, html.lcskin #panelL details.grp > summary { display:flex; align-items:center; gap:8px; text-align:left; letter-spacing:.02em; text-transform:none; font-size:13px; }
+html.lcskin #panel details.grp > summary::before, html.lcskin #panelL details.grp > summary::before { content:"›"; color:#6e6e73; font-size:16px; line-height:1; transition:transform .15s; display:inline-block; }
+html.lcskin #panel details.grp[open] > summary::before, html.lcskin #panelL details.grp[open] > summary::before { content:"›"; transform:rotate(90deg); }
+html.lcskin #panel details.grp > summary::after, html.lcskin #panelL details.grp > summary::after { content:""; }
+
+html.lcskin #panel details.grp > summary, html.lcskin #panelL details.grp > summary { justify-content:flex-start; }
+html.lcskin .lc-advbody #yearNote { display:block; min-width:0; text-align:left; font-size:12px; color:#6e6e73; line-height:1.45; margin:6px 0 0; white-space:normal; }
+
+@media (max-width:600px) {
+  html.lcskin #panelL { max-height:34vh; } html.lcskin #panel { max-height:30vh; }
+  html.lcskin #scalebar, html.lcskin #zoombar .lab { display:none; }
+  html.lcskin #zoombar { left:10px; bottom:10px; } html.lcskin #zoombar button { min-width:36px; height:36px; }
+  html.lcskin .lc-head { padding:16px 14px 8px 18px; } html.lcskin #panelScrollL { padding:0 14px 16px 18px; }
+}
+
+/* ==== black and white only (22 Nov 2026) ====
+   The interface uses black, white, and white at lower opacity; nothing else. Colour stays only where it is a key
+   to the map: the swatches in Layers and the choices in Mould look. The map itself is not touched. */
+html.lcskin { --ink:#fff; --ink2:rgba(255,255,255,.72); --ink3:rgba(255,255,255,.5); --line:rgba(255,255,255,.14); --card:#000; --surface:#000; --elev:rgba(255,255,255,.1); --bd:rgba(255,255,255,.22); --bdon:#fff; --acc2:#fff; --accent:#fff; --accent2:#fff; }
+html.lcskin body { background:#000; color:#fff; }
+html.lcskin #panelL, html.lcskin #panel, html.lcskin #lcPill, html.lcskin #lcPrep, html.lcskin #zoombar button { background:#000; border-color:rgba(255,255,255,.22); }
+html.lcskin .lc-lead, html.lcskin .lc-h2, html.lcskin .lc-ss, html.lcskin .lc-sub, html.lcskin .panelHead, html.lcskin .lc-advbtn { color:rgba(255,255,255,.6); }
+html.lcskin .panelSub, html.lcskin .v5sub, html.lcskin .hint, html.lcskin .lc-advnote { color:rgba(255,255,255,.5); }
+html.lcskin .lc-badge { background:#000; border-color:rgba(255,255,255,.22); color:#fff; }
+html.lcskin .lc-step { border-color:rgba(255,255,255,.22); background:#000; } html.lcskin .lc-step.open { border-color:#fff; background:#000; }
+html.lcskin .lc-ck { border-color:rgba(255,255,255,.4); color:rgba(255,255,255,.6); }
+html.lcskin .lc-step.open .lc-ck, html.lcskin .lc-step.done .lc-ck { background:#fff; color:#000; border-color:#fff; }
+html.lcskin .lc-step.done .lc-ck { color:transparent; background:#fff no-repeat center / 12px 12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 4.2l2 2L7 1.8' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+html.lcskin .lc-step.done .lc-ck::after { display:none; }
+html.lcskin button.btn, html.lcskin .lc-icon, html.lcskin #btnRewind, html.lcskin .lc-spd button, html.lcskin .rv2seg button, html.lcskin select, html.lcskin #langbar { background-color:#000; border-color:rgba(255,255,255,.22); color:#fff; }
+html.lcskin button.btn.primary, html.lcskin #btnPlay { background:#fff; border-color:#fff; color:#000; }
+html.lcskin button.btn.running { background:#000; border-color:#fff; color:#fff; }
+html.lcskin .lc-spd button.on, html.lcskin .rv2seg button.on, html.lcskin #langbar button.on { background:#fff; color:#000; border-color:#fff; }
+html.lcskin #langbar button { color:rgba(255,255,255,.6); }
+html.lcskin .f .lab span:last-child { color:#fff; }
+html.lcskin input[type=range]::-webkit-slider-runnable-track { background:rgba(255,255,255,.22); }
+html.lcskin input[type=range]::-webkit-slider-thumb { background:#fff; }
+html.lcskin .tg i { background:#000; box-shadow:inset 0 0 0 1px rgba(255,255,255,.4); } html.lcskin .tg i::after { background:rgba(255,255,255,.6); box-shadow:none; }
+html.lcskin .tg input:checked + i { background:#fff; box-shadow:none; } html.lcskin .tg input:checked + i::after { background:#000; }
+html.lcskin .lc-tab td, html.lcskin details.grp, html.lcskin .lc-sec, html.lcskin .lc-adv { border-color:rgba(255,255,255,.14); }
+html.lcskin .chip, html.lcskin #btnChipsSet { background:#000 !important; border-color:rgba(255,255,255,.22) !important; color:#fff !important; }
+html.lcskin .lc-sw { display:none; }
+html.lcskin input[type=checkbox] { accent-color:#fff; }
+html.lcskin #rv2View .rv2seg button { background:#000; border-color:rgba(255,255,255,.22); color:#fff; }
+html.lcskin #rv2View .rv2seg button.on { background:#fff; border-color:#fff; color:#000; }
+
+/* the look buttons, twelve of them now */
+html.lcskin .lookRow { grid-template-columns:repeat(2,1fr); gap:8px; }
+html.lcskin .lookBtn { padding:8px 10px; border-radius:12px; border-color:rgba(255,255,255,.22); background:#000; font-size:12.5px; }
+html.lcskin .lookBtn.on { border-color:#fff; }
+html.lcskin #lcPairRow { margin:12px 0 4px; }
+
+/* The older parcel method (parcels from the yearly roads) and its four sliders in The network are not shown: their code and controls stay on the page, and #noskin shows them. */
+html.lcskin #c8Old, html.lcskin .lc-old { display:none; }
+
+/* ==== the panels' width, by dragging (23 Nov 2026) ====
+   skin.js puts a handle on the inner edge of each panel and keeps the two widths in --lc-wl and --lc-wr.
+   The handle takes no room of its own: it lies over the first few pixels of the map, clear of the panels' scrollbars. */
+html.lcskin .lc-rz { display:none; }
+@media (min-width:901px) {
+  html.lcskin #panelL { flex-basis:var(--lc-wl, 372px); }
+  html.lcskin #panel { flex-basis:var(--lc-wr, 316px); }
+  html.lcskin .lc-rz { display:block; flex:0 0 0; width:0; align-self:stretch; margin:20px 0; position:relative; z-index:61; cursor:col-resize; touch-action:none; outline:0; -webkit-tap-highlight-color:transparent; }
+  html.lcskin .lc-rz-r { margin-bottom:84px; }
+  html.lcskin .lc-rz::before { content:""; position:absolute; top:0; bottom:0; left:-4px; width:16px; }
+  html.lcskin .lc-rz-r::before { left:auto; right:-4px; }
+  html.lcskin .lc-rz i { position:absolute; top:50%; left:5px; width:4px; height:44px; margin-top:-22px; border-radius:2px; background:rgba(255,255,255,.3); transition:background .15s, height .15s, margin-top .15s; pointer-events:none; }
+  html.lcskin .lc-rz-r i { left:auto; right:5px; }
+  html.lcskin .lc-rz:hover i, html.lcskin .lc-rz:focus-visible i { background:rgba(255,255,255,.75); }
+  html.lcskin .lc-rz.on i { background:#fff; height:64px; margin-top:-32px; }
+  html.lcskin #panelL.lc-col + .lc-rz, html.lcskin .lc-rz:has(+ #panel.lc-col) { display:none; }
+  html.lcskin.lc-rzing, html.lcskin.lc-rzing * { cursor:col-resize !important; user-select:none; -webkit-user-select:none; }
+}
+
+/* ==== Layers, tidied (23 Nov 2026) ====
+   The switches that draw nothing are hidden with .lc-old (above). A single base layer that the base picture already
+   holds, and so does nothing, is greyed; the line above the single layers says what they do. */
+html.lcskin .lc-basenote { margin:8px 0 10px; }
+html.lcskin #baseLayers > div.lc-na { opacity:.35; }
+html.lcskin #baseLayers > div.lc-na input { cursor:default; }
+
+/* ==== the phone (23 Nov 2026) ====
+   html.lcphone is set by skin.js on a touch screen whose short side is under 600 px. The map fills the screen, the
+   working panel is a sheet along the bottom, Display is a button at the top left that opens the display panel across
+   the top. Heights follow the screen (dvh), so a small phone shows less of a panel and scrolls the rest inside it. */
+html.lcskin.lcphone body { display:block; }
+html.lcskin.lcphone #stage { position:fixed; inset:0; min-height:0; }
+html.lcskin.lcphone .lc-rz, html.lcskin.lcphone #lcPill, html.lcskin.lcphone #scalebar, html.lcskin.lcphone #hwNorth, html.lcskin.lcphone #zoombar .lab { display:none !important; }
+
+/* the sheet */
+html.lcskin.lcphone #panelL { position:fixed; left:0; right:0; bottom:0; top:auto; z-index:70; margin:0; width:auto; height:auto; max-height:72vh; max-height:72dvh; flex:none; display:flex; flex-direction:column; align-self:auto; border-width:1px 0 0; border-radius:22px 22px 0 0; padding-bottom:env(safe-area-inset-bottom); box-shadow:0 -12px 40px rgba(0,0,0,.6); }
+html.lcskin.lcphone .lcph-handle { all:unset; display:block; flex:none; position:relative; height:21px; cursor:grab; touch-action:none; -webkit-tap-highlight-color:transparent; }
+html.lcskin.lcphone .lcph-handle::before { content:""; position:absolute; left:50%; top:8px; width:40px; height:5px; margin-left:-20px; border-radius:3px; background:rgba(255,255,255,.4); }
+html.lcskin.lcphone #panelL .lc-head { flex:none; flex-wrap:nowrap; align-items:center; gap:10px; min-height:44px; padding:0 16px; }
+html.lcskin.lcphone .lcph-title { flex:1 1 auto; min-width:0; }
+html.lcskin.lcphone #panelL .lc-head h1 { flex:none; padding:0; font-size:18px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.lcskin.lcphone .lcph-status { margin-top:2px; font-size:12.5px; color:rgba(255,255,255,.62); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.lcskin.lcphone #panelL .lc-icon { width:44px; height:44px; flex:none; }
+html.lcskin.lcphone:not(.lcph-open) #langbar { display:none; }
+html.lcskin.lcphone #langbar button { min-height:36px; min-width:44px; }
+html.lcskin.lcphone .lcph-quick { flex:none; padding:12px 16px 16px; }
+html.lcskin.lcphone .lcph-quick .row { margin:0; gap:8px; }
+html.lcskin.lcphone .lcph-quick button.btn { height:44px; padding:0 12px; font-size:15px; }
+html.lcskin.lcphone .lcph-quick #btnReset { flex:0 0 92px; }
+html.lcskin.lcphone #panelScrollL { display:none; flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 16px 16px; }
+html.lcskin.lcphone.lcph-open #panelScrollL { display:block; }
+html.lcskin.lcphone .lc-sh { min-height:58px; align-items:center; }
+
+/* Display: the button, and the panel across the top */
+html.lcskin.lcphone .lcph-disp { position:fixed; left:12px; top:12px; z-index:72; height:44px; box-sizing:border-box; padding:0 16px 0 12px; display:flex; align-items:center; gap:8px; border:1px solid rgba(255,255,255,.22); border-radius:14px; background:#000; color:#fff; font:600 15px/1 'DM Sans',-apple-system,'PingFang SC',system-ui,sans-serif; box-shadow:0 8px 24px rgba(0,0,0,.5); -webkit-tap-highlight-color:transparent; }
+html.lcskin.lcphone .lcph-disp[aria-expanded="true"] { background:#fff; border-color:#fff; color:#000; }
+html.lcskin.lcphone #panel { position:fixed; left:12px; right:12px; top:64px; bottom:auto; z-index:71; margin:0; width:auto; height:auto; max-height:min(56vh, calc(100vh - 64px - 141px - 24px)); max-height:min(56dvh, calc(100dvh - 64px - 141px - 24px - env(safe-area-inset-bottom))); flex:none; display:none; flex-direction:column; align-self:auto; border-radius:20px; box-shadow:0 18px 50px rgba(0,0,0,.7); }
+html.lcskin.lcphone.lcph-disp-open #panel { display:flex; }
+html.lcskin.lcphone #panel .lc-head { display:none; }
+html.lcskin.lcphone #panelScroll { display:block; flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 14px 14px; }
+html.lcskin.lcphone #panel .lc-sec { padding:12px 0 6px; }
+html.lcskin.lcphone #panel .lc-sec:first-child { padding-top:0; }
+html.lcskin.lcphone #btnPlay, html.lcskin.lcphone #btnRewind { height:44px; }
+html.lcskin.lcphone .lc-spd button { min-height:44px; }
+html.lcskin.lcphone #vYear { font-size:30px; }
+html.lcskin.lcphone .lc-big { font-size:18px; margin-top:6px; }
+html.lcskin.lcphone .lc-tab td { padding:5px 0; }
+html.lcskin.lcphone .rv2seg button, html.lcskin.lcphone #rv2View .rv2seg button { min-height:44px; }
+html.lcskin.lcphone select { min-height:44px; }
+html.lcskin.lcphone .lookBtn { min-height:44px; }
+html.lcskin.lcphone details.grp > summary { min-height:44px; }
+html.lcskin.lcphone .v5lay .v5l, html.lcskin.lcphone #baseLayers > div { min-height:40px; }
+
+/* the zoom buttons: top right, down the side; in a row while the display panel is open */
+html.lcskin.lcphone #zoombar { left:auto; right:12px; top:12px; bottom:auto; z-index:69; display:flex; flex-direction:column; gap:8px; }
+html.lcskin.lcphone.lcph-disp-open #zoombar { flex-direction:row; }
+html.lcskin.lcphone #zoombar button { width:44px; min-width:44px; height:44px; padding:0; border-radius:14px; }
+
+/* the notes that sat at the foot of the screen: above the sheet */
+html.lcskin.lcphone #lcPrep { left:50%; right:auto; top:auto; bottom:calc(141px + 12px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:69; height:44px; }
+
+/* 24 Nov 2026 · opened from the catalogue on a phone, the shell's language switch floats at the top right, level with
+   Display (html.l2-shell-lang): the zoom buttons go down the side below it, and step aside while the display panel,
+   which then spans the top, is open (two fingers still zoom) */
+html.lcskin.lcphone.l2-shell-lang #zoombar, html.lcskin.lcphone.l2ph-lang-top #zoombar { top:68px; }
+html.lcskin.lcphone.l2-shell-lang.lcph-disp-open #zoombar, html.lcskin.lcphone.l2ph-lang-top.lcph-disp-open #zoombar { display:none; }

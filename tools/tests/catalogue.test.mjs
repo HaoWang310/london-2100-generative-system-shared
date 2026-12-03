@@ -1,7 +1,5 @@
-// incubator/catalogue.json is edited by every collaborator, and the main app
+// incubator/catalogue.json lists every incubator app, and the main app
 // (app/catalogue.js) reads it. These checks stop a broken entry from reaching main.
-// This test lives in tools/ (owned by HaoWang310), not in incubator/, so it
-// cannot be removed by a self-merged incubator pull request.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,6 +40,12 @@ for (const item of items) {
     for (const k of ['zh', 'en']) {
       assert.equal(typeof item.title?.[k], 'string', `title.${k} missing`);
       assert.ok(item.title[k].trim(), `title.${k} is empty`);
+    }
+    // the phone's bar shows "short" when there is one: both languages, and short (about as long as "Tensor Studio")
+    if (item.short !== undefined) for (const k of ['zh', 'en']) {
+      assert.equal(typeof item.short?.[k], 'string', `short.${k} missing`);
+      assert.ok(item.short[k].trim(), `short.${k} is empty`);
+      assert.ok([...item.short[k]].length <= 18, `short.${k} "${item.short[k]}" is longer than 18 characters`);
     }
     assert.ok(STATUS.includes(item.status), `status must be one of ${STATUS.join(', ')}`);
     if (item.desc !== undefined) for (const k of ['zh', 'en'])

@@ -197,7 +197,7 @@ function buildOnce(site, P, EXCL, RX) {
   // 次节点（街区中心）：影响范围内局部加密，中心处间距减到约 (1 − 0.35·强度)
   const secK = p => { let k = 1; for (const a of secs) { const R = Math.max(220, a.reach * 1.6), d = dist(p, a.p); if (d < R) { const t = 1 - d / R; k = Math.min(k, 1 - 0.35 * a.s * t * t * (3 - 2 * t)); } } return k; };
   const spacing = p => (P.sCore + (P.sOut - P.sCore) * coreT(p)) * (secs.length ? secK(p) : 1);
-  // 生成模式：v0 全局拉伸 · v1 局部场流线行 · v2 各向异性分格 · radial 放射蛛网 · dual 双向流线格网 · frei Frei Otto 湿毛线 · vein 叶脉生长 · slime 黏菌
+  // 生成模式：v0 全局拉伸 · v1 局部场流线行 · v2 各向异性分格 · radial 放射蛛网 · dual 双向流线格网 · frei 湿毛线 · vein 叶脉生长 · slime 黏菌
   const MODE = P.mode || (P.logic === 'v1' || +P.v1 >= 0.5 ? 'v1' : 'v0');
   const V1 = MODE === 'v1' || MODE === 'dual';           // 流线行布点
   const WORLD = MODE !== 'v0' && MODE !== 'radial';       // 直接在场地坐标里布点（不经过压缩空间）
@@ -354,7 +354,7 @@ function buildOnce(site, P, EXCL, RX) {
           if (ok) { out.push(q); const k = gx + ',' + gy; if (!H3.has(k)) H3.set(k, []); H3.get(k).push(q); } } return out; };
       for (const S of strands) for (let k = 1; k < S.length; k++) stampLine(S[k - 1], S[k]);
       if (MODE === 'frei') {
-        // Frei Otto 湿毛线：场地边上两两连线（多 6% 长度），线与线相互吸引并拢，长度约束拉住；主线作为不动的线参与吸引
+        // 湿毛线：场地边上两两连线（多 6% 长度），线与线相互吸引并拢，长度约束拉住；主线作为不动的线参与吸引
         const B = site.footPolys.slice().sort((a, b) => Math.abs(polyArea(b)) - Math.abs(polyArea(a)))[0], Bc = [...B, B[0]], cum = [0]; for (let k = 1; k < Bc.length; k++) cum.push(cum[k - 1] + dist(Bc[k], Bc[k - 1]));
         const bpt = u => { u = ((u % cum[cum.length - 1]) + cum[cum.length - 1]) % cum[cum.length - 1]; let k = 1; while (cum[k] < u) k++; const f = (u - cum[k - 1]) / (cum[k] - cum[k - 1] || 1); return add(Bc[k - 1], mul(sub(Bc[k], Bc[k - 1]), f)); };
         const diam = Math.hypot(lx1 - lx0, ly1 - ly0), meanSp = (P.sCore + P.sOut) / 2, nT = Math.round(clamp(cum[cum.length - 1] / (meanSp * 0.5), 30, 140)), TH = [];
@@ -636,12 +636,15 @@ function buildOnce(site, P, EXCL, RX) {
   // 走廊中心线长度（只计场内）；校验：中心线压在道路上（< 8 m）的比例、路网尺度
   let onL = 0, inL = 0; for (const f of fibres) for (let k = 1; k < f.P.length; k++) { const m = mul(add(f.P[k], f.P[k - 1]), 0.5); if (!inSite(m)) continue; const l = dist(f.P[k], f.P[k - 1]); inL += l; if (site.roadDistAll(m) < 8) onL += l; }
   const totL = inL;
-  // 塔所在的室哪些边没有走廊（v0.9.33）：走廊板只做场内的连续段（从场内的节点做到红线，见 deck.js），两端节点都在红线外的走廊整条不做。
+  // 塔所在的室哪些边没有走廊（v0.9.33）：走廊板只做场内的连续段（从场内的节点做到红线，见 deck.js；中心线出了红线、板还有一部分在红线内时接着算，v0.9.35），两端节点都在红线外的走廊整条不做。
   // 沿室的边每 2 m 取一点，附近没有会做出来的走廊中心线（走道半宽 + 6 m）和场内的节点（走道宽 + 12 m） = 这一点外面没有走廊（z.free，塔座的臂不往那里伸）
   if (plazas.length) { const built = []; for (const f of fibres) { const a = nodeP[f.a], b = nodeP[f.b], L = dist(a, b); if (!a || !b || L < 1e-6) continue; const at = q => [a[0] + (b[0] - a[0]) * q / L, a[1] + (b[1] - a[1]) * q / L], okA = inSite(a), okB = inSite(b);
       let sB = -1, s0 = L + 1; if (okA) { sB = L; for (let q = 2; q <= L; q += 2) if (!inSite(at(q))) { sB = q - 2; break; } } if (okB) { s0 = 0; for (let q = L - 2; q >= 0; q -= 2) if (!inSite(at(q))) { s0 = q + 2; break; } }
+      // 中心线出了红线，走廊板（中心线左右各半个走道宽）还有一部分在红线内时，板沿红线继续铺（v0.9.35，伦敦 Croydon 发现：原来只算到中心线出红线的地方，把沿红线还有走廊板的室边误判成没有走廊）
+      const hw = (f.w || 20) / 2, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, slab = q => { const c = at(q); for (const k of [-1, -0.5, 0.5, 1]) if (inSite([c[0] + nx * hw * k, c[1] + ny * hw * k])) return true; return false; };
+      if (okA && sB < L) { let q = sB + 2; while (q <= L && slab(q)) q += 2; sB = q - 2; } if (okB && s0 > 0) { let q = s0 - 2; while (q >= 0 && slab(q)) q -= 2; s0 = q + 2; }
       for (let q = 0; q <= L; q += 2) if (q <= sB || q >= s0) { const p = at(q); built.push(p[0], p[1], (f.w || 20) / 2 + 6); }
-      if (okA) built.push(a[0], a[1], (f.w || 20) + 12); if (okB) built.push(b[0], b[1], (f.w || 20) + 12); }   // 场内的节点：节点板，室的圆角离走廊中心线远一些
+      if (okA || s0 <= 2) built.push(a[0], a[1], (f.w || 20) + 12); if (okB || sB >= L - 2) built.push(b[0], b[1], (f.w || 20) + 12); }   // 红线外的节点：走廊板一直铺到它时，节点板也有一部分在红线内   // 场内的节点：节点板，室的圆角离走廊中心线远一些
     for (const z of plazas) { z.free = []; const xs = z.poly.map(p => p[0]), ys = z.poly.map(p => p[1]), bx0 = Math.min(...xs) - 60, bx1 = Math.max(...xs) + 60, by0 = Math.min(...ys) - 60, by1 = Math.max(...ys) + 60, nb = [];
       for (let k = 0; k < built.length; k += 3) if (built[k] > bx0 && built[k] < bx1 && built[k + 1] > by0 && built[k + 1] < by1) nb.push(built[k], built[k + 1], built[k + 2]);
       const S = []; let s0 = 0;   // 室边上的取样点，按周长顺序：[点, 周长位置, 外面没有走廊]

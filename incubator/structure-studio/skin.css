@@ -1,0 +1,37 @@
+/* Structure Studio · what the shared studio layer (../../shared/ui/studio.css) does not cover (22 Nov 2026).
+   This app keeps its variables on :root, so they are mapped onto the shared tokens here. */
+html.l2ui { --side:#000; --card:#000; --ink:#fff; --grey:var(--l2-ink3); --grey2:var(--l2-ink4); --line:var(--l2-bd);
+  --fill:#000; --fill2:rgba(255,255,255,.1); --raise:rgba(255,255,255,.22); --track:var(--l2-bd); --knob:#fff; --accent:#fff; }
+
+/* what floats on the drawing */
+html.l2ui #busy, html.l2ui #dmBar, html.l2ui #dlbox, html.l2ui #cardBar, html.l2ui #cbShow, html.l2ui #hud, html.l2ui #vp { background:#000; border-color:var(--l2-bd); color:#fff; }
+html.l2ui .displayPanel .dpLegend, html.l2ui .displayPanel .dpLegend span { color:var(--l2-ink2); }
+html.l2ui .displayPanel .dpNote { color:var(--l2-ink3); }
+html.l2ui .displayPanel label.dpSwitchRow { color:#fff; }
+
+
+/* ==== the phone (23 Nov 2026): the one layout (../../shared/ui/phone.css). The model already fills the screen. */
+html.l2ui.l2phone .l2ph-body { padding-top:4px; }
+html.l2ui.l2phone .l2ph-body .ts-head { padding:0 0 8px; justify-content:flex-end; }
+html.l2ui.l2phone .l2ph-quick button { font-size:14px; white-space:nowrap; }
+html.l2ui.l2phone .l2ph-panel { padding:0; }
+/* the app places what floats on the model by the widths of its two side panels (--pl, --pr): on a phone there are none */
+html.l2ui.l2phone { --pl:0px !important; --pr:0px !important; }
+html.l2ui.l2phone #vp { top:64px !important; left:14px !important; }
+html.l2ui.l2phone #axis { left:10px !important; bottom:calc(141px + 12px + env(safe-area-inset-bottom)) !important; }
+/* the list of rooms: its button and its bar stand above the folded sheet */
+html.l2ui.l2phone #cbShow { left:50% !important; bottom:calc(141px + 12px + env(safe-area-inset-bottom)) !important; min-height:44px; }
+html.l2ui.l2phone.l2ph-disp-open #cbShow, html.l2ui.l2phone.l2ph-open #cbShow { display:none !important; }
+html.l2ui.l2phone #cardBar { left:8px !important; right:8px !important; width:auto !important; bottom:calc(141px + 8px + env(safe-area-inset-bottom)) !important; }
+/* 24 Nov 2026 · the step's heading of the step-by-step run, under the Display button and the width of the screen:
+   at its computer size (a 46 px number, up to 560 px wide) it covered most of a phone's plan */
+html.l2ui.l2phone #dmHead { gap:10px !important; max-width:calc(100vw - 68px) !important; }   /* the north arrow stands at the top right */
+html.l2ui.l2phone #dmHead b { font-size:28px !important; }
+html.l2ui.l2phone #dmName { font-size:16px !important; }
+html.l2ui.l2phone #dmSub { font-size:12px !important; line-height:1.4 !important; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+html.l2ui.l2phone.l2ph-disp-open #dmHead { display:none !important; }
+/* 24 Nov 2026 · the three buttons of the folded sheet share its width (about 115 px each on a 393 px phone):
+   "▶ Grow step by step" needs about 140 and was cut. In English, on a phone, it reads "▶ Grow"; its full name
+   stays the button's text for screen readers. Chinese ("▶ 逐步生成") fits and is unchanged. */
+html.l2ui.l2phone[data-ui-language="en"] .l2ph-quick #runBtn { font-size:0 !important; }
+html.l2ui.l2phone[data-ui-language="en"] .l2ph-quick #runBtn::after { content:"▶ Grow"; font-size:14px; }
