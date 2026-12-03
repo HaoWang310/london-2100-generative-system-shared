@@ -691,6 +691,42 @@
         "langStorageKey": "ms-lang",
         "langButton": ".lang button[data-l=\"{lang}\"]"
       }
+    },
+    {
+      "id": "annealing-first-year-test",
+      "href": "incubator/annealing-first-year-test/",
+      "cover": {
+        "zh": "assets/catalogue/annealing-first-year-test-zh.webp",
+        "en": "assets/catalogue/annealing-first-year-test.webp"
+      },
+      "status": "incubating",
+      "title": {
+        "zh": "测试版 · Loop City v11 退火初始测试",
+        "en": "Test build · Loop City v11, first annealing test"
+      },
+      "short": {
+        "zh": "测试版",
+        "en": "Test build"
+      },
+      "desc": {
+        "zh": "测试版：第一年的退火算法初始测试。环线、象限、单元三个尺度在一个窗口里逐级进入：整个环线上的城市生长，象限里黏菌与生长同一时钟，单元里的毛线算法，以及退火形态优化。",
+        "en": "Test build: the first year's initial test of the annealing algorithm. Loop, quadrant and cell in one window, one scale inside the next: growth over the whole loop, the slime mould and growth on one clock in a quadrant, the wool thread in a cell, and annealing for form."
+      },
+      "tags": [
+        {
+          "zh": "测试版",
+          "en": "Test build"
+        },
+        {
+          "zh": "退火",
+          "en": "Annealing"
+        },
+        {
+          "zh": "三个尺度",
+          "en": "Three scales"
+        }
+      ],
+      "owner": "HaoWang310"
     }
   ],
   "parked": [
