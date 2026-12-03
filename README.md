@@ -9,6 +9,9 @@
 >
 > **另加 · Added（2026-12-03）**：`incubator/stepback-tower-studio/` 是 [HaoWang310/stepback-tower-studio](https://github.com/HaoWang310/stepback-tower-studio) 截至 2026-11-27（`15eff61`）的文件，不带提交记录；里面有三个 app，目录里两张卡片：STEPBACK 多塔生长工作室，和极小曲面目录（从它进入单体塔楼生成器）。
 > `incubator/stepback-tower-studio/` holds the files of stepback-tower-studio at `15eff61` (27 Nov 2026), without its history: three apps, two catalogue cards (STEPBACK, and the minimal surface catalogue, which leads to the unit tower generator).
+>
+> **另加 · Added（2026-12-03，测试版）**：`incubator/annealing-first-year-test/` 是 [HaoWang310/Annealing-Algorithm-Initial-Testing-in-the-First-Year-](https://github.com/HaoWang310/Annealing-Algorithm-Initial-Testing-in-the-First-Year-) 截至 2026-09-26（`dad19e0`）的文件，不带提交记录；第一年的退火算法初始测试，目录最后一张卡片，标为测试版。
+> `incubator/annealing-first-year-test/` holds the files of the first-year annealing test (`dad19e0`, 26 Sep 2026), without its history; the last card in the catalogue, marked as a test build.
 
 一个在统一地图工作空间中，从伦敦全域逐级生成城市路网的设计软件：
 
