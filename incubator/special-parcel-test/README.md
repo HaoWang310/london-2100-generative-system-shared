@@ -1,7 +1,7 @@
 # London 2100 · Productive City
 
-> **共享副本 · Shared copy（2026-12-03）**：这里是 [HaoWang310/Special-Parcel-Test](https://github.com/HaoWang310/Special-Parcel-Test) 截至 2026-11-20（`84491af`）的文件，不带提交记录。在共享网站上打开：https://haowang310.github.io/london-2100-generative-system-shared/incubator/special-parcel-test/ 。下文的网址和「Publish updates」说的是原库；这里 `.github/workflows/` 里的流程不会运行。浏览器存储的名字加了前缀，和原网站互不影响。
-> The files of Special-Parcel-Test at `84491af` (20 Nov 2026), without its history. The URLs and "Publish updates" below are about the original repository; the workflows in this folder do not run here. Browser storage names are prefixed, so this copy and the original site do not share settings.
+> **共享副本 · Shared copy（2026-12-03）**：这里是原库 Special-Parcel-Test 截至 2026-11-20（`84491af`）的文件，不带提交记录；原库已于 2026-12-03 删除，这里就是它现在的地方。在共享网站上打开：https://haowang310.github.io/london-2100-generative-system-shared/incubator/special-parcel-test/ 。下文的网址和「Publish updates」说的是已删除的原库；这里 `.github/workflows/` 里的流程不会运行。浏览器存储的名字加了前缀，和原网站互不影响。
+> The files of Special-Parcel-Test at `84491af` (20 Nov 2026), without its history. The original repository was deleted on 3 Dec 2026; the URLs and "Publish updates" below are about it; the workflows in this folder do not run here. Browser storage names are prefixed, so this copy and the original site do not share settings.
 
 Architectural research project: a water-informed, productive urban landscape for Greater London in 2100.
 
