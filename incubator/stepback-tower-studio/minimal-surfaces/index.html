@@ -1629,6 +1629,8 @@ function setLang(l){
   if (S){ setupPanel(); syncUI(); setTitle(); setPanel(!document.body.classList.contains('sideoff')); if (relang) relang(); }
 }
 document.addEventListener('click', e => { const b = e.target.closest('.lang button'); if (b) setLang(b.dataset.l); });
+// Inside the London 2100 shell the switch above is hidden and the page follows the shell's language instead.
+addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'l2100:lang') setLang(e.data.lang === 'en' ? 'en' : 'zh'); });
 applyStatic();
 
 /* ---------- 和塔楼生成器的交接（同一网站上用浏览器本地存储，其他地方改为下载 STL） ---------- */

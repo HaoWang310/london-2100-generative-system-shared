@@ -3950,6 +3950,8 @@ function updateRead() {
   [PR.preview, PR.plate] = keep;
 }
 $('segLang').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLang(b.dataset.v); });
+// Inside the London 2100 shell the switch above is hidden and the page follows the shell's language instead.
+addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'l2100:lang') setLang(e.data.lang === 'en' ? 'en' : 'zh'); });
 setMode(MODE, true);
 applyStatic();
 window.__app = { S, Core, SNAP, PR, FORM, SIMP, R, get prevG() { return lastPrev; }, formReady, params, piecesFor, pieceByName, plateMesh, ensurePacked, printSetup, segPlan, get geo() { return geo; }, get base() { return baseMesh; }, loadBuffer, rebuild, unpackUnit, gunzip, STORE };

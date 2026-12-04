@@ -611,7 +611,10 @@
           "en": "Water"
         }
       ],
-      "owner": "HaoWang310"
+      "owner": "HaoWang310",
+      "embed": {
+        "langStorageKey": "formAssembly.lang"
+      }
     },
     {
       "id": "stepback-tower-studio",
@@ -649,7 +652,8 @@
       ],
       "owner": "HaoWang310",
       "embed": {
-        "langStorageKey": "stepback.language"
+        "langStorageKey": "stepback.language",
+        "hide": ["#languageSwitch"]
       }
     },
     {
@@ -689,7 +693,7 @@
       "owner": "HaoWang310",
       "embed": {
         "langStorageKey": "ms-lang",
-        "langButton": ".lang button[data-l=\"{lang}\"]"
+        "hide": [".lang.seg2", "#segLang"]
       }
     },
     {
@@ -726,7 +730,10 @@
           "en": "Three scales"
         }
       ],
-      "owner": "HaoWang310"
+      "owner": "HaoWang310",
+      "embed": {
+        "langStorageKey": "loopCity.lang"
+      }
     }
   ],
   "parked": [

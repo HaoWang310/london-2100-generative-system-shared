@@ -61,7 +61,7 @@
     s.doc = function () { try { return fr.contentDocument; } catch (e) { return null; } };
     s.label = function () { return statusOf(s); };
     fr.addEventListener("load", function () { waitReady(s); });
-    if (window.WOOL_APP_HTML) fr.srcdoc = window.WOOL_APP_HTML;
+    if (window.WOOL_APP_HTML) fr.srcdoc = withLang(window.WOOL_APP_HTML, "wool/wool_zh_dict.js");
     else note("<b>cell/wool/wool_app.js is missing</b> -- run build/build_cell.py.");
     SLOTS.push(s);
     if (pack) givePack(s, pack);
@@ -225,13 +225,21 @@
      so what comes back is not yet in British National Grid; that is the next piece of work, not this one. */
   var ANN = { frame: null, busy: false, on: false, selCell: null, sig: null, done: {} };
   function annealWin() { try { return ANN.frame && ANN.frame.contentWindow; } catch (e) { return null; } }
+  /* The two labs are the English versions of his Chinese apps. In 中文 (the London 2100 shell's language, see
+     js/lc_lang.js) their English phrases are put back into the Chinese they were translated from. */
+  function withLang(html, dict) {
+    var u = function (p) { return new URL(p, location.href).href; };
+    var tags = '<script src="' + u("../js/lc_lang.js") + '"></scr' + 'ipt><script src="' + u(dict) + '"></scr' + 'ipt>'
+      + '<script>window.LC_LANG && window.LC_ZH && LC_LANG.dict(window.LC_ZH);</scr' + 'ipt>';
+    return html.replace(/<head[^>]*>/i, function (m) { return m + tags; });
+  }
   function annealMake() {
     if (ANN.frame) return ANN.frame;
     var fr = document.createElement("iframe");
     fr.className = "anneal"; fr.title = "Annealing lab";
     wrap.appendChild(fr);
     ANN.frame = fr;
-    if (window.ANNEAL_APP_HTML) fr.srcdoc = window.ANNEAL_APP_HTML;
+    if (window.ANNEAL_APP_HTML) fr.srcdoc = withLang(window.ANNEAL_APP_HTML, "anneal/anneal_zh_dict.js");
     else note("<b>cell/anneal/anneal_app.js is missing</b> -- run build/build_anneal.py.");
     return fr;
   }
