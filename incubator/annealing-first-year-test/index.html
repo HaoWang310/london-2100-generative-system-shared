@@ -5,6 +5,7 @@
 <script>/* Shared copy (3 Dec 2026): another site at this address shares the browser's storage, so every name this copy keeps is prefixed. */(function(){var P='l2100shared:';try{var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;S.getItem=function(k){return g.call(this,P+k)};S.setItem=function(k,v){return s.call(this,P+k,v)};S.removeItem=function(k){return r.call(this,P+k)};var F=IDBFactory.prototype,o=F.open,d=F.deleteDatabase;F.open=function(n,v){return arguments.length>1?o.call(this,P+n,v):o.call(this,P+n)};F.deleteDatabase=function(n){return d.call(this,P+n)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Loop City · three scales</title>
+<script src="html support files/js/lc_lang.js"></script>
 <!--
   Loop City v10. Double-click this file.
 
@@ -241,6 +242,15 @@ body{display:flex;flex-direction:column;background:var(--paper);color:var(--ink)
   frame("loop");
   show("loop");
 })();
+// In 中文 the bar reads in Chinese; the names the scales send up stay as they come.
+LC_LANG.dict({
+  "Loop City": "Loop City", "Loop": "环线", "Quadrant": "象限", "Cell": "单元", "Annealing": "退火",
+  "the whole loop": "整个环线", "choose one on the key plan": "在索引图上选一个", "choose one in the quadrant": "在象限里选一个",
+  "form optimisation": "形态优化", "Open the Annealing workspace": "打开退火工作区",
+  "each scale stays as you left it": "每个尺度都保持离开时的样子", "open on its own ↗": "单独打开 ↗",
+  "Moving between scales hides a scale, it does not close it": "在尺度之间切换只是隐藏，不会关闭",
+  "open this scale in a tab of its own": "在新标签页单独打开这个尺度"
+});
 </script>
 </body>
 </html>

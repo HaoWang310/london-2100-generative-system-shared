@@ -87,6 +87,8 @@ const root=document.getElementById('stepback-app'),$=id=>root.querySelector('#'+
  const languageSwitch=document.createElement('button');languageSwitch.id='languageSwitch';languageSwitch.type='button';languageSwitch.title='Switch language / 切换语言';languageSwitch.style.cssText='white-space:nowrap;min-width:64px';root.querySelector('.topright').prepend(languageSwitch);
  function applyLanguage(){document.documentElement.lang=language==='en'?'en':'zh-CN';document.title=language==='en'?'STEPBACK · Multi-tower growth studio':'STEPBACK · 多塔生长工作室';languageSwitch.textContent=language==='en'?'EN / 中文':'中文 / EN';languageSwitch.setAttribute('aria-label',language==='en'?'Switch to Chinese':'切换为英文');translateTree(root);if(typeof envApp!=='undefined'&&envApp)envApp.invalidateLanguage?.()}
  languageSwitch.onclick=()=>{language=language==='en'?'zh':'en';try{localStorage.setItem('stepback.language',language)}catch(e){}applyLanguage()};
+ // Inside the London 2100 shell its own switch is hidden and this page follows the shell's language instead.
+ addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='l2100:lang')return;const l=e.data.lang==='en'?'en':'zh';if(l===language)return;language=l;try{localStorage.setItem('stepback.language',l)}catch(err){}applyLanguage()});
  const languageObserver=new MutationObserver(records=>{for(const r of records){if(r.type==='characterData')translateTree(r.target);else if(r.type==='attributes')updateTranslatedAttrs(r.target);else for(const n of r.addedNodes)translateTree(n)}});
  languageObserver.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:localAttrs});
 
