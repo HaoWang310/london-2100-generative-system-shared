@@ -18,6 +18,7 @@ import { h, renderParams, renderStats, toast, download, mountLangSwitch, isTouch
 import { createIntro } from './intro.js';
 import { createCatalogue } from './catalogue.js';
 import { createAppView } from './appview.js';
+import { createLine } from './line.js';
 import { mountResizers } from './resize.js';
 import { watchForUpdates, fetchReleases, latestUrl, releaseUrl, versionLabel, describeBuild, BUILD } from './updates.js';
 
@@ -649,7 +650,11 @@ async function boot() {
   });
   $('appviewBack').addEventListener('click', () => { location.hash = 'catalogue'; });
   // One language switch design everywhere; all of them drive the same setting.
-  for (const id of ['langToggle', 'introLang', 'catLang', 'appLang']) mountLangSwitch($(id));
+  // #workspace is the research line (4 Dec 2026): the five apps, each run to its end and handed on to the next.
+  // The scales below (00 London map, 01 Loop City on the map) are kept, at #scales.
+  const line = createLine($('line'), { items: () => catalogue.items(), onBack: () => { location.hash = 'catalogue'; } });
+  window.__l2line = line;   // for the end-to-end check (tools/line-e2e.py)
+  for (const id of ['langToggle', 'introLang', 'catLang', 'appLang', 'lineLang']) mountLangSwitch($(id));
   // a phone: the workspace takes the one phone layout of the apps (phone.js); render() keeps it in step
   phoneWS = mountPhoneWorkspace({ onMore: togglePhoneMenu });
   render();
@@ -663,9 +668,10 @@ async function boot() {
   const startMap = () => mapStart || (mapStart = startWorkspaceMap());
   const route = async () => {
     // options after the screen name (…#workspace?shadowR=2400) are for the pages, not part of the name
-    const screen = location.hash.replace('#', '').split('?')[0] || (new URLSearchParams(location.search).has('nointro') ? 'workspace' : 'intro');
+    const screen = location.hash.replace('#', '').split('?')[0] || (new URLSearchParams(location.search).has('nointro') ? 'scales' : 'intro');
     // a phone: the workspace's sheet, Display and language switch show on the workspace only (app.css, html.l2-ws)
-    document.documentElement.classList.toggle('l2-ws', !screen.startsWith('app/') && screen !== 'intro' && screen !== 'catalogue');
+    document.documentElement.classList.toggle('l2-ws', screen === 'scales');
+    if (screen !== 'workspace') line.hide();
     if (screen.startsWith('app/')) {
       // An incubator app, popped out over the catalogue.
       const item = await catalogue.item(screen.slice(4));
@@ -678,6 +684,7 @@ async function boot() {
     if (appview.openId) { appview.setOrigin(catalogue.coverOf(appview.openId)); appview.close(); }
     if (screen === 'intro') { catalogue.hide(); intro.show(); }
     else if (screen === 'catalogue') { if (intro.open) intro.enter(); else intro.hide(); catalogue.show(); }
+    else if (screen === 'workspace') { intro.hide(); catalogue.hide(); line.show(); }
     else { intro.hide(); catalogue.hide(); startMap(); setTimeout(() => viewer?.resize(), 60); }
   };
   window.addEventListener('hashchange', route);
@@ -711,7 +718,8 @@ async function boot() {
     if (!cur.input && store.current().result) viewer.fit(store.current().result.boundary, { animate: false });
     render();
   }
-  if (!isTouchScreen()) await startMap();
+  // the scales' map (#scales) is made when they open; the research line at #workspace frames the apps instead
+  if (!isTouchScreen() && location.hash.replace('#', '').split('?')[0] === 'scales') await startMap();
 
   if (store.persistWarning === 'storage-full') toast(t('ws.storageFull'), { kind: 'error' });
   if (BUILD.releasePath) toast(t('ver.viewingOld', { v: BUILD.version }), { action: t('ver.backToLatest'), onAction: () => (location.href = latestUrl()), timeout: 0 });

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./app/intro.css">
   <link rel="stylesheet" href="./app/catalogue.css">
   <link rel="stylesheet" href="./app/appview.css">
+  <link rel="stylesheet" href="./app/line.css">
   <link rel="stylesheet" href="./app/touch.css">
   <link rel="stylesheet" href="./shared/ui/phone.css">
   <link rel="preload" as="image" href="./assets/intro/london.webp" fetchpriority="high">
@@ -113,6 +114,19 @@
       <div class="cat-filters" role="group"></div>
       <div class="cat-grid"></div>
     </div>
+  </section>
+
+  <!-- the research line (4 Dec 2026): the five apps one after another, each handed on to the next (app/line.js) -->
+  <section class="line" id="line" aria-label="Research line" hidden>
+    <header class="line-bar">
+      <button class="btn ghost line-back"><span aria-hidden="true">←</span> <span class="line-back-label"></span></button>
+      <ol class="line-steps" aria-label="Steps"></ol>
+      <p class="line-hint"></p>
+      <button class="line-next" type="button"><span class="l"></span><span class="to"></span></button>
+      <div id="lineLang"></div>
+    </header>
+    <div class="line-frame"></div>
+    <div class="line-toast" role="status" aria-live="polite" hidden></div>
   </section>
 
   <section class="appview" id="appview" aria-label="App" hidden>

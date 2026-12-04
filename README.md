@@ -12,6 +12,9 @@
 >
 > **另加 · Added（2026-12-03，测试版）**：`incubator/annealing-first-year-test/` 是 原库 Annealing-Algorithm-Initial-Testing-in-the-First-Year-（已于 2026-12-03 删除） 截至 2026-09-26（`dad19e0`）的文件，不带提交记录；第一年的退火算法初始测试，目录最后一张卡片，标为测试版。
 > `incubator/annealing-first-year-test/` holds the files of the first-year annealing test (repository deleted on 3 Dec 2026; `dad19e0`, 26 Sep 2026), without its history; the last card in the catalogue, marked as a test build.
+>
+> **研究主线 · The research line（2026-12-04）**：打开「多尺度城市生成系统」（`#workspace`）就是五个 app 一步接一步：00 伦敦地图 → 01 黏菌与生长 → 02 毛线带 → 03 张量场 → 04 结构工作室。01 里双击一个单元（或 Shift 多选后送去毛线），自动进入 02；02 走到第 17 步点选城市地块，点「下一步」交给 03；03 长出街道后点「下一步」交给 04。各个 app 本身没有改，主线只负责交接（`app/line.js`、`app/line-handover.js`，测试 `tools/tests/line.test.mjs`，端到端检查 `tools/line-e2e.py`）。原来的尺度界面（00 地图、01 Loop City）还在 `#scales`。
+> Opening the multi-scale system (`#workspace`) is now the five apps one after another, each handed on to the next by Next; the apps are unchanged, the line only carries what one gives the next. The former scales view is at `#scales`.
 
 一个在统一地图工作空间中，从伦敦全域逐级生成城市路网的设计软件：
 

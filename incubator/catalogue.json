@@ -11,16 +11,16 @@
         "en": "Multi-scale generative system"
       },
       "desc": {
-        "zh": "伦敦全域 → 区域划分 → Wool 区域路网 → Tensor 局部道路 → 路网整合与导出。",
-        "en": "Greater London → regions → Wool regional network → Tensor local streets → integration & export."
+        "zh": "研究主线：五个 app 一步接一步。伦敦地图 → 黏菌与生长（选单元）→ 毛线带（选地块）→ 张量场（生成街道）→ 结构工作室；每一步做完点「下一步」，交给下一步。",
+        "en": "The research line: five apps, one after another. London map → mould and growth (pick cells) → wool (take parcels) → Tensor Studio (grow streets) → Structure Studio; finish a step and press Next to hand it on."
       },
       "tags": [
         {
-          "zh": "区域划分",
-          "en": "Regions"
+          "zh": "五步主线",
+          "en": "Five steps"
         },
         {
-          "zh": "Wool",
+          "zh": "毛线带",
           "en": "Wool"
         },
         {

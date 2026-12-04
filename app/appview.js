@@ -18,12 +18,12 @@ import { pick, getLang, onLangChange } from '../shared/i18n/index.js';
 // An app can open another catalogue app in an iframe of its own (the London
 // map opens Tensor Studio over a site). Such nested frames are found by their
 // address and given the same bridge, so the shell's switch is the only one.
-function prepareLanguage(item) {
+export function prepareLanguage(item) {
   const key = item.embed?.langStorageKey;
   if (key) try { localStorage.setItem(key, getLang()); } catch { /* private mode */ }
 }
 
-function embed(frame, item) {
+export function embed(frame, item) {
   let doc;
   try { doc = frame.contentDocument; } catch { return; }
   // On a phone (up to 760 px) the shell's language switch floats over the app's top right corner, level with the
@@ -39,7 +39,7 @@ function embed(frame, item) {
   }
 }
 
-function pushLanguage(frame, item) {
+export function pushLanguage(frame, item) {
   if (!frame) return;
   const lang = getLang();
   try { frame.contentWindow?.postMessage({ type: 'l2100:lang', lang }, location.origin); } catch { /* ignore */ }
