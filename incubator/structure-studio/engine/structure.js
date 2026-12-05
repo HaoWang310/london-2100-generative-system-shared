@@ -539,15 +539,15 @@ function buildOnce(site, P, EXCL, RX) {
   // 对位：离地块中心够近的 Voronoi 交点对齐到中心；对齐后相关的室必须仍是凸的、内缩得出走廊，否则这个中心让位（形态优先）
   // 主线上的顶点不动（主线必须保持主线走廊；形状优先）
   const onPrim = q => { const pn = primNearG(q); return pn.d < spG(q) * 0.2 + 3; };
-  const snapVC = vcs => { if (!REG) return vcs; const V = []; vcs.forEach((c, i) => c.forEach((q, j) => V.push([q, i, j]))); const done = new Set();
+  const snapVC = vcs => { if (!REG) return vcs; const V = []; vcs.forEach((c, i) => c.forEach((q, j) => V.push([q, i, j]))); const done = new Set(); REG.refused = new Set();
     const convexOK = cell => { const Q = cell.map(A), n = Q.length; let sg = 0; for (let k = 0; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n], c = Q[(k + 2) % n], cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) < 1e-6) continue; if (!sg) sg = Math.sign(cr); else if (Math.sign(cr) !== sg) return false; } return true; };
-    for (const [tx, ty, md] of REG.snap) { let best = null, bd = md;
+    REG.snap.forEach(([tx, ty, md], ti) => { let best = null, bd = md;
       for (const [q] of V) { const d = Math.hypot(q[0] - tx, q[1] - ty); if (d < bd) { const k = Math.round(q[0] * 20) + ',' + Math.round(q[1] * 20); if (done.has(k) || onPrim(q)) continue; bd = d; best = q.slice(); } }
-      if (!best) continue; const hit = V.filter(v => Math.hypot(v[0][0] - best[0], v[0][1] - best[1]) < 0.05), save = hit.map(v => vcs[v[1]][v[2]]);
+      if (!best) return; const hit = V.filter(v => Math.hypot(v[0][0] - best[0], v[0][1] - best[1]) < 0.05), save = hit.map(v => vcs[v[1]][v[2]]);
       hit.forEach(v => { vcs[v[1]][v[2]] = [tx, ty]; }); let ok = true;
       for (const ci of new Set(hit.map(v => v[1]))) { if (!convexOK(vcs[ci])) { ok = false; break; } try { if (!insetPoly(vcs[ci].map(A))) { ok = false; break; } } catch (e) { /* 第一次分格时内缩还没准备好：只看凸 */ } }
-      if (!ok) { hit.forEach((v, k) => { vcs[v[1]][v[2]] = save[k]; }); continue; }
-      hit.forEach(v => { v[0] = [tx, ty]; }); done.add(Math.round(tx * 20) + ',' + Math.round(ty * 20)); }
+      if (!ok) { hit.forEach((v, k) => { vcs[v[1]][v[2]] = save[k]; }); REG.refused.add(ti); return; }
+      hit.forEach(v => { v[0] = [tx, ty]; }); done.add(Math.round(tx * 20) + ',' + Math.round(ty * 20)); });
     return vcs; };
   let vc = snapVC(voronoi());
   const cellWorld = i => vc[i].length < 3 ? [] : vc[i].map(A);
@@ -746,13 +746,16 @@ function buildOnce(site, P, EXCL, RX) {
   // 地块对位的结果（v0.9.40）：哪些中心成了交点（绿）、哪些让位（红）；每个交点的来历；结构碰不到的地块 = 公园
   let reg = null;
   if (REG) { const near = (c, r) => inner.some(k => dist(nodeP[k], c) < r);
-    const targets = REG.targets.map(t => ({ c: t.c, n: t.n, prim: t.prim, l: t.l, ok: near(t.c, 25) }));
+    // 每个地块中心的结果（v0.9.41，只记事实）：junction 成为交点 · gave 对位范围内有交点，但移过去会把室拉凹，让位 · prim 靠近主线（主线上的交点不移动）· none 对位范围内没有可移动的交点
+    const targets = REG.targets.map((t, ti) => { const ok = near(t.c, 25); let st = 'junction';
+      if (!ok) st = REG.refused.has(ti) ? 'gave' : t.prim || primNearG(Ai(t.c)).d * Math.sqrt(aS) < 0.6 * spacing(t.c) ? 'prim' : 'none';
+      return { c: t.c, n: t.n, prim: t.prim, l: t.l, ok, st }; });
     const kind = nodeP.map(q => { if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (targets.some(t => t.ok && dist(q, t.c) < 25)) return 'centre';
       return primNearG(Ai(q)).d * Math.sqrt(aS) < 25 ? 'prim' : 'joint'; });
     const PLs = REG.plots, cov = new Map(), tot = new Map(); for (let i = 0; i < NN; i++) { const l = PLs.lab[i]; if (!l || !PLs.blk[i]) continue; tot.set(l, (tot.get(l) || 0) + 1); if (corr[i]) cov.set(l, (cov.get(l) || 0) + 1); }
     const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
     reg = { targets, kind, parks, parkSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
-      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length };
+      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
   return { reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
     grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, farm, stripe, dc },
