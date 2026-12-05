@@ -269,11 +269,11 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 .displayPanel .dpGrid + .dpGrid{margin-top:8px}
 </style>
 <script>if(!/[#&?]noskin\b/.test(location.href)){var d0=document.documentElement;d0.classList.add("l2ui");/* 23 Nov 2026: a phone is known before anything is laid out (shared/ui/phone.css) */try{var h0=location.hash||"";if(!/[#&]nophone\b/.test(h0)&&(/[#&]phone\b/.test(h0)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d0.classList.add("l2phone");}catch(e){}}</script><link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2"><link rel="stylesheet" href="../../shared/ui/studio.css?v=1"><link rel="stylesheet" href="skin.css?v=4">
-<link rel="stylesheet" href="intro/intro.css?v=0.9.39">
+<link rel="stylesheet" href="intro/intro.css?v=0.9.40">
 </head>
 <body>
 <!-- 开场短片（intro/）：页面一开始就盖上，场地和结构在下面照常载入；规则见 intro/intro.js 开头 -->
-<script src="intro/intro.js?v=0.9.39"></script>
+<script src="intro/intro.js?v=0.9.40"></script>
 <div id="view">
   <canvas id="gl"></canvas>
   <canvas id="plan"></canvas>
@@ -351,10 +351,13 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 <div class="row"><label for="offRoad">贴路 / 离路</label><input type="range" id="offRoad" min="0" max="1" step="1" value="1"><output id="v_offRoad">离路</output></div>
 <div class="row"><label for="rotF">方向场旋转</label><input type="range" id="rotF" min="-90" max="90" step="2" value="0"><output id="v_rotF">0°</output></div>
         </div></div></li>
-      <li class="pmStep" data-k="3"><button type="button" class="pmHead"><span class="pmNum">3</span><span>拉扯</span><span class="pmFlag" id="sum3"></span></button>
-        <div class="pmBody"><p class="pmNote">主线两侧成对布点，其余按疏密场布满成松弛绳网，再沿张量场主方向整体拉长：室成顺主线的透镜 / 水滴，尖端指向节点。</p><div class="card pmCard">
+      <li class="pmStep" data-k="3"><button type="button" class="pmHead"><span class="pmNum">3</span><span>地块对位</span><span class="pmFlag" id="sum3"></span></button>
+        <div class="pmBody"><p class="pmNote">三句话：① 张量场的路分出地块，每块地（≥0.5 公顷）的中心是交点——细长地块 2 支、大地块 4 支、其余 3 支；② 离塔近密、远疏，主线两侧成对放点；③ 其余的点不随机，自己移到分得最均匀的位置。对齐会把形状拉歪的中心让位；结构碰不到的地块做公园。最后整张网沿张量场主方向拉长（拉扯）。</p><div class="card pmCard">
 <div class="row"><label for="mode">生成模式</label><select id="mode" class="sel" style="max-width:62%"><option value="v0">1 · 全局拉伸</option><option value="v1">2 · 局部场流线行</option><option value="v2">3 · 各向异性分格</option><option value="radial">4 · 放射蛛网（核心）</option><option value="dual">5 · 双向流线格网</option><option value="frei">6 · 湿毛线</option><option value="vein">7 · 叶脉生长 + 闭环</option><option value="slime">8 · 黏菌 / 智能体</option></select></div>
 <div class="row"><label for="pull">拉扯强度</label><input type="range" id="pull" min="0" max="2" step="0.05" value="0.5"><output id="v_pull">0.50</output></div>
+<label class="lay">地块对位（只用于 1 · 全局拉伸）<input type="checkbox" id="reg" checked></label>
+<div class="row"><label for="regSnap">对位范围</label><input type="range" id="regSnap" min="0.2" max="0.6" step="0.05" value="0.4"><output id="v_regSnap">0.40 × 间距</output></div>
+<div class="row"><label for="regBal">均衡强度</label><input type="range" id="regBal" min="0" max="1" step="0.1" value="1"><output id="v_regBal">1.0</output></div>
         </div><p class="pmOut" id="strHint"></p></div></li>
       <li class="pmStep" data-k="4"><button type="button" class="pmHead"><span class="pmNum">4</span><span>走廊与节点</span><span class="pmFlag" id="sum4"></span></button>
         <div class="pmBody"><p class="pmNote">每个室按边内缩；每个角按夹角用五次曲线光滑过渡——钝角成节点板，锐角成尖尾。结构架在地面之上，跨过水面和铁路，只在场地外轮廓处切断。</p><div class="card pmCard">
@@ -369,7 +372,7 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 <div class="row"><label>种植塔（来自张量场）</label><b class="val" id="v_tower">–</b></div><p class="pmOut" id="towerHint"></p>
         </div></div></li>
       <li class="pmStep" data-k="5"><button type="button" class="pmHead"><span class="pmNum">5</span><span>方案</span><span class="pmFlag" id="sum5"></span></button>
-        <div class="pmBody"><p class="pmNote">换一个随机种子，得到同一套规律下的另一种方案（这一步只看平面）。室内现在铺满农田；沿走廊的建筑之后单独做成一个功能，这里先不排。</p><div class="card pmCard">
+        <div class="pmBody"><p class="pmNote" id="schemeNote">换一个随机种子，得到同一套规律下的另一种方案（这一步只看平面）。室内现在铺满农田；沿走廊的建筑之后单独做成一个功能，这里先不排。</p><div class="card pmCard" id="seedCard">
 <div class="row"><label for="seed">方案（随机种子）</label><input type="range" id="seed" min="1" max="200" step="1" value="3"><output id="v_seed">3</output></div></div><p class="pmOut">其他参数都调好后，拖这里换方案：规律不变，只是网的具体排布不同；同一个编号每次结果一样。</p><div class="pmScore" id="scoreBox"></div><div class="pmCmp" id="cmpBox"></div></div></li>
       <li class="pmStep" data-k="6"><button type="button" class="pmHead"><span class="pmNum">6</span><span>结构</span><span class="pmFlag" id="sum6"></span></button>
         <div class="pmBody"><p class="pmNote">把第 5 步选定的平面立成多层走道结构：走廊的每层板是两条并排的走道，升层时一条走道从板上分出、沿坡升到上一层并进去，另一条留在原层；节点处是平台，不升层。三层顶面在 7.2 / 11.8 / 16.4 m（板厚 1 m，层间净高 3.6 m；第一层抬到 7.2 m 留出街道净空）。平面严格取第 5 步的走廊轮廓。</p><div class="card pmCard">
@@ -398,7 +401,7 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
   </div>
   <div class="dpSection"><div class="dpTitle" id="swTitle">配色</div><div class="swGrid" id="swGrid" role="radiogroup" aria-label="配色"></div></div>
   <div class="dpSection"><div class="dpTitle">图例</div><div class="dpLegend">
-    <span><i class="lgLine" id="lgRed"></i>红线（结构场地外缘）</span><span><i style="background:#ffffff"></i>种植工厂走廊（结构）</span><span><i style="background:#c4ccd2"></i>跨水 / 跨铁路 / 跨路段</span><span><i id="lgFarm" style="background:#e1e6cf"></i>农田（离核心近亮、远暗）</span><span style="display:none"><i id="lgBld" style="background:#1e1e1e;border-color:rgba(255,255,255,.35)"></i>沿走廊建筑</span><span id="lgRoadRow" style="display:none"><i id="lgRoad" style="background:#d6ff40"></i>道路</span><span><i id="lgWater" style="background:#6e8796"></i>水体</span><span><i id="lgTower" style="background:#ffffff;border-radius:50%;border:1.5px solid #e0412f"></i>种植塔</span>
+    <span><i class="lgLine" id="lgRed"></i>红线（结构场地外缘）</span><span><i style="background:#ffffff"></i>种植工厂走廊（结构）</span><span><i style="background:#c4ccd2"></i>跨水 / 跨铁路 / 跨路段</span><span><i style="background:#4a8e68"></i>公园（结构碰不到的地块）</span><span><i id="lgFarm" style="background:#e1e6cf"></i>农田（离核心近亮、远暗）</span><span style="display:none"><i id="lgBld" style="background:#1e1e1e;border-color:rgba(255,255,255,.35)"></i>沿走廊建筑</span><span id="lgRoadRow" style="display:none"><i id="lgRoad" style="background:#d6ff40"></i>道路</span><span><i id="lgWater" style="background:#6e8796"></i>水体</span><span><i id="lgTower" style="background:#ffffff;border-radius:50%;border:1.5px solid #e0412f"></i>种植塔</span>
   </div></div>
   <div class="dpSection"><div class="dpTitle">统计</div><div class="dpStats">
     <div><b id="s_cell">–</b><span id="s_cellL">室</span></div><div style="display:none"><b id="s_bld">–</b><span>沿走廊建筑</span></div>
@@ -421,13 +424,13 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- 引擎文件带版本号：页面和引擎各自有缓存，一新一旧会出错（黑屏、圆塔）。每次发版把这里的版本号改成 CHANGELOG 最新一条（测试会核对） -->
-<script src="engine/structure.js?v=0.9.39"></script>
-<script src="engine/deck.js?v=0.9.39"></script>
-<script src="engine/tower.js?v=0.9.39"></script>
-<script src="engine/nav.js?v=0.9.39"></script>
-<script src="intro/data.js?v=0.9.39"></script>
-<script src="intro/draw.js?v=0.9.39"></script>
-<script src="intro/scene5.js?v=0.9.39"></script>
+<script src="engine/structure.js?v=0.9.40"></script>
+<script src="engine/deck.js?v=0.9.40"></script>
+<script src="engine/tower.js?v=0.9.40"></script>
+<script src="engine/nav.js?v=0.9.40"></script>
+<script src="intro/data.js?v=0.9.40"></script>
+<script src="intro/draw.js?v=0.9.40"></script>
+<script src="intro/scene5.js?v=0.9.40"></script>
 <script>
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -455,7 +458,7 @@ function setLang(lang, quiet) {
 }
 window.setInterfaceLanguage = setLang;
 window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'l2100:lang') setLang(e.data.lang); });
-const P = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
+const P = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, reg: 1, regSnap: 0.4, regBal: 1, deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
 const EXCL = new Set();
 let SNAP = null, SITE = null, F = null, M = null, PLAN = null, focus = null, mode = '2d';
 const DEMO = { on: false }; // 演示播放器状态（见文件末尾）
@@ -851,6 +854,10 @@ function makePlanBase(only) { // only：演示用，只画某几层（透明底�
       tx.drawImage(mk, 0, 0); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = `rgb(${v[0]},${v[1]},${v[2]})`; tx.fillRect(0, 0, tn.width, tn.height); SITE._hatchT = { k: tk, cv: tn }; } const tn = SITE._hatchT.cv;
       fx.globalAlpha = v.length > 3 ? v[3] : 1; fx.drawImage(tn, 0, 0, fl.width, fl.height); fx.globalAlpha = 1; }
   fx.globalCompositeOperation = 'destination-in'; fx.drawImage(PB.cellM, 0, 0); ctx.drawImage(fl, 0, 0);
+  // 公园（v0.9.40）：结构碰不到的地块
+  if (F.reg && F.reg.parks.length) { if (!PB.park) { const im = new ImageData(g.W, g.H), S = F.reg.parkSet, Lb = F.reg.plotLab; for (let i = 0; i < g.W * g.H; i++) if (S.has(Lb[i])) { const o = i * 4; im.data[o] = 74; im.data[o + 1] = 142; im.data[o + 2] = 104; im.data[o + 3] = 235; }
+      const pc = document.createElement('canvas'); pc.width = g.W; pc.height = g.H; pc.getContext('2d').putImageData(im, 0, 0); PB.park = pc; }
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(PB.park, 0, 0, cv.width, cv.height); ctx.restore(); }
   }
   if (Lf.bld) {
   // 建筑（栅格，平滑放大）：按建筑颜色缓存
@@ -961,9 +968,11 @@ function writeTexts() {
     const W = (P.mode === 'v0' || P.mode === 'radial') && P.pull > 1.5 ? [' ⚠ 拉扯超过 1.5：室已接近平行长带，最窄的室中间农田很少（2.0 时约 14 m）。', ' ⚠ Pull above 1.5: cells become near-parallel strips; the narrowest leave little farmland (about 14 m at 2.0).']
       : (P.mode === 'v1' || P.mode === 'v2') && P.pull > 1 ? [' 这个模式拉扯超过 1 后变化很小（室被相邻的行夹住，拉不长）。', ' In this mode pull above 1 changes little (neighbouring rows keep the cells from stretching further).']
       : ['frei', 'vein', 'slime'].includes(P.mode) && P.pull > 1 ? [' 这个模式按网的孔洞分格，拉扯影响不大。', ' This mode cuts cells from the holes of a net; pull has little effect.'] : ['', ''];
-    $('strHint').textContent = L((H[0] || '') + W[0], (H[1] || '') + W[1]); }
-  $('hud_s').textContent = L(`${SNAP.site} · ${SITE.landHa.toFixed(0)} ha · 拉扯 ${P.pull.toFixed(2)} · ${st.cells} 室 · 合并 ${F.nRemoved}（跨水 ${F.nWaterCut}）· 跨水 / 跨铁路 ${F.nBridge} 段 ${(F.bridgeL / 1000).toFixed(2)} km · 跨路 ${F.nRoad || 0} 段 ${((F.roadL || 0) / 1000).toFixed(2)} km · ${F.towers.length} 塔 · 种子 ${P.seed}`,
-    `${SNAP.site} · ${SITE.landHa.toFixed(0)} ha · pull ${P.pull.toFixed(2)} · ${st.cells} cells · merged ${F.nRemoved} (water ${F.nWaterCut}) · ${F.nBridge} spans over water / rail, ${(F.bridgeL / 1000).toFixed(2)} km · ${F.nRoad || 0} over streets, ${((F.roadL || 0) / 1000).toFixed(2)} km · ${F.towers.length} towers · seed ${P.seed}`);
+    const R = F.reg ? [`地块对位：${F.reg.aligned} 个地块中心成为交点，${F.reg.skipped} 个让位（形状优先）；结构碰不到的 ${F.reg.parks.length} 块地做公园。没有随机：同一场地、同一组参数，结果固定。`, `Registration: ${F.reg.aligned} plot centres became junctions, ${F.reg.skipped} gave way to keep the shape; ${F.reg.parks.length} plots the structure does not touch become parks. No randomness: same site and settings, same result.`]
+      : +P.reg && P.mode !== 'v0' ? ['地块对位只用于 1 · 全局拉伸，这个方式不对位。', 'Plot registration applies to mode 1 (global stretch) only.'] : ['', ''];
+    $('strHint').textContent = L((R[0] ? R[0] + ' ' : '') + (H[0] || '') + W[0], (R[1] ? R[1] + ' ' : '') + (H[1] || '') + W[1]); }
+  $('hud_s').textContent = L(`${SNAP.site} · ${SITE.landHa.toFixed(0)} ha · 拉扯 ${P.pull.toFixed(2)} · ${st.cells} 室 · 合并 ${F.nRemoved}（跨水 ${F.nWaterCut}）· 跨水 / 跨铁路 ${F.nBridge} 段 ${(F.bridgeL / 1000).toFixed(2)} km · 跨路 ${F.nRoad || 0} 段 ${((F.roadL || 0) / 1000).toFixed(2)} km · ${F.towers.length} 塔 · ${F.reg ? '地块对位 ' + F.reg.aligned + ' 交点 · 公园 ' + F.reg.parks.length : '种子 ' + P.seed}`,
+    `${SNAP.site} · ${SITE.landHa.toFixed(0)} ha · pull ${P.pull.toFixed(2)} · ${st.cells} cells · merged ${F.nRemoved} (water ${F.nWaterCut}) · ${F.nBridge} spans over water / rail, ${(F.bridgeL / 1000).toFixed(2)} km · ${F.nRoad || 0} over streets, ${((F.roadL || 0) / 1000).toFixed(2)} km · ${F.towers.length} towers · ${F.reg ? 'plot registration ' + F.reg.aligned + ' junctions · ' + F.reg.parks.length + ' parks' : 'seed ' + P.seed}`);
   { const n = Math.round(P.deckZ / 3.6), R = F.roadSpan || { clear: 0, ok: false, floors: 0 }, nr = F.nRoad || 0, km = ((F.roadL || 0) / 1000).toFixed(2);
     $('deckHint').textContent = !R.ok ? L(`${n} 层种植（层高 3.6 m）。走廊跨过张量场街道 ${nr} 段、共 ${km} km，这个高度下桥下净空只有 ${R.clear.toFixed(1)} m，车过不去（平面上标红）。架在街道之上至少要 7.2 m。`, `${n} planting floor(s) (3.6 m storeys). The corridors cross tensor-field streets ${nr} times (${km} km); at this level only ${R.clear.toFixed(1)} m is left underneath — too low for traffic (marked red on the plan). At least 7.2 m is needed to stand above the streets.`)
       : R.floors ? L(`${n} 层种植（层高 3.6 m）。跨街道 ${nr} 段、共 ${km} km：带 ${R.floors} 层种植连续跨过去，桥下净空 ${R.clear.toFixed(1)} m。`, `${n} planting floors (3.6 m storeys). ${nr} street crossings (${km} km) carry ${R.floors} planting floor(s) across with ${R.clear.toFixed(1)} m clear underneath.`)
@@ -972,8 +981,8 @@ function writeTexts() {
     $('v_tower').textContent = L(`${nb} 座`, `${nb}`);
     $('towerHint').textContent = L(`种植塔只放在主吸引点上：每个核心一座，三片向中间倾的弯曲壳，立在三层退台塔座的顶层（L3 16.4 m）上：塔座在塔所在的那个室里，三片塔各有一片“叶”接走廊环，塔与塔之间三道弧形的谷一级级退台到地面；L1 沿辐射路伸臂接走廊环，张量场的环岛和辐射路都从塔座下面过，中心开天井，层间开敞。塔尖离地 ${F.towers.map(t => Math.round(t[3]) + ' m').join(' / ')}；场地小的一座按面积等比缩小。`, `Planting towers stand only on the main attractors: one per core, three curved shells leaning inwards, standing on top (L3, 16.4 m) of a three-level stepped base in the tower's cell: each shell has a lobe reaching the corridor ring, three curved valleys between the shells step down to the ground, L1 sends arms along the radial roads, the tensor-field roundabout and spokes pass underneath, an oculus opens the middle and the levels are open-sided. Tips at ${F.towers.map(t => Math.round(t[3]) + ' m').join(' / ')}; the tower on the smaller site is scaled down by area.`); }
   $('v_nCore').textContent = L(`主 ${F.cores.length} · 次 ${(F.secs || []).length} · 边界 ${(F.gates || []).length}`, `main ${F.cores.length} · sec ${(F.secs || []).length} · edge ${(F.gates || []).length}`);
-  $('sum1').textContent = L(`${F.cores.length} 核心`, `${F.cores.length} cores`); $('sum2').textContent = L(`${F.strands.length} 条`, `${F.strands.length}`); $('sum3').textContent = L(`拉长 ×${x}`, `×${x}`);
-  $('sum4').textContent = L(`${st.cells} 室 · 跨越 ${((F.bridgeL + (F.roadL || 0)) / 1000).toFixed(1)} km`, `${st.cells} cells · spans ${((F.bridgeL + (F.roadL || 0)) / 1000).toFixed(1)} km`); $('sum5').textContent = L(`种子 ${P.seed}`, `seed ${P.seed}`);
+  $('sum1').textContent = L(`${F.cores.length} 核心`, `${F.cores.length} cores`); $('sum2').textContent = L(`${F.strands.length} 条`, `${F.strands.length}`); $('sum3').textContent = F.reg ? L(`对位 ${F.reg.aligned} / ${F.reg.aligned + F.reg.skipped}`, `${F.reg.aligned} / ${F.reg.aligned + F.reg.skipped} placed`) : L(`拉长 ×${x}`, `×${x}`);
+  $('sum4').textContent = L(`${st.cells} 室 · 跨越 ${((F.bridgeL + (F.roadL || 0)) / 1000).toFixed(1)} km`, `${st.cells} cells · spans ${((F.bridgeL + (F.roadL || 0)) / 1000).toFixed(1)} km`); $('sum5').textContent = regActive() ? L(`疏密 ${P.sCore} → ${P.sOut} m`, `${P.sCore} → ${P.sOut} m`) : L(`种子 ${P.seed}`, `seed ${P.seed}`);
 }
 function siteText() { if (!SITE) return; const st = SNAP.stats || {};
   $('siteHint').textContent = L(`${SITE.landHa.toFixed(0)} ha · 张量场道路 ${SNAP.roads.length} 条（主干 ${(st.km1 || 0).toFixed(1)} km、次路 ${(st.km2 || 0).toFixed(1)} km）· 核心 ${SITE.cores.length} 个（主吸引点）。`,
@@ -996,7 +1005,7 @@ function solve(keepExcl) {
     $('busy').style.display = 'none';
   }, 30);
 }
-const FMT = { wCore: v => v + ' m', seed: v => v, nPrim: v => v, primAng: v => v + '°', primStraight: v => (+v).toFixed(1), offRoad: v => +v ? L('离路', 'Off road') : L('贴路', 'On road'), rotF: v => v + '°', coreR: v => v + ' m', sCore: v => v + ' m', sOut: v => v + ' m', pull: v => (+v).toFixed(2), wS: v => v + ' m', wP: v => v + ' m', blendK: v => (+v).toFixed(2), minThick: v => v + ' m', colStep: v => v + ' m', deckZ: v => (+v).toFixed(1) + ' m · ' + L(`${Math.round(v / 3.6)} 层`, `${Math.round(v / 3.6)} fl.`) };
+const FMT = { wCore: v => v + ' m', seed: v => v, nPrim: v => v, primAng: v => v + '°', primStraight: v => (+v).toFixed(1), offRoad: v => +v ? L('离路', 'Off road') : L('贴路', 'On road'), rotF: v => v + '°', coreR: v => v + ' m', sCore: v => v + ' m', sOut: v => v + ' m', pull: v => (+v).toFixed(2), regSnap: v => (+v).toFixed(2) + L(' × 间距', ' × spacing'), regBal: v => (+v).toFixed(1), wS: v => v + ' m', wP: v => v + ' m', blendK: v => (+v).toFixed(2), minThick: v => v + ' m', colStep: v => v + ' m', deckZ: v => (+v).toFixed(1) + ' m · ' + L(`${Math.round(v / 3.6)} 层`, `${Math.round(v / 3.6)} fl.`) };
 let pending = null, fine = null, SITE4 = null;
 // 两档精度：拖动时 4 m 栅格快速预览（约快 3–4 倍），松手后 2 m 精算一次
 const swapF = nf => { if (F && F.grid && nf.grid.RES !== F.grid.RES) PV.s *= nf.grid.RES / F.grid.RES; F = nf; };
@@ -1016,7 +1025,16 @@ function syncWidths(src) { P.wS = +$('wS').value; P.wP = +$('wP').value; if (P.w
 $('wS').addEventListener('input', () => syncWidths('wS')); $('wP').addEventListener('input', () => syncWidths('wP'));
 function syncPrimAng() { const auto = +P.nPrim >= 3, el = $('primAng'); el.disabled = auto; el.closest('.row').style.opacity = auto ? .45 : ''; $('v_primAng').textContent = auto ? L(`自动 ${Math.round(180 / P.nPrim)}°`, `auto ${Math.round(180 / P.nPrim)}°`) : FMT.primAng(P.primAng); }
 $('nPrim').addEventListener('input', () => setTimeout(syncPrimAng, 0));
-$('mode').onchange = e => { guidedRollback(e.target); P.mode = e.target.value; P.v1 = P.mode === 'v1' ? 1 : 0; syncWCore(); if (DEMO.on && DEMO.guided && !DEMO.full) { clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 60); return; } if (DEMO.on) demoExit(); clearTimeout(fine); clearTimeout(pending); $('busy').style.display = 'block'; pending = setTimeout(() => solve(false), 30); };
+// 地块对位（v0.9.40）：只用于 1 · 全局拉伸；打开时没有随机，第 5 步改成比较疏密三档
+const regActive = () => P.mode === 'v0' && !!+P.reg;
+function syncReg() { const on = regActive(); for (const id of ['regSnap', 'regBal']) $(id).disabled = !on;
+  $('seedCard').hidden = on; $('reg').checked = !!+P.reg;
+  $('schemeNote').textContent = on ? L('新逻辑没有随机：同一场地、同一组参数，结果固定。下面的方案比较改成比较疏密三档（密 / 当前 / 疏）。室内现在铺满农田；沿走廊的建筑之后单独做。', 'No randomness in the new logic: the same site and settings always give the same result. Comparing runs now compares three densities (dense / current / sparse). Cells are farmland for now; buildings along the corridors come later.')
+    : L('换一个随机种子，得到同一套规律下的另一种方案（这一步只看平面）。室内现在铺满农田；沿走廊的建筑之后单独做成一个功能，这里先不排。', 'Change the random seed for another layout of the same rules (plan only). Cells are farmland for now; buildings along the corridors come later.');
+  if (on && CMP.range === 'seed') CMP.range = 'density'; if (!on && CMP.range === 'density') CMP.range = 'seed'; if (typeof renderCmp === 'function') renderCmp(); }
+$('reg').onchange = e => { guidedRollback(e.target); P.reg = e.target.checked ? 1 : 0; syncReg(); savePSoon(); if (CMP.list.length && !CMP.running) { CMP.stale = true; unpreview(); renderCmp(); }
+  if (DEMO.on && DEMO.guided && !DEMO.full) { clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 60); return; } if (DEMO.on) demoExit(); clearTimeout(fine); clearTimeout(pending); $('busy').style.display = 'block'; pending = setTimeout(() => solve(false), 30); };
+$('mode').onchange = e => { guidedRollback(e.target); P.mode = e.target.value; P.v1 = P.mode === 'v1' ? 1 : 0; syncWCore(); syncReg(); if (DEMO.on && DEMO.guided && !DEMO.full) { clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 60); return; } if (DEMO.on) demoExit(); clearTimeout(fine); clearTimeout(pending); $('busy').style.display = 'block'; pending = setTimeout(() => solve(false), 30); };
 for (const k in FMT) $(k).addEventListener('input', () => { if (DEMO.on && DEMO.guided && !DEMO.full) { guidedRollback($(k)); P[k] = +$(k).value; $('v_' + k).textContent = FMT[k](P[k]); clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 220); return; } if (DEMO.on) demoExit(); P[k] = +$(k).value; $('v_' + k).textContent = FMT[k](P[k]); scheduleSolve(); });
 for (const k in FMT) if (k !== 'seed') $(k).addEventListener('input', () => { if (!CMP.list.length && !CMP.running) return; if (CMP.running) CMP.stop = true; else { CMP.stale = true; unpreview(); renderCmp(); } });
 for (const k in FMT) $(k).addEventListener('change', () => { if (DEMO.on) return; clearTimeout(fine); clearTimeout(pending); pending = setTimeout(() => solve(false), 30); });
@@ -1110,7 +1128,7 @@ const setSess = o => { try { localStorage.setItem(SESS_KEY, JSON.stringify(Objec
 let CUR = 'builtin', LIST = [], IDB_OK = true, BUILTIN = null, saveT = null;
 const curMeta = () => LIST.find(m => m.id === CUR);
 function applyP(p) { Object.assign(P, P0); if (p) for (const k in P0) if (p[k] != null && typeof p[k] === typeof P0[k]) P[k] = p[k];
-  for (const k in FMT) { const el = $(k); el.value = P[k]; P[k] = +el.value; $('v_' + k).textContent = FMT[k](P[k]); } $('avoidWater').checked = !!P.avoidWater; if (p && !p.mode && +p.v1) P.mode = 'v1'; $('mode').value = P.mode; syncPrimAng(); syncWCore(); syncWidths('wS'); }
+  for (const k in FMT) { const el = $(k); el.value = P[k]; P[k] = +el.value; $('v_' + k).textContent = FMT[k](P[k]); } $('avoidWater').checked = !!P.avoidWater; if (p && !p.mode && +p.v1) P.mode = 'v1'; $('mode').value = P.mode; syncPrimAng(); syncWCore(); syncWidths('wS'); syncReg(); }
 function savePSoon() { clearTimeout(saveT); saveT = setTimeout(() => { const p = JSON.parse(JSON.stringify(P));
   if (CUR === 'builtin') setSess({ builtinP: p }); else { const m = curMeta(); if (m) { m.P = p; STORE.putMeta(m).catch(() => {}); } } }, 500); }
 function hashSnap(snap) { const t = JSON.stringify([snap.origin, snap.pieces.length, snap.roads.map(r => r.pts)]); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + t.length.toString(36); }
@@ -1186,7 +1204,7 @@ $('c_ts').onchange = e => setTsv(e.target.checked);
 $('c_tsField').onchange = () => { tsBase = null; drawPlan(); };
 document.querySelectorAll('.pmHead').forEach((h, i) => h.onclick = () => { if (autoRun()) return; if (guidedOn()) { const g = guidedCard(); if (i > g + 1) return; if (i === g + 1) { openCard(i); return; } } if (!guidedBack(i)) h.parentNode.classList.toggle('cur'); });
 // 演示 / 引导进行中点一张已经走过（或正在走）的步骤卡：画面退回到这一步的结果并停住，可以重新调这一步的参数，再点"下一步"往后走
-function guidedBack(i) { if (!DEMO.on || DEMO.full || !DEMO.L) return false; const ci = [-1, -1, 0, 1, 2, 2, 2, 3, 3, 4, 5][Math.max(0, DEMO.stage)];
+function guidedBack(i) { if (!DEMO.on || DEMO.full || !DEMO.L) return false; const ci = [-1, -1, 0, 1, 2, 2, 2, 2, 2, 3, 3, 4, 5][Math.max(0, DEMO.stage)];
   if (i > ci) return false; const k = CARD_LAST[i]; GUI.open = null; GUI.seq++; DEMO.guided = true; DEMO.stopAt = null; DEMO.playing = false; DEMO.T = dmT0[k] + DST[k].d - 0.02; DEMO.stage = -1; dmPlayBtn(); document.querySelectorAll('.pmStep').forEach((c, k2) => c.classList.toggle('cur', k2 === i)); buildNextBtns();
   setTimeout(() => { $('runHint').textContent = L('已退回到这一步：调整参数，画面停在这一步更新；调好后点卡片底部的“下一步”。', 'Back at this step: adjust its settings and the picture updates here; then press “Next” at the bottom of the card.'); }, 50); return true; }
 $('pmAll').onclick = () => { const st = [...document.querySelectorAll('.pmStep')], open = !st.every(x => x.classList.contains('cur')); st.forEach(x => x.classList.toggle('cur', open)); $('pmAll').textContent = open ? L('全部收起', 'Collapse all') : L('全部展开', 'Expand all'); };
@@ -1224,19 +1242,23 @@ const DST = [ // 每一步：时长（秒）、名称、说明、读数
     pr: () => [[L('核心', 'Cores'), DEMO.FD.cores.length, 0, ''], [L('核心过渡范围', 'Core falloff'), P.coreR, 0, ' m'], [L('核心节点间距', 'Core spacing'), P.sCore, 0, ' m'], [L('外围节点间距', 'Outer spacing'), P.sOut, 0, ' m']] },
   { d: 6, zh: '主线', en: 'Primaries', sub: () => L('主线顺大尺度张量场穿过核心，再左右扫描，停在离主路最远处（离路）。', 'Primaries follow the large-scale field through the cores, then sweep sideways and settle furthest from the main roads (off road).'),
     pr: () => [[L('候选', 'Candidates'), DEMO.FD.trace.cand.length, 0, ''], [L('主线', 'Primaries'), DEMO.FD.strands.length, 0, ''], [L('平移范围', 'Sweep'), P.primShift, 0, ' m'], [L('主线顺直度', 'Straightness'), P.primStraight, 1, '']] },
-  { d: 6, zh: '布点', en: 'Seeding', sub: () => !DEMO.v1 && (!DEMO.FD.trace.v0 || DEMO.mode === 'radial') ? ({ radial: L('4 · 放射蛛网：核心周围布同心环种子，往外接 1 号的全局拉伸布点。', '4 · Radial web: concentric ring seeds around each core, the mode-1 global-stretch seeds beyond.'), dual: L('5 · 双向流线格网：顺场与垂直场两组流线的交点作种子。', '5 · Dual streamline grid: seeds at the crossings of streamlines along and across the field.'), v2: L('3 · 各向异性分格：按当地张量场的度量撒点（顺场间距更长），再普通分格，室顺着场拉长。', '3 · Anisotropic cells: seeds spaced by the local tensor-field metric (longer along the field), then an ordinary Voronoi; cells stretch along the field.'), frei: L('6 · 湿毛线：线与线相互吸引并拢成网，孔洞成为室。', '6 · Wet wool threads: threads attract and bundle into a net; its holes become cells.'), vein: L('7 · 叶脉：从核心和主线向外生长，末梢闭合成环，孔洞成为室。', '7 · Venation: veins grow out from the cores and primaries, tips join into loops, the gaps become cells.'), slime: L('8 · 黏菌：智能体觅食留下的痕迹相互加强成网，孔洞成为室。', '8 · Slime mould: foraging trails reinforce into a net; its holes become cells.') }[DEMO.mode] || '') : DEMO.v1 ? L('2 · 局部场流线行：顺局部张量场排出等距流线行，种子落在行上；主线两侧成对布点。格网随场连续变形。', '2 · Field rows: evenly spaced streamline rows along the local field, seeds dropped on the rows, paired seeds either side of the primaries. The lattice deforms with the field.')
+  { d: 4, zh: '地块', en: 'Plots', sub: () => DEMO.FD.reg ? L('张量场的路把场地分成一块块地；每块地（≥0.5 公顷）的中心亮起来，它们是结构的候选交点：细长地块 2 支、大地块 4 支、其余 3 支。', 'The tensor-field streets cut the site into plots; the centre of each plot of 0.5 ha or more lights up as a candidate junction: 2 arms for a long plot, 4 for a large one, 3 otherwise.') : L('地块对位只用于 1 · 全局拉伸；这个生成方式不对位。', 'Plot registration applies to mode 1 (global stretch) only.'),
+    pr: () => DEMO.FD.reg ? [[L('地块（≥0.5 公顷）', 'Plots (≥0.5 ha)'), DEMO.FD.reg.plots.filter(p => p.ha >= 0.5).length, 0, ''], [L('候选中心', 'Candidate centres'), DEMO.FD.reg.targets.length, 0, '']] : [] },
+  { d: 6, zh: '布点', en: 'Seeding', sub: () => DEMO.FD.reg ? L('找平衡：其余的点不再随机。按疏密场算出要放几个点，从最空的地方开始逐个放下；再反复调整，每个点移到自己那一格的中间，离地块中心最近的几个点被推到等距——像湿毛线收拢成网。', 'Finding balance: the remaining points are no longer random. The density field gives how many; they are placed one by one where the site is emptiest, then adjusted again and again: each point moves to the middle of its own cell, and the points nearest each plot centre are pushed to the same distance from it, like wet threads drawing into a net.') : !DEMO.v1 && (!DEMO.FD.trace.v0 || DEMO.mode === 'radial') ? ({ radial: L('4 · 放射蛛网：核心周围布同心环种子，往外接 1 号的全局拉伸布点。', '4 · Radial web: concentric ring seeds around each core, the mode-1 global-stretch seeds beyond.'), dual: L('5 · 双向流线格网：顺场与垂直场两组流线的交点作种子。', '5 · Dual streamline grid: seeds at the crossings of streamlines along and across the field.'), v2: L('3 · 各向异性分格：按当地张量场的度量撒点（顺场间距更长），再普通分格，室顺着场拉长。', '3 · Anisotropic cells: seeds spaced by the local tensor-field metric (longer along the field), then an ordinary Voronoi; cells stretch along the field.'), frei: L('6 · 湿毛线：线与线相互吸引并拢成网，孔洞成为室。', '6 · Wet wool threads: threads attract and bundle into a net; its holes become cells.'), vein: L('7 · 叶脉：从核心和主线向外生长，末梢闭合成环，孔洞成为室。', '7 · Venation: veins grow out from the cores and primaries, tips join into loops, the gaps become cells.'), slime: L('8 · 黏菌：智能体觅食留下的痕迹相互加强成网，孔洞成为室。', '8 · Slime mould: foraging trails reinforce into a net; its holes become cells.') }[DEMO.mode] || '') : DEMO.v1 ? L('2 · 局部场流线行：顺局部张量场排出等距流线行，种子落在行上；主线两侧成对布点。格网随场连续变形。', '2 · Field rows: evenly spaced streamline rows along the local field, seeds dropped on the rows, paired seeds either side of the primaries. The lattice deforms with the field.')
       : L('1 · 全局拉伸：在压缩空间里均匀布点，再沿全场主方向整体拉长。', '1 · Global stretch: seeds laid evenly in a compressed space, then the whole cloud stretched along the field’s main direction.'),
     pr: () => { const T = DEMO.FD.trace, x = 1 + 1.4 * P.pull; if (!DEMO.v1 && !T.v0) return [[L('种子', 'Seeds'), T.seedsW.length, 0, ''], [L('网线', 'Net lines'), (T.net || []).length, 0, ''], [L('拉扯（长宽比）', 'Stretch (aspect)'), x, 2, '×']]; return DEMO.v1 ? [[L('流线行', 'Rows'), T.rows.length, 0, ''], [L('种子', 'Seeds'), T.seedsW.length, 0, ''], [L('拉扯（长宽比）', 'Stretch (aspect)'), x, 2, '×']] : [[L('种子', 'Seeds'), T.seedsW.length, 0, ''], [L('拉扯', 'Stretch'), x, 2, '×']]; } },
   { d: 5, zh: '分格', en: 'Cells', sub: () => L('每个种子向外长出"气泡"，相遇处成为分格边（Voronoi）。', 'Each seed grows a bubble; where bubbles meet, the cell edges form (Voronoi).'),
     pr: () => [[L('室', 'Cells'), DEMO.FD.cells.length, 0, '']] },
+  { d: 3.5, zh: '对位', en: 'Registration', sub: () => DEMO.FD.reg ? L('离中心够近的交点对齐到地块中心（绿）；对齐会把旁边的室拉凹、做不出走廊的，这个中心让位（红）——形状优先。', 'Junctions near enough move onto the plot centres (green); where that would make a neighbouring cell concave, the centre gives way (red): the shape comes first.') : L('这个生成方式不对位。', 'This mode does not register to plots.'),
+    pr: () => DEMO.FD.reg ? [[L('成为交点', 'Became junctions'), DEMO.FD.reg.aligned, 0, ''], [L('让位', 'Gave way'), DEMO.FD.reg.skipped, 0, ''], [L('对位范围', 'Reach'), P.regSnap, 2, L(' × 间距', ' × spacing')]] : [] },
   { d: 2.5, zh: '清理', en: 'Clean-up', sub: () => L('太窄的室合并掉；主线两侧和广场上的室保留，改由相邻的室并进来。', 'Cells that are too thin are merged away; cells along the primaries and on the plazas stay, and a neighbour is merged into them instead.'),
     pr: () => [[L('最小室宽', 'Minimum width'), P.minThick, 0, ' m'], [L('合并', 'Merged'), DEMO.FD.nRemoved, 0, '']] },
-  { d: 6, zh: '走廊与节点', en: 'Corridors and nodes', sub: () => L('分格边加宽成走廊，折角按夹角融成曲线，钝角处鼓成节点板。', 'Cell edges widen into corridors; corners melt into curves by their angle, and obtuse ones swell into node plates.'),
+  { d: 6, zh: '走廊与节点', en: 'Corridors and nodes', sub: () => L('分格边加宽成走廊，折角按夹角融成曲线，钝角处鼓成节点板。', 'Cell edges widen into corridors; corners melt into curves by their angle, and obtuse ones swell into node plates.') + (DEMO.FD.reg ? L('交点按来历上色：粉 = 塔环，白 = 主线，橙 = 地块中心，灰 = 连接。', ' Junctions by origin: pink = tower ring, white = primary, orange = plot centre, grey = link.') : ''),
     pr: () => { const o = [[L('次级走廊', 'Secondary'), P.wS, 0, ' m'], [L('主线走廊', 'Primary'), P.wP, 0, ' m'], [L('走廊中心线', 'Centrelines'), DEMO.FD.stats.totL / 1000, 2, ' km']]; if (DEMO.v1) o.splice(1, 0, [L('核心处次级走廊', 'Secondary at cores'), P.wCore, 0, ' m']); return o; } },
   { d: 3, zh: '跨越', en: 'Spans', sub: () => L('走廊跨过水面、铁路和张量场街道，不在边上断开；跨路段按顶标高留出桥下净空。', 'Corridors span water, rail and the tensor-field streets instead of stopping at the edge; street spans keep a clearance set by the deck level.'),
     pr: () => [[L('跨水 / 铁路', 'Over water / rail'), DEMO.FD.nBridge, 0, L(' 段', '')], [L('跨路', 'Over streets'), DEMO.FD.nRoad || 0, 0, L(' 段', '')], [L('跨越长度', 'Span length'), (DEMO.FD.bridgeL + (DEMO.FD.roadL || 0)) / 1000, 2, ' km'], [L('柱距', 'Column spacing'), P.colStep, 0, ' m']] },
-  { d: 6, zh: '农田与种植塔', en: 'Farmland and towers', sub: () => L('室内铺满农田；种植塔落在吸引点和重要路口上。建筑之后单独做。', 'A setback from the corridor, buildings along it, farmland inside the cell; planting towers on the core nodes.'),
-    pr: () => [[L('农田', 'Farmland'), DEMO.FD.stats.farmA / 1e4, 1, ' ha'], [L('种植塔', 'Towers'), DEMO.FD.towers.length, 0, '']] },
+  { d: 6, zh: '农田、公园与种植塔', en: 'Farmland, parks and towers', sub: () => L('室内铺满农田；结构碰不到的地块做公园（绿）；种植塔落在主吸引点上。建筑之后单独做。', 'Farmland fills the cells; plots the structure does not touch become parks (green); planting towers stand on the main attractors. Buildings come later.'),
+    pr: () => [[L('农田', 'Farmland'), DEMO.FD.stats.farmA / 1e4, 1, ' ha'], [L('公园', 'Parks'), DEMO.FD.reg ? DEMO.FD.reg.parks.length : 0, 0, L(' 块', '')], [L('种植塔', 'Towers'), DEMO.FD.towers.length, 0, '']] },
   { d: 8, zh: '结构', en: 'Structure', sub: () => L('平面立成多层走道：三层在 7.2 / 11.8 / 16.4 m，走道分出、沿坡升层、并进上一层。', 'The plan rises into stacked walkways at 7.2 / 11.8 / 16.4 m; a lane splits off, ramps up and merges into the next level.'),
     pr: () => [[L('室', 'Cells'), DEMO.FD.cells.length, 0, ''], [L('走廊中心线', 'Centrelines'), DEMO.FD.stats.totL / 1000, 2, ' km'], [L('农田', 'Farmland'), DEMO.FD.stats.farmA / 1e4, 1, ' ha'], [L('走廊压在道路上', 'Corridors on streets'), DEMO.FD.stats.onRoad * 100, 0, '%']] },
 ];
@@ -1285,6 +1307,9 @@ async function demoPrepare(v1) { const busy = $('busy'), btxt = busy.textContent
     const gm = typeof v1 === 'string' ? v1 : v1 ? 'v1' : 'v0'; const FD = DEMO.reuse && F && F.trace && F.mode === gm && F.grid.RES === 2 ? F : SS.buildStructure(SITE, { ...P, mode: gm, v1: gm === 'v1' ? 1 : 0, trace: 1 }, EXCL); DEMO.reuse = false; F = FD; M = null; sceneDirty = true; DEMO.FD = FD; DEMO.mode = gm; DEMO.v1 = !!(FD.trace.rows && (gm === 'v1' || gm === 'dual'));
     DEMO.L = {}; for (const k of ['ground', 'farm', 'bld', 'water', 'deck', 'towers', 'roadsL']) DEMO.L[k] = makePlanBase({ [k]: 1 });
     DEMO.L.grad = dmLayerGrad(); DEMO.L.bridge = dmLayerBridge();
+    if (FD.reg) { const g = F.grid, Lb = FD.reg.plotLab, big = new Set(FD.reg.plots.filter(p => p.ha >= 0.5).map(p => p.l)), pk = FD.reg.parkSet, mk = (fn) => { const im = new ImageData(g.W, g.H); for (let i = 0; i < g.W * g.H; i++) { const c = fn(Lb[i]); if (!c) continue; const o = i * 4; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = c[3]; } const cv = document.createElement('canvas'); cv.width = g.W; cv.height = g.H; cv.getContext('2d').putImageData(im, 0, 0); return cv; };
+      DEMO.L.plots = mk(l => !l ? null : big.has(l) ? [[150, 140, 200], [170, 150, 190], [140, 160, 210]][l % 3].concat(170) : [120, 120, 130, 90]);
+      DEMO.L.parks = mk(l => pk.has(l) ? [74, 142, 104, 235] : null); } else { DEMO.L.plots = DEMO.L.parks = null; }
     DEMO.morph = FD.cellPolys.map(cp => dmMorph(cp.raw, cp.poly));
     DEMO.cells = FD.cellPolys.map(cp => { let cx = 0, cy = 0; for (const p of cp.raw) { cx += p[0]; cy += p[1]; } const c = [cx / cp.raw.length, cy / cp.raw.length]; let r = 0; for (const p of cp.raw) r = Math.max(r, dmD2(p, c)); return { c, r: Math.sqrt(r), raw: cp.raw }; });
     DEMO.red = F.site.footPolys.map(P0 => { const Q = [...P0, P0[0]], cum = [0]; for (let i = 1; i < Q.length; i++) cum.push(cum[i - 1] + Math.sqrt(dmD2(Q[i], Q[i - 1]))); return { Q, L: cum[cum.length - 1] }; });
@@ -1314,35 +1339,53 @@ function demoDraw(dt) {
   // 0 地面
   lay(DEMO.L.ground, 0.25 + 0.75 * E(0));
   // 2 疏密场（核心向外绽放），到第 9 步被农田取代
-  if (at(2)) { const a = 0.9 * (at(9) ? 1 - E(9) : 1); if (a > 0) discs(E(2) * maxR * 0.6, () => lay(DEMO.L.grad, a));
-    if (!at(4)) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); for (const c of FD.cores) { const q = X(c); ctx.beginPath(); ctx.arc(q[0], q[1], P.coreR * mpx * E(2), 0, 7); ctx.stroke(); } ctx.setLineDash([]); } }
+  if (at(2)) { const a = 0.9 * (at(11) ? 1 - E(11) : 1); if (a > 0) discs(E(2) * maxR * 0.6, () => lay(DEMO.L.grad, a));
+    if (!at(5)) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); for (const c of FD.cores) { const q = X(c); ctx.beginPath(); ctx.arc(q[0], q[1], P.coreR * mpx * E(2), 0, 7); ctx.stroke(); } ctx.setLineDash([]); } }
   // 9 农田、建筑（从核心向外长）
-  if (at(9)) { discs(E(9) * maxR * 0.75, () => lay(DEMO.L.farm, 1)); discs(dmE((pg(9) - .15) / .85) * maxR * 0.75, () => lay(DEMO.L.bld, 1)); }
+  if (at(11)) { discs(E(11) * maxR * 0.75, () => lay(DEMO.L.farm, 1)); discs(dmE((pg(11) - .15) / .85) * maxR * 0.75, () => lay(DEMO.L.bld, 1)); }
   // 1 水体、溪流、道路
   lay(DEMO.L.water, at(1) ? 0.35 + 0.65 * E(1) : 0.35 * E(0));
   // 道路在暗地面上是白线：渐变 / 农田从核心绽放到哪里，那一圈里只留暗刻线（白线用同样的圆圈挖掉）
-  { const rD = Math.max(at(2) ? E(2) * maxR * 0.6 : 0, at(9) ? E(9) * maxR * 0.75 : 0), ra = at(1) ? 0.35 + 0.65 * E(1) : 0.35 * E(0);
+  { const rD = Math.max(at(2) ? E(2) * maxR * 0.6 : 0, at(11) ? E(11) * maxR * 0.75 : 0), ra = at(1) ? 0.35 + 0.65 * E(1) : 0.35 * E(0);
     if (rD < maxR * 0.6 - 0.5) { const rc = dmTrail('roadc', w, h, pr), rx = rc.getContext('2d'); rx.setTransform(1, 0, 0, 1, 0, 0); rx.clearRect(0, 0, rc.width, rc.height); rx.setTransform(pr, 0, 0, pr, 0, 0);
       rx.drawImage(DEMO.L.roadsL, PV.ox, PV.oy, RW, RH); if (rD > 0) { rx.globalCompositeOperation = 'destination-out'; rx.beginPath(); for (const c of FD.cores) { const q = X(c); rx.moveTo(q[0] + rD, q[1]); rx.arc(q[0], q[1], rD, 0, 7); } rx.fill(); rx.globalCompositeOperation = 'source-over'; }
       ctx.globalAlpha = ra; ctx.drawImage(rc, 0, 0, w, h); ctx.globalAlpha = 1; } }
   // 1–7 场流粒子（拖尾残影）
-  const fa = !at(1) ? 0 : !at(3) ? Math.min(1, pg(1) * 2.5) : !at(4) ? 1 - 0.7 * dmE((pg(3) - .25) / .4) : !at(7) ? 0.3 : 0.3 * (1 - E(7));
+  const fa = !at(1) ? 0 : !at(3) ? Math.min(1, pg(1) * 2.5) : !at(5) ? 1 - 0.7 * dmE((pg(3) - .25) / .4) : !at(9) ? 0.3 : 0.3 * (1 - E(9));
   if (fa > 0) { const tc = dmTrail('trail', w, h, pr), tx = dmFade(tc, dt > 0 ? 0.07 : 0); tx.setTransform(pr, 0, 0, pr, 0, 0); tx.globalCompositeOperation = 'lighter'; if (dt > 0) dmStepField(tx, X, dt * 60, 1); tx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fa; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(tc, 0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   // 3 主线：候选扫描 → 锁定（发光）
-  if (at(3) && !at(9)) { clipSite(); const u = pg(3), C = TR.cand, lineA = at(8) ? 1 - E(8) : 1;
-    if (!at(4) && u < .62) { const n = C.length, idx = Math.floor(u / .62 * n); ctx.lineWidth = 1; for (let j = Math.max(0, idx - 7); j <= Math.min(n - 1, idx); j++) { ctx.strokeStyle = `rgba(255,255,255,${0.12 + 0.6 * (1 - (idx - j) / 8)})`; dmPartial(ctx, X, C[j].S, 1, 0); } }
+  if (at(3) && !at(11)) { clipSite(); const u = pg(3), C = TR.cand, lineA = at(10) ? 1 - E(10) : 1;
+    if (!at(5) && u < .62) { const n = C.length, idx = Math.floor(u / .62 * n); ctx.lineWidth = 1; for (let j = Math.max(0, idx - 7); j <= Math.min(n - 1, idx); j++) { ctx.strokeStyle = `rgba(255,255,255,${0.12 + 0.6 * (1 - (idx - j) / 8)})`; dmPartial(ctx, X, C[j].S, 1, 0); } }
     ctx.save(); ctx.strokeStyle = PAL.red; ctx.lineWidth = 2.2; ctx.globalAlpha = lineA; ctx.shadowColor = PAL.red; ctx.shadowBlur = 10; ctx.lineCap = 'round';
-    FD.strands.forEach((S, j) => { const ends = dmPartial(ctx, X, S, at(4) ? 1 : dmE((u - .45) / .55), DEMO.strandMid[j]); if (ends && !at(4) && u > .45 && u < 1) for (const e of ends) { const q = X(e); ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); } });
+    FD.strands.forEach((S, j) => { const ends = dmPartial(ctx, X, S, at(5) ? 1 : dmE((u - .45) / .55), DEMO.strandMid[j]); if (ends && !at(5) && u > .45 && u < 1) for (const e of ends) { const q = X(e); ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); } });
     ctx.restore(); ctx.restore(); }
-  // 4 布点：v1 流线行逐条织出、种子落下；v0 点云整体拉长
-  const seedA = at(4) ? (at(7) ? 1 - E(7) : 1) : 0;
-  if (seedA > 0) { clipSite(); const u = pg(4), S = TR.seedsW;
-    if (DEMO.v1 && TR.rows) { const R = TR.rows, n = R.length, vis = u * n * 1.05; ctx.lineWidth = 1; ctx.strokeStyle = `rgba(255,255,255,${0.42 * (at(5) ? 1 - E(5) * .6 : 1) * seedA})`;
+  // 04 地块（v0.9.40）：地块淡淡铺开，中心逐个亮起（2 / 3 / 4 支的小记号）；07 对位：对上的变绿，让位的打红叉
+  const RG = FD.reg;
+  if (RG && at(4)) { const pa = at(6) ? 1 - E(6) : E(4); if (pa > 0) lay(DEMO.L.plots, 0.55 * pa);
+    const ga = at(10) ? 1 - E(10) : 1, u4 = pg(4), T = RG.targets; ctx.save();
+    T.forEach((t, j) => { const s4 = dmC01((u4 - .2 - j / T.length * .6) / .1); if (s4 <= 0 || ga <= 0) return; const q = X(t.c);
+      if (at(7)) { const u7 = pg(7), s7 = dmC01((u7 - j / T.length * .5) / .1);
+        if (t.ok) { ctx.beginPath(); ctx.arc(q[0], q[1], 3.2 + 2.5 * s7, 0, 7); ctx.fillStyle = `rgba(207,255,74,${ga})`; ctx.fill(); if (s7 > 0 && s7 < 1) { ctx.beginPath(); ctx.arc(q[0], q[1], 4 + 14 * s7, 0, 7); ctx.strokeStyle = `rgba(207,255,74,${(1 - s7) * ga})`; ctx.lineWidth = 1.5; ctx.stroke(); } }
+        else { const r = 4.5; ctx.strokeStyle = `rgba(255,90,80,${ga * Math.max(.35, s7)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q[0] - r, q[1] - r); ctx.lineTo(q[0] + r, q[1] + r); ctx.moveTo(q[0] - r, q[1] + r); ctx.lineTo(q[0] + r, q[1] - r); ctx.stroke(); } return; }
+      ctx.strokeStyle = `rgba(255,190,90,${s4 * ga})`; ctx.fillStyle = `rgba(255,190,90,${s4 * ga})`; ctx.lineWidth = 1.4; const r = 9 * s4;
+      for (let k = 0; k < t.n; k++) { const a = Math.PI / 2 + 2 * Math.PI * k / t.n; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + r * Math.cos(a), q[1] - r * Math.sin(a)); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(q[0], q[1], 2.6, 0, 7); ctx.fill(); });
+    ctx.restore(); }
+  // 5 布点：v1 流线行逐条织出、种子落下；v0 点云整体拉长；地块对位时：点从最空的地方逐个落下，再一步步走到平衡的位置
+  const seedA = at(5) ? (at(9) ? 1 - E(9) : 1) : 0;
+  if (seedA > 0) { clipSite(); const u = pg(5), S = TR.seedsW;
+    if (TR.reg && TR.reg.hist) { const Hh = TR.reg.hist, ks = Object.keys(Hh).map(Number).sort((a, b) => a - b), fr = TR.reg.free, nf = fr.filter(Boolean).length;
+      // 0–30%：点逐个落下（初始位置）；30–100%：沿迭代的几个关键帧走到最后的位置
+      const v = dmC01((u - .3) / .7) * (ks.length - 1), k0 = Math.min(ks.length - 2, Math.floor(v)), f = dmE(v - k0), A0 = Hh[ks[k0]], A1 = Hh[ks[k0 + 1]]; let m = 0;
+      for (let i = 0; i < A0.length; i++) { let s2 = 1; if (fr[i]) { s2 = dmC01((u - m / nf * .28) / .04); m++; } if (s2 <= 0) continue;
+        const p = u < .3 ? A0[i] : [A0[i][0] + (A1[i][0] - A0[i][0]) * f, A0[i][1] + (A1[i][1] - A0[i][1]) * f], q = X(p);
+        ctx.beginPath(); ctx.arc(q[0], q[1], 1.5 + 2.5 * s2, 0, 7); ctx.fillStyle = fr[i] ? `rgba(80,220,210,${seedA})` : `rgba(255,255,255,${seedA})`; ctx.fill(); } }
+    else if (DEMO.v1 && TR.rows) { const R = TR.rows, n = R.length, vis = u * n * 1.05; ctx.lineWidth = 1; ctx.strokeStyle = `rgba(255,255,255,${0.42 * (at(6) ? 1 - E(6) * .6 : 1) * seedA})`;
       for (let j = 0; j < n && j < vis; j++) dmPartial(ctx, X, R[j].pts, Math.min(1, vis - j), DEMO.rowMid[j]);
       for (let i = 0; i < S.length; i++) { const r = TR.seedRow[i], born = r < 0 ? 0 : (r + 1) / (n * 1.05), s = dmC01((u - born) / 0.06); if (s <= 0) continue; const q = X(S[i]); ctx.beginPath(); ctx.arc(q[0], q[1], 1.5 + 2.5 * s * (1 + 0.6 * (1 - s)), 0, 7); ctx.fillStyle = `rgba(255,255,255,${seedA})`; ctx.fill(); } }
     else if (!TR.v0) { // v2 / 网络型：网线逐条长出（黏菌：痕迹点），种子从核心向外依次落下
-      const NL = TR.net || [], nv = Math.floor(dmC01(u / .6) * NL.length); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(255,255,255,${0.5 * seedA * (at(5) ? 1 - E(5) * .7 : 1)})`;
+      const NL = TR.net || [], nv = Math.floor(dmC01(u / .6) * NL.length); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(255,255,255,${0.5 * seedA * (at(6) ? 1 - E(6) * .7 : 1)})`;
       for (let j = 0; j < nv; j++) dmPartial(ctx, X, NL[j], 1, 0);
       if (TR.netPts) { ctx.fillStyle = `rgba(255,255,255,${0.35 * seedA})`; const n = Math.floor(dmC01(u / .6) * TR.netPts.length); for (let j = 0; j < n; j++) { const q = X(TR.netPts[j]); ctx.fillRect(q[0] - .8, q[1] - .8, 1.6, 1.6); } }
       if (!DEMO.ord) { const c0 = DEMO.FD.cores[0] || [0, 0]; DEMO.ord = S.map((p, i) => [Math.hypot(p[0] - c0[0], p[1] - c0[1]), i]).sort((a, b) => a[0] - b[0]).map((x, k) => [x[1], k / S.length]); }
@@ -1350,28 +1393,32 @@ function demoDraw(dt) {
     else { const V = TR.v0, f = 1 + (V.aS - 1) * dmE((u - .35) / .65), n0 = [-V.t0[1], V.t0[0]];
       for (let i = 0; i < S.length; i++) { const s = dmC01((u - i / S.length * .3) / .06); if (s <= 0) continue; const q0 = TR.seedsG[i], d = [q0[0] - V.ctr[0], q0[1] - V.ctr[1]], a = d[0] * V.t0[0] + d[1] * V.t0[1], b = d[0] * n0[0] + d[1] * n0[1];
         const q = X([V.ctr[0] + V.t0[0] * a * f + n0[0] * b, V.ctr[1] + V.t0[1] * a * f + n0[1] * b]); ctx.beginPath(); ctx.arc(q[0], q[1], 1.5 + 2.5 * s, 0, 7); ctx.fillStyle = `rgba(255,255,255,${seedA})`; ctx.fill(); }
-      if (!at(5)) { const c = X(V.ctr), L0 = 160 * dmE((u - .35) / .65); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; for (const sg of [1, -1]) { ctx.beginPath(); ctx.moveTo(c[0], c[1]); const e = [c[0] + V.t0[0] * L0 * sg, c[1] - V.t0[1] * L0 * sg]; ctx.lineTo(e[0], e[1]); ctx.stroke(); } } } ctx.restore(); }
+      if (!at(6)) { const c = X(V.ctr), L0 = 160 * dmE((u - .35) / .65); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; for (const sg of [1, -1]) { ctx.beginPath(); ctx.moveTo(c[0], c[1]); const e = [c[0] + V.t0[0] * L0 * sg, c[1] - V.t0[1] * L0 * sg]; ctx.lineTo(e[0], e[1]); ctx.stroke(); } } } ctx.restore(); }
   // 5 分格：气泡生长；6 清理：被合并的室闪烁消散
-  if (at(5) && !at(8)) { clipSite(); const u = E(5), a = at(7) ? 1 - E(7) : 1; ctx.lineWidth = 1;
+  if (at(6) && !at(10)) { clipSite(); const u = E(6), a = at(9) ? 1 - E(9) : 1; ctx.lineWidth = 1;
     for (const c of DEMO.cells) { const q = X(c.c), r = c.r * mpx * u * 1.04; ctx.save(); ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(.1, r), 0, 7); ctx.clip(); ctx.beginPath(); c.raw.forEach((p, i) => { const s = X(p); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); }); ctx.closePath();
       ctx.fillStyle = `rgba(255,255,255,${0.05 * a})`; ctx.fill(); ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`; ctx.stroke(); ctx.restore(); } ctx.restore(); }
-  if (at(6) && !at(7)) { const u = pg(6); for (const kd of TR.killed) { const q = X(kd.p), r = 6 + 40 * u; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.strokeStyle = `rgba(255,90,60,${1 - u})`; ctx.lineWidth = 2; ctx.stroke(); } }
+  if (at(8) && !at(9)) { const u = pg(8); for (const kd of TR.killed) { const q = X(kd.p), r = 6 + 40 * u; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.strokeStyle = `rgba(255,90,60,${1 - u})`; ctx.lineWidth = 2; ctx.stroke(); } }
   // 7 走廊：边加宽、折角融成曲线（形变）；8 起换成完成的结构层
-  if (at(7) && !at(8)) { const u = E(7), dc = dmTrail('deckc', w, h, pr), dx = dc.getContext('2d'); dx.setTransform(pr, 0, 0, pr, 0, 0); dx.clearRect(0, 0, w, h); dx.fillStyle = PAL.deck;
+  if (at(9) && !at(10)) { const u = E(9), dc = dmTrail('deckc', w, h, pr), dx = dc.getContext('2d'); dx.setTransform(pr, 0, 0, pr, 0, 0); dx.clearRect(0, 0, w, h); dx.fillStyle = PAL.deck;
     for (const Pp of F.site.footPolys) { dx.beginPath(); Pp.forEach((p, i) => { const s = X(p); i ? dx.lineTo(s[0], s[1]) : dx.moveTo(s[0], s[1]); }); dx.closePath(); dx.fill(); }
     dx.globalCompositeOperation = 'destination-out'; for (const [A, B] of DEMO.morph) { dx.beginPath(); for (let i = 0; i < A.length; i++) { const p = [A[i][0] + (B[i][0] - A[i][0]) * u, A[i][1] + (B[i][1] - A[i][1]) * u], s = X(p); i ? dx.lineTo(s[0], s[1]) : dx.moveTo(s[0], s[1]); } dx.closePath(); dx.fill(); }
     dx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.globalAlpha = Math.min(1, u * 3); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetX = 3; ctx.shadowOffsetY = 4; ctx.drawImage(dc, 0, 0, w, h); ctx.restore(); }
-  if (at(8)) { lay(DEMO.L.deck, 1); if (!at(9)) { const u = pg(8); ctx.globalCompositeOperation = 'lighter'; lay(DEMO.L.bridge, 0.55 * Math.sin(Math.PI * u)); ctx.globalCompositeOperation = 'source-over'; }
+  if (at(10)) { lay(DEMO.L.deck, 1); if (!at(11)) { const u = pg(10); ctx.globalCompositeOperation = 'lighter'; lay(DEMO.L.bridge, 0.55 * Math.sin(Math.PI * u)); ctx.globalCompositeOperation = 'source-over'; }
     /* 平面图上不画桥下柱（三维里仍有）*/ }
-  if (at(9)) { const u = dmC01((pg(9) - .6) / .4); if (u > 0) { lay(DEMO.L.towers, u); drawVec(ctx, X, 1, { cells: true }); } }
+  if (at(11)) { const u = dmC01((pg(11) - .6) / .4); if (u > 0) { lay(DEMO.L.towers, u); drawVec(ctx, X, 1, { cells: true }); } }
+  // 公园（结构碰不到的地块）随农田一起出现；09–10：交点按来历上色
+  if (RG && at(11) && DEMO.L.parks) lay(DEMO.L.parks, E(11));
+  if (RG && at(9) && !at(11)) { const a = dmC01((pg(9) - .5) / .3) * (at(10) ? 1 : 1), KC = { ring: '255,110,160', prim: '255,255,255', centre: '255,190,90', joint: '160,160,170' };
+    for (const k of FD.inner) { const q = X(FD.nodeP[k]), kd = RG.kind[k]; ctx.beginPath(); ctx.arc(q[0], q[1], kd === 'centre' ? 4.2 : 3, 0, 7); ctx.fillStyle = `rgba(${KC[kd]},${a})`; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(0,0,0,${0.6 * a})`; ctx.stroke(); } }
   // 7–9 走廊流粒子（"生产流线"）
-  if (at(7) && pg(7) > .35) { const tc = dmTrail('trail2', w, h, pr), tx = dmFade(tc, dt > 0 ? 0.16 : 0); tx.setTransform(pr, 0, 0, pr, 0, 0); if (dt > 0) dmStepFlow(tx, X, dt * 60, DEMO.flowCol); ctx.globalAlpha = at(8) ? 1 : dmC01((pg(7) - .35) / .3); ctx.drawImage(tc, 0, 0, w, h); ctx.globalAlpha = 1; }
+  if (at(9) && pg(9) > .35) { const tc = dmTrail('trail2', w, h, pr), tx = dmFade(tc, dt > 0 ? 0.16 : 0); tx.setTransform(pr, 0, 0, pr, 0, 0); if (dt > 0) dmStepFlow(tx, X, dt * 60, DEMO.flowCol); ctx.globalAlpha = at(10) ? 1 : dmC01((pg(9) - .35) / .3); ctx.drawImage(tc, 0, 0, w, h); ctx.globalAlpha = 1; }
   // 红线：第 0 步沿外缘画出，之后常在
   { const u = at(1) ? 1 : E(0); ctx.save(); ctx.strokeStyle = PAL.red; ctx.lineWidth = 2.1; ctx.setLineDash([18, 5, 3, 5]); ctx.lineJoin = 'round';
     for (const r of DEMO.red) { const lim = r.L * u; let acc = 0; ctx.beginPath(); for (let i = 0; i < r.Q.length; i++) { const s = X(r.Q[i]); if (i) { acc += Math.sqrt(dmD2(r.Q[i], r.Q[i - 1])); if (acc > lim) { const pv = X(r.Q[i - 1]), f = 1 - (acc - lim) / Math.sqrt(dmD2(r.Q[i], r.Q[i - 1])); ctx.lineTo(pv[0] + (s[0] - pv[0]) * f, pv[1] + (s[1] - pv[1]) * f); break; } ctx.lineTo(s[0], s[1]); } else ctx.moveTo(s[0], s[1]); } ctx.stroke(); }
     ctx.restore(); }
   // 核心：脉冲圈
-  if (at(2) && !at(9)) { const t = performance.now() / 1000; for (const c of FD.cores) { const q = X(c), ph = (t * .8) % 1; ctx.beginPath(); ctx.arc(q[0], q[1], 6 + 26 * ph, 0, 7); ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - ph) * (at(3) ? .5 : 1)})`; ctx.lineWidth = 1.2; ctx.stroke(); ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); } }
+  if (at(2) && !at(11)) { const t = performance.now() / 1000; for (const c of FD.cores) { const q = X(c), ph = (t * .8) % 1; ctx.beginPath(); ctx.arc(q[0], q[1], 6 + 26 * ph, 0, 7); ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - ph) * (at(3) ? .5 : 1)})`; ctx.lineWidth = 1.2; ctx.stroke(); ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); } }
   if ($('c_furn').checked) { ctx.globalAlpha = E(0); const R = DEMO.full ? { x: 20, y: 110, w: w - 40, h: h - 220 } : freeRect(); drawFurniture(ctx, X, mpx, R, 1, DEMO.full ? [w - 40, h - 104] : [R.x + R.w - 24, R.y + R.h - 24]); ctx.globalAlpha = 1; }
 }
 // 第 6 步"结构"：结构从平面立起来。0–12% 只有地面（和平面一样的正俯视）；12–60% 走廊板和柱子的高度从 0 拉到真实高度；
@@ -1389,8 +1436,8 @@ function dmEnterStage(k) { DEMO.stage = k; const s = DST[k]; if (k === DST.lengt
   [...$('dmSteps').children].forEach((b, i) => { b.classList.toggle('on', i === k); b.classList.toggle('done', i < k); });
   const box = $('dmParams'); box.textContent = ''; DEMO.prRows = s.pr().map(([lab, v, dec, unit]) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = lab; d.append(a, b); box.appendChild(d); return { b, v, dec, unit }; });
   if (k === DST.length - 1) { if (mode !== '3d') setMode('3d'); } else if (mode !== '2d') { setMode('2d'); dmFit(); }
-  // 左侧步骤卡跟着走：00–01 场地，02 → 1，03 → 2，04–06 → 3，07–08 → 4，09–10 → 5
-  const ci = [-1, -1, 0, 1, 2, 2, 2, 3, 3, 4, 5][k], cards = [...document.querySelectorAll('.pmStep')];
+  // 左侧步骤卡跟着走：00–01 场地，02 → 1，03 → 2，04–08 → 3（地块、布点、分格、对位、清理），09–10 → 4，11–12 → 5 / 6
+  const ci = [-1, -1, 0, 1, 2, 2, 2, 2, 2, 3, 3, 4, 5][k], cards = [...document.querySelectorAll('.pmStep')];
   const show = guidedOn() && GUI.open != null ? GUI.open : ci;
   cards.forEach((c, i) => { c.classList.toggle('running', i === ci && DEMO.playing); c.classList.toggle('done', ci >= 0 && (i < ci || (i === ci && show > ci))); if (i === show) c.classList.add('cur'); else if (show >= 0) c.classList.remove('cur'); });
   if (show >= 0 && !DEMO.full && cards[show]) cards[show].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); buildNextBtns();
@@ -1461,13 +1508,17 @@ function previewBase(sk) { const g = F.grid; if (!F._pvG) F._pvG = makePlanBase(
   const gi = PAL.grad && F._pb && F._pb.grad ? Object.entries(F._pb.grad).filter(([key]) => key.startsWith(SCHEME + '|')).map(e => e[1])[0] : null; sketchDraw(x, sk, X, k, true, gi); return cv; }
 function preview(i) { const c = CMP.list[i]; if (!c || CMP.running && CMP.show === 'full') return; if (c.cur || CMP.preview === i) { unpreview(); return; } CMP.preview = i; cmpBase = previewBase(c.sketch); renderScore(); renderCmp(); strip(); drawPlan(); }
 function unpreview() { if (CMP.preview == null) return; CMP.preview = null; cmpBase = null; renderScore(); renderCmp(); strip(); drawPlan(); }
-function markCur() { for (const c of CMP.list) c.cur = c.seed === P.seed && c.mode === P.mode; }
+function markCur() { for (const c of CMP.list) c.cur = c.tier ? c.sCore === P.sCore && c.sOut === P.sOut && c.mode === P.mode : c.seed === P.seed && c.mode === P.mode; }
+// 疏密三档（v0.9.40，地块对位打开时第 5 步比较这个）：当前的核心 / 外围间距 × 0.8、× 1、× 1.25（限在滑块范围内）
+const TIERS = () => [['dense', L('密', 'Dense'), 0.8], ['cur', L('当前', 'Current'), 1], ['sparse', L('疏', 'Sparse'), 1.25]].map(([tier, name, k]) => ({ tier, name,
+  sCore: k === 1 ? P.sCore : Math.min(180, Math.max(60, Math.round(P.sCore * k / 5) * 5)), sOut: k === 1 ? P.sOut : Math.min(420, Math.max(140, Math.round(P.sOut * k / 10) * 10)) }));
+const isDensity = () => CMP.range === 'density' && regActive();
 // 底部缩略图条：所有方案，最高分标绿，正在预览的标蓝
 var stripEl = document.createElement('div'); stripEl.id = 'cmpStrip'; stripEl.hidden = true;
 var popEl = document.createElement('div'); popEl.id = 'cmpPop'; var stageEl = document.createElement('div'); stageEl.id = 'cmpStage'; stageEl.hidden = true;
 document.body.append(stripEl, popEl, stageEl);
 function strip() { if (!CMP || !stripEl) return; if (!CMP.list.length || mode !== '2d') { stripEl.hidden = true; return; } const top = ranked()[0];
-  stripEl.innerHTML = CMP.list.map((c, i) => '<button type="button" class="pmTh' + (top && top.i === i ? ' best' : '') + (CMP.preview === i ? ' view' : '') + (c.cur ? ' cur' : '') + '" data-i="' + i + '" title="' + L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode) + '">' +
+  stripEl.innerHTML = CMP.list.map((c, i) => '<button type="button" class="pmTh' + (top && top.i === i ? ' best' : '') + (CMP.preview === i ? ' view' : '') + (c.cur ? ' cur' : '') + '" data-i="' + i + '" title="' + (c.tier ? c.name + ' · ' + c.sCore + ' → ' + c.sOut + ' m' : L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode)) + '">' +
     '<img alt="" src="' + c.img + '"><span>' + Math.round(totalOf(c.groups)) + (c.cur ? L(' 当前', ' now') : c.round === 2 ? L(' 细', ' fine') : '') + '</span></button>').join('');
   stripEl.hidden = false; const last = stripEl.lastElementChild; if (CMP.running && last) last.scrollIntoView({ block: 'nearest', inline: 'end' }); }
 stripEl.addEventListener('click', e => { const b = e.target.closest('.pmTh'); if (b) preview(+b.dataset.i); });
@@ -1483,13 +1534,14 @@ function estText() { return L(CMP.N + ' 个方案，', CMP.N + ' runs, ') + esti
 function renderCmp() { const box = $('cmpBox'); if (!box) return; const running = CMP.running;
   let h = '<div class="pmCHead"><b>' + L('方案比较', 'Compare runs') + '</b>' + (running ? '<button type="button" class="pmLink" data-act="stop">' + L('停止', 'Stop') + '</button>' : '') + '</div>';
   if (!running) {
-    h += '<p class="pmHint">' + (CMP.range === 'modes' ? L('第 1 轮 8 种生成模式各试一次（用当前种子），第 2 轮在相对得分最高的两种模式里换种子细调；按总分排序。前面各步的参数不变。', 'Round 1 tries each of the 8 generation modes once (current seed); round 2 fine-tunes the two modes that did best against the average, with new seeds. Ranked by score. Your settings in the earlier steps stay.')
+    if (isDensity()) h += '<p class="pmHint">' + L('地块对位打开时没有随机，换种子不会变。这里比较三档疏密：当前的核心 / 外围间距 × 0.8（密）、× 1（当前）、× 1.25（疏），前面其他参数不变，按总分排序。', 'With plot registration on there is no randomness, so seeds change nothing. This compares three densities: the current core / outer spacing × 0.8 (dense), × 1 (current) and × 1.25 (sparse), everything else unchanged, ranked by score.') + '</p>';
+    else h += '<p class="pmHint">' + (CMP.range === 'modes' ? L('第 1 轮 8 种生成模式各试一次（用当前种子），第 2 轮在相对得分最高的两种模式里换种子细调；按总分排序。前面各步的参数不变。', 'Round 1 tries each of the 8 generation modes once (current seed); round 2 fine-tunes the two modes that did best against the average, with new seeds. Ranked by score. Your settings in the earlier steps stay.')
       : L('前面各步的参数和第 3 步的生成模式都不变，只换随机种子：比较同一套规律下网的不同排布，按总分排序。', 'Your settings and the generation mode stay; only the random seed changes: different layouts of the same rules, ranked by score.')) + '</p>';
-    h += '<div class="pmCCtl"><label>' + L('方案数', 'Runs') + '</label><input type="range" min="1" max="24" step="1" value="' + CMP.N + '" data-ctl="n" aria-label="' + L('方案数', 'Runs') + '"><output>' + CMP.N + '</output></div>';
-    h += '<div class="pmCCtl"><label>' + L('范围', 'Range') + '</label><div class="pmSeg"><button type="button" data-range="seed" class="' + (CMP.range === 'seed' ? 'on' : '') + '">' + L('只换种子', 'Seeds only') + '</button><button type="button" data-range="modes" class="' + (CMP.range === 'modes' ? 'on' : '') + '"' + (CMP.N < 10 ? ' disabled title="' + L('方案数至少 10 个（8 种模式 + 2 个细调）', 'At least 10 runs (8 modes + 2 fine-tunes)') + '"' : '') + '>' + L('所有模式', 'All modes') + '</button></div></div>';
+    if (!isDensity()) h += '<div class="pmCCtl"><label>' + L('方案数', 'Runs') + '</label><input type="range" min="1" max="24" step="1" value="' + CMP.N + '" data-ctl="n" aria-label="' + L('方案数', 'Runs') + '"><output>' + CMP.N + '</output></div>';
+    h += '<div class="pmCCtl"><label>' + L('范围', 'Range') + '</label><div class="pmSeg">' + (regActive() ? '<button type="button" data-range="density" class="' + (CMP.range === 'density' ? 'on' : '') + '">' + L('疏密三档', 'Three densities') + '</button>' : '<button type="button" data-range="seed" class="' + (CMP.range === 'seed' ? 'on' : '') + '">' + L('只换种子', 'Seeds only') + '</button>') + '<button type="button" data-range="modes" class="' + (CMP.range === 'modes' ? 'on' : '') + '"' + (CMP.N < 10 ? ' disabled title="' + L('方案数至少 10 个（8 种模式 + 2 个细调）', 'At least 10 runs (8 modes + 2 fine-tunes)') + '"' : '') + '>' + L('所有模式', 'All modes') + '</button></div></div>';
     h += '<div class="pmCCtl"><label>' + L('展示', 'Show') + '</label><div class="pmSeg">' + [['full', '完整过程', 'Whole process'], ['result', '只看结果', 'Results'], ['off', '不展示', 'No display']].map(([k, z, e]) => '<button type="button" data-show="' + k + '" class="' + (CMP.show === k ? 'on' : '') + '">' + L(z, e) + '</button>').join('') + '</div></div>';
-    h += '<p class="pmHint pmEst">' + (CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.')) + '</p>'; }
-  if (!running && !CMP.list.length) { if (CMP.N > 1) h += '<div class="pmActs"><button type="button" class="mini primary" data-act="run">' + L('开始比较', 'Start') + '</button></div>'; }
+    h += '<p class="pmHint pmEst">' + (isDensity() ? L('3 个方案，约 ' + Math.round(3 * PER[CMP.show]) + ' 秒。', '3 runs, about ' + Math.round(3 * PER[CMP.show]) + ' s.') : CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.')) + '</p>'; }
+  if (!running && !CMP.list.length) { if (CMP.N > 1 || isDensity()) h += '<div class="pmActs"><button type="button" class="mini primary" data-act="run">' + L('开始比较', 'Start') + '</button></div>'; }
   else if (CMP.list.length || running) {
     if (running) h += '<div class="pmProg"><i style="width:' + Math.round(100 * CMP.i / CMP.n) + '%"></i></div><p class="pmHint">' + L('已完成 ' + CMP.i + ' / ' + CMP.n + ' 个方案' + (CMP.n1 && CMP.i >= CMP.n1 ? '（细调阶段）' : ''), CMP.i + ' of ' + CMP.n + ' runs done' + (CMP.n1 && CMP.i >= CMP.n1 ? ' (fine-tuning)' : '')) + '</p>';
     if (CMP.stale && !running) h += '<p class="pmWarn">' + L('前面的参数改过了：这些比较结果是按原来的参数算的，请重新比较。', 'Settings changed since: these runs used the old settings; compare again.') + '</p>';
@@ -1498,12 +1550,12 @@ function renderCmp() { const box = $('cmpBox'); if (!box) return; const running 
     h += '<div class="pmCList">' + top.map(r => { const c = r.c, t = totalOf(c.groups), d = cur && !c.cur ? t - totalOf(cur.c.groups) : null;
       return '<div class="pmCCard' + (c.cur ? ' cur' : '') + (CMP.preview === r.i ? ' view' : '') + '"><img alt="" src="' + c.img + '" data-pv="' + r.i + '"><div class="pmCInfo"><div class="pmCT"><b>' + Math.round(t) + '</b><span>' + (c.cur ? L('当前方案', 'This run') : L('第 ' + (rows.indexOf(r) + 1) + ' 名', 'No. ' + (rows.indexOf(r) + 1))) + (d != null ? ' · ' + (d >= 0 ? '+' : '') + d.toFixed(1) : '') + (c.round === 2 ? L(' · 细调', ' · fine') : '') + '</span></div>' +
         '<div class="pmCG">' + SGROUPS.map(([k, z, e]) => '<span>' + L(z, e) + ' ' + (c.groups[k] == null ? '—' : Math.round(c.groups[k])) + '</span>').join('') + '</div>' +
-        '<div class="pmCS">' + L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode) + ' · ' + c.cells + L(' 室', ' cells') + '</div>' + (c.fail.length ? '<div class="pmWarn">' + L('有白块', 'blank deck') + '</div>' : '') +
+        '<div class="pmCS">' + (c.tier ? c.name + ' · ' + c.sCore + ' → ' + c.sOut + ' m' : L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode)) + ' · ' + c.cells + L(' 室', ' cells') + '</div>' + (c.fail.length ? '<div class="pmWarn">' + L('有白块', 'blank deck') + '</div>' : '') +
         (!c.cur && !running ? '<button type="button" class="pmLink" data-act="use" data-i="' + r.i + '">' + L('用这个方案', 'Use this run') + '</button>' : '') + '</div></div>'; }).join('') + '</div>';
-    if (!running) h += '<div class="pmActs">' + (CMP.N > 1 ? '<button type="button" class="mini" data-act="run">' + L('重新比较', 'Compare again') + '</button>' : '') + '<button type="button" class="mini" data-act="clear">' + L('清除结果', 'Clear') + '</button></div>'; }
+    if (!running) h += '<div class="pmActs">' + (CMP.N > 1 || isDensity() ? '<button type="button" class="mini" data-act="run">' + L('重新比较', 'Compare again') + '</button>' : '') + '<button type="button" class="mini" data-act="clear">' + L('清除结果', 'Clear') + '</button></div>'; }
   box.innerHTML = h; }
-$('cmpBox').addEventListener('input', e => { if (e.target.dataset.ctl !== 'n') return; CMP.N = +e.target.value; e.target.nextElementSibling.textContent = CMP.N; if (CMP.N < 10 && CMP.range === 'modes') CMP.range = 'seed'; saveCmpSet();
-  const md = $('cmpBox').querySelector('[data-range="modes"]'); if (md) { md.disabled = CMP.N < 10; md.classList.toggle('on', CMP.range === 'modes'); $('cmpBox').querySelector('[data-range="seed"]').classList.toggle('on', CMP.range === 'seed'); }
+$('cmpBox').addEventListener('input', e => { if (e.target.dataset.ctl !== 'n') return; CMP.N = +e.target.value; e.target.nextElementSibling.textContent = CMP.N; if (CMP.N < 10 && CMP.range === 'modes') CMP.range = regActive() ? 'density' : 'seed'; saveCmpSet();
+  const md = $('cmpBox').querySelector('[data-range="modes"]'); if (md) { md.disabled = CMP.N < 10; md.classList.toggle('on', CMP.range === 'modes'); const sd = $('cmpBox').querySelector('[data-range="seed"]'); if (sd) sd.classList.toggle('on', CMP.range === 'seed'); }
   const est = $('cmpBox').querySelector('.pmEst'); if (est) est.textContent = CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.');
   const acts = $('cmpBox').querySelector('.pmActs'); if (!CMP.list.length && (CMP.N > 1) !== !!acts) renderCmp(); });
 $('cmpBox').addEventListener('change', e => { if (e.target.dataset.ctl === 'n') renderCmp(); });
@@ -1513,48 +1565,48 @@ $('cmpBox').addEventListener('click', e => { const sh = e.target.closest('[data-
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'run') compareRuns(); else if (a === 'stop') CMP.stop = true; else if (a === 'use') useRun(CMP.list[+b.dataset.i]); else if (a === 'clear') { unpreview(); CMP.list = []; CMP.stale = false; renderCmp(); strip(); } });
 // 用某个方案：把种子（和生成模式）设成它，按正常流程重新生成
-function useRun(c) { if (!c) return; unpreview(); P.seed = c.seed; $('seed').value = c.seed; $('v_seed').textContent = c.seed;
+function useRun(c) { if (!c) return; unpreview(); if (c.tier) { for (const k of ['sCore', 'sOut']) { P[k] = c[k]; $(k).value = c[k]; $('v_' + k).textContent = FMT[k](c[k]); } } else { P.seed = c.seed; $('seed').value = c.seed; $('v_seed').textContent = c.seed; }
   if (P.mode !== c.mode) { P.mode = c.mode; P.v1 = c.mode === 'v1' ? 1 : 0; $('mode').value = c.mode; syncWCore(); } markCur(); CMP.stale = false; savePSoon(); solve(false); renderCmp(); strip(); }
 // 后台线程：场地只准备一次；不可用时（比如直接打开本地文件）退回主线程逐个算
 let WK = null, wkSnap = null, wkSeq = 0; const wkWait = new Map();
-function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.39'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
+function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.40'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
 async function runInWorker(Pr) { const w = worker(); if (!w) return runHere(Pr);
   if (wkSnap !== SNAP) { const ready = new Promise(r => wkWait.set('ready', r)); w.postMessage({ type: 'site', snap: SNAP }); const m = await ready; if (m.type === 'error') return runHere(Pr); wkSnap = SNAP; }
   const id = ++wkSeq, done = new Promise(r => wkWait.set(id, r)); w.postMessage({ type: 'run', id, P: Pr, w: SW }); const m = await done; if (m.type !== 'done') return runHere(Pr);
   return { groups: m.score.groups, raw: m.score.raw, fail: m.score.fail, warn: m.score.warn, sketch: m.sketch, cells: m.cells }; }
 async function runHere(Pr) { await sleep(20); const Fx = SS.buildStructure(SITE, Pr, new Set()), s = SS.scoreStructure(Fx, SW); return { ...s, sketch: SS.runSketch(Fx), cells: Fx.cells.length }; }
 // 完整过程：用逐步生成演示播放这个方案（6 倍速，播到第 09 步），再给它打分
-async function runShown(Pr) { const sv = { seed: P.seed, mode: P.mode, v1: P.v1 }; P.seed = Pr.seed; P.mode = Pr.mode; P.v1 = Pr.v1;
-  try { await demoStart(Pr.mode, false); DEMO.guided = false; DEMO.speed = 6; DEMO.stopAt = dmT0[9] + DST[9].d - 0.02;
+async function runShown(Pr) { const sv = { seed: P.seed, mode: P.mode, v1: P.v1, sCore: P.sCore, sOut: P.sOut }; P.seed = Pr.seed; P.mode = Pr.mode; P.v1 = Pr.v1; P.sCore = Pr.sCore; P.sOut = Pr.sOut;
+  try { await demoStart(Pr.mode, false); DEMO.guided = false; DEMO.speed = 6; DEMO.stopAt = dmT0[11] + DST[11].d - 0.02;
     while (DEMO.on && (DEMO.playing || DEMO.stopAt != null) && !CMP.stop) await sleep(120);
     const Fx = DEMO.FD; if (!Fx) return null; const s = SS.scoreStructure(Fx, SW); return { ...s, sketch: SS.runSketch(Fx), cells: Fx.cells.length }; }
-  finally { P.seed = sv.seed; P.mode = sv.mode; P.v1 = sv.v1; } }
+  finally { P.seed = sv.seed; P.mode = sv.mode; P.v1 = sv.v1; P.sCore = sv.sCore; P.sOut = sv.sOut; } }
 // 要试的方案：当前的放第一个；"只换种子"其余用不重复的随机种子（同一个起点每次一样）；"所有模式"第 1 轮 8 种模式、第 2 轮在相对得分前两名的模式里换种子
 function seedList(n, avoid) { let r = (P.seed * 9301 + 49297) % 233280 || 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, out = [], seen = new Set(avoid);
   for (let k = 0; out.length < n && k < n * 50; k++) { const s = 1 + Math.floor(rnd() * 200); if (seen.has(s)) continue; seen.add(s); out.push(s); } return out; }
 function refineModes() { const r1 = CMP.list.filter(c => c.round === 1); const mean = {}; for (const [k] of SGROUPS) { const v = r1.map(c => c.groups[k]).filter(x => x != null); mean[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
   const rel = c => { let tw = 0, ts = 0; for (const [k] of SGROUPS) { if (c.groups[k] == null || mean[k] == null) continue; tw += SW[k]; ts += SW[k] * (c.groups[k] - mean[k]); } return (tw ? ts / tw : 0) - (c.fail.length ? 100 : 0); };
   return r1.slice().sort((a, b) => rel(b) - rel(a)).slice(0, 2).map(c => c.mode); }
-async function compareRuns() { if (CMP.running || CMP.N < 2 || !SITE || !F) return; if (DEMO.on) demoExit(); unpreview();
-  const N = CMP.N, modes = CMP.range === 'modes' && N >= 10; CMP.list = []; CMP.running = true; CMP.stop = false; CMP.stale = false; CMP.i = 0; CMP.n = N; CMP.n1 = modes ? 8 : 0;
-  let queue = modes ? [P.mode, ...MODES8.filter(m => m !== P.mode)].map(m => ({ seed: P.seed, mode: m, round: 1 })) : [{ seed: P.seed, mode: P.mode, round: 1 }, ...seedList(N - 1, [P.seed]).map(s => ({ seed: s, mode: P.mode, round: 1 }))];
+async function compareRuns() { const dens = isDensity(); if (CMP.running || (!dens && CMP.N < 2) || !SITE || !F) return; if (DEMO.on) demoExit(); unpreview();
+  const N = dens ? 3 : CMP.N, modes = !dens && CMP.range === 'modes' && N >= 10; CMP.list = []; CMP.running = true; CMP.stop = false; CMP.stale = false; CMP.i = 0; CMP.n = N; CMP.n1 = modes ? 8 : 0;
+  let queue = dens ? TIERS().map(t => ({ seed: P.seed, mode: P.mode, round: 1, ...t })) : modes ? [P.mode, ...MODES8.filter(m => m !== P.mode)].map(m => ({ seed: P.seed, mode: m, round: 1 })) : [{ seed: P.seed, mode: P.mode, round: 1 }, ...seedList(N - 1, [P.seed]).map(s => ({ seed: s, mode: P.mode, round: 1 }))];
   renderCmp(); strip();
   for (let i = 0; i < N; i++) {
     if (modes && i === 8) { const best = refineModes(), seeds = seedList(N - 8, [P.seed]); queue = queue.concat(seeds.map((s, k) => ({ seed: s, mode: best[k % best.length], round: 2 }))); renderCmp(); }
-    if (CMP.stop || !queue[i]) break; const run = queue[i], Pr = { ...P, seed: run.seed, mode: run.mode, v1: run.mode === 'v1' ? 1 : 0, trace: 0 };
-    stage('<b>' + L('方案 ' + (i + 1) + ' / ' + N, 'Run ' + (i + 1) + ' of ' + N) + (run.round === 2 ? L(' · 细调', ' · fine') : '') + '</b><span>' + L('种子 ', 'seed ') + run.seed + ' · ' + modeName(run.mode) + '</span>');
+    if (CMP.stop || !queue[i]) break; const run = queue[i], Pr = { ...P, seed: run.seed, mode: run.mode, v1: run.mode === 'v1' ? 1 : 0, trace: 0, ...(run.tier ? { sCore: run.sCore, sOut: run.sOut } : {}) };
+    stage('<b>' + L('方案 ' + (i + 1) + ' / ' + N, 'Run ' + (i + 1) + ' of ' + N) + (run.round === 2 ? L(' · 细调', ' · fine') : '') + '</b><span>' + (run.tier ? run.name + ' · ' + run.sCore + ' → ' + run.sOut + ' m' : L('种子 ', 'seed ') + run.seed + ' · ' + modeName(run.mode)) + '</span>');
     let s = null; try { s = CMP.show === 'full' ? await runShown(Pr) : await runInWorker(Pr); } catch (err) { console.error(err); }
     if (!s || CMP.stop) break;
-    const prevBest = ranked()[0], c = { seed: run.seed, mode: run.mode, round: run.round, groups: s.groups, raw: s.raw, fail: s.fail || [], warn: s.warn || [], sketch: s.sketch, cells: s.cells, cur: run.seed === P.seed && run.mode === P.mode };
+    const prevBest = ranked()[0], c = { seed: run.seed, mode: run.mode, round: run.round, tier: run.tier, name: run.name, sCore: run.sCore, sOut: run.sOut, groups: s.groups, raw: s.raw, fail: s.fail || [], warn: s.warn || [], sketch: s.sketch, cells: s.cells, cur: run.tier ? run.tier === 'cur' : run.seed === P.seed && run.mode === P.mode };
     c.img = thumbOf(c.sketch, 152); CMP.list.push(c); CMP.i = i + 1; renderCmp(); strip();
     if (CMP.show === 'result' && mode === '2d') { CMP.preview = CMP.list.length - 1; cmpBase = c.cur ? null : previewBase(c.sketch); if (c.cur) CMP.preview = null; drawPlan(); }
     if (CMP.show !== 'off') await popScore(c, !c.fail.length && (!prevBest || rankT(c) > prevBest.t)); }
   if (DEMO.on) demoExit(); CMP.running = false; CMP.stop = false; CMP.preview = null; cmpBase = null; stage(''); markCur(); renderScore(); renderCmp(); strip(); if (mode === '2d') drawPlan(); }
 renderCmp();
 // 引导模式：每张步骤卡底部"下一步"——播放下一步的生成过程，停在这一步的结果上；此时调这张卡的参数，画面停在这一步实时更新
-const CARD_FIRST = [0, 3, 4, 7, 9, 10], CARD_LAST = [2, 3, 6, 8, 9, 10];
+const CARD_FIRST = [0, 3, 4, 9, 11, 12], CARD_LAST = [2, 3, 8, 10, 11, 12];
 // 步骤卡底部两个按钮：播放分析（播这一步的生成动画，播完停住）/ 下一步（不播，直接到这一步的结果并打开下一张卡）
-const GUI = { open: null, seq: 0 }, STAGE_CARD = [-1, -1, 0, 1, 2, 2, 2, 3, 3, 4, 5];
+const GUI = { open: null, seq: 0 }, STAGE_CARD = [-1, -1, 0, 1, 2, 2, 2, 2, 2, 3, 3, 4, 5];
 const cardEnd = i => dmT0[CARD_LAST[i]] + DST[CARD_LAST[i]].d - 0.02, cardStart = i => dmT0[i === 0 ? 2 : CARD_FIRST[i]] + 1e-3;   // 第 1 张卡从“核心与疏密”开始播，不重播场地和张量场的开场
 function guidedOn() { return DEMO.on && DEMO.guided && !DEMO.full; } function autoRun() { return DEMO.on && !DEMO.guided; }
 function openCard(i) { const cards = [...document.querySelectorAll('.pmStep')]; if (!cards[i]) return; GUI.open = i; cards.forEach((c, k) => c.classList.toggle('cur', k === i)); cards[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); buildNextBtns(); }

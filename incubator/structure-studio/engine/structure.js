@@ -174,6 +174,32 @@ function prepareSite(snap, res) { // res：栅格精度（米），默认 2；�
   return { roadM, hubs, coreAtt, secs, gates, d1, d2, roadDistAll, snap, RES, W, H, NN, xmin, ymax, toPix, landM, waterM, siteM, footPolys, field, inSite, inWater, bdist, roadDist, mainRoads, t0: [Math.cos(a0), Math.sin(a0)], cen, bbox: [lx0, ly0, lx1, ly1], cores, landHa: landA * RES * RES / 1e4 };
 }
 
+// ---------------------------------------------------------------- 地块（v0.9.40）：张量场道路把场内陆地分成一块块地（去掉路面和水面）
+// 每块地：面积、中心（离地块边最远的点）、像素（取样，给大地块分子中心用）、长宽比（主成分）。只和场地有关，算一次存在 site 上
+function sitePlots(site) {
+  if (site._plots) return site._plots;
+  const { W, H, NN, RES, xmin, ymax, landM, waterM, siteM, roadM } = site, blk = new Uint8Array(NN);
+  for (let i = 0; i < NN; i++) blk[i] = siteM[i] && landM[i] && !waterM[i] && !roadM[i] ? 1 : 0;
+  const L = label4(blk, W, H), notB = new Uint8Array(NN); for (let i = 0; i < NN; i++) notB[i] = blk[i] ? 0 : 1;
+  const dIn = edt(notB, W, H), n = L.n, cnt = new Float64Array(n + 1), best = new Float64Array(n + 1), bi = new Int32Array(n + 1).fill(-1);
+  const sx = new Float64Array(n + 1), sy = new Float64Array(n + 1), sxx = new Float64Array(n + 1), syy = new Float64Array(n + 1), sxy = new Float64Array(n + 1);
+  for (let i = 0; i < NN; i++) { const l = L.lab[i]; if (!l || !blk[i]) continue; const x = i % W, y = (i / W) | 0; cnt[l]++; sx[l] += x; sy[l] += y; sxx[l] += x * x; syy[l] += y * y; sxy[l] += x * y; if (dIn[i] > best[l]) { best[l] = dIn[i]; bi[l] = i; } }
+  const P = (i) => [xmin + ((i % W) + 0.5) * RES, ymax - (((i / W) | 0) + 0.5) * RES], plots = [], byLab = new Map();
+  for (let l = 1; l <= n; l++) { const ha = cnt[l] * RES * RES / 1e4; if (ha < 0.3 || bi[l] < 0) continue;
+    const mx = sx[l] / cnt[l], my = sy[l] / cnt[l], cxx = sxx[l] / cnt[l] - mx * mx, cyy = syy[l] / cnt[l] - my * my, cxy = sxy[l] / cnt[l] - mx * my, tr = cxx + cyy, dt = Math.sqrt(Math.max(0, (cxx - cyy) ** 2 / 4 + cxy * cxy));
+    const e1 = tr / 2 + dt, e2 = Math.max(1e-6, tr / 2 - dt), pl = { l, ha, pole: P(bi[l]), depth: best[l] * RES, aspect: Math.sqrt(e1 / e2), pts: [] }; plots.push(pl); byLab.set(l, pl); }
+  const step = Math.max(1, Math.round(10 / RES)); for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) { const i = y * W + x, pl = byLab.get(L.lab[i]); if (pl && blk[i]) pl.pts.push(P(i)); }
+  const nearSite = new Uint8Array(NN), dS = edt(siteM, W, H); for (let i = 0; i < NN; i++) nearSite[i] = dS[i] * RES <= 100 ? 1 : 0;
+  site._plots = { plots, lab: L.lab, blk, nearSite }; return site._plots;
+}
+// 大地块分子中心：k 个中心，从地块中心开始逐个取离已有中心最远的点，再做几轮 k 均值；每个子中心取离子块均值最近的地块内一点（确定性，不用随机）
+function subCentres(pts, k, pole) { if (k <= 1 || pts.length < k * 4) return [pole];
+  const C = [pole.slice()]; while (C.length < k) { let bd = -1, bp = null; for (const p of pts) { let d = 1e18; for (const c of C) d = Math.min(d, (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2); if (d > bd) { bd = d; bp = p; } } C.push(bp.slice()); }
+  const as = new Int32Array(pts.length); for (let it = 0; it < 12; it++) { const sx = new Float64Array(k), sy = new Float64Array(k), sn = new Float64Array(k);
+    pts.forEach((p, j) => { let b = 0, bd = 1e18; C.forEach((c, m) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < bd) { bd = d; b = m; } }); as[j] = b; sx[b] += p[0]; sy[b] += p[1]; sn[b]++; });
+    C.forEach((c, m) => { if (sn[m]) { c[0] = sx[m] / sn[m]; c[1] = sy[m] / sn[m]; } }); }
+  return C.map((c, m) => { let bp = null, bd = 1e18; pts.forEach((p, j) => { if (as[j] !== m) return; const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < bd) { bd = d; bp = p; } }); return bp || c; }); }
+
 // ---------------------------------------------------------------- 主生成
 // 跨路：桥下净空至少 CLR；顶标高够高时带整层种植跨过去（层高 3.6 m），否则只留 1.2 m 桥面
 const CLR = 5.0;
@@ -200,7 +226,8 @@ function buildOnce(site, P, EXCL, RX) {
   // 生成模式：v0 全局拉伸 · v1 局部场流线行 · v2 各向异性分格 · radial 放射蛛网 · dual 双向流线格网 · frei 湿毛线 · vein 叶脉生长 · slime 黏菌
   const MODE = P.mode || (P.logic === 'v1' || +P.v1 >= 0.5 ? 'v1' : 'v0');
   const V1 = MODE === 'v1' || MODE === 'dual';           // 流线行布点
-  const WORLD = MODE !== 'v0' && MODE !== 'radial';       // 直接在场地坐标里布点（不经过压缩空间）
+  const WORLD = MODE !== 'v0' && MODE !== 'radial';
+  const REGON = MODE === 'v0' && (P.reg == null || +P.reg > 0);   // 地块对位（v0.9.40）：只用于 1 · 全局拉伸       // 直接在场地坐标里布点（不经过压缩空间）
   const FAST = !!P.fast; // 拖动预览：曲线光顺用较粗的点距、较少轮数（松手后的精算不受影响）
   const TR = P.trace ? { cand: [], killed: [], seedRow: [] } : null; // 演示用：记录每一步的中间结果（平时不记）
   // v1 系统关联：次级走廊宽度随离核心的距离渐变（核心处 wCore，外围 wS）
@@ -427,16 +454,20 @@ function buildOnce(site, P, EXCL, RX) {
   } else {
   const inBox = q => q[0] > gx0 - 80 && q[0] < gx1 + 80 && q[1] > gy0 - 80 && q[1] < gy1 + 80;
   const nearSite = q => { const w = A(q); return w[0] > lx0 - 150 && w[0] < lx1 + 150 && w[1] > ly0 - 150 && w[1] < ly1 + 150; };
-  SG.forEach(S => { const s = arclen(S), L = s[s.length - 1]; let t = U(0, 30), i = 0;
+  // 地块对位（没有随机）：每条主线的起点相位在 0–30 里取放下成对种子最多的那个（并列取小的）
+  const pairsAt = (S, s, L, t, out) => { let i = 0, n = 0;
     while (t < L) { while (i < S.length - 2 && s[i + 1] < t) i++; const p = S[i], tg = unit(sub(S[i + 1], S[Math.max(0, i - 1)])), nn = [-tg[1], tg[0]], sp = spG(p), h = sp * 0.45;
-      for (const sg of [1, -1]) { const q = add(p, mul(nn, h * sg)); if (inBox(q) && nearSite(q) && primNearG(q).d > h * 0.8) { seeds.push(q); fixedS.push(true); } }
+      for (const sg of [1, -1]) { const q = add(p, mul(nn, h * sg)); if (inBox(q) && nearSite(q) && primNearG(q).d > h * 0.8) { n++; if (out) { seeds.push(q); fixedS.push(true); } } }
       // 成对种子按场地里的距离排（原来按压缩空间排，拉伸后沿主线隔 √拉长 倍，外围一对隔 400–600 m，室边跟不上弯曲的主线）
-      const f = Math.hypot(dot(tg, t0) * aS, dot(tg, n0)); t += (P.pairK || 0.7) * spacing(A(p)) * Math.pow(aS, 0.25) / f; } });
+      const f = Math.hypot(dot(tg, t0) * aS, dot(tg, n0)); t += (P.pairK || 0.7) * spacing(A(p)) * Math.pow(aS, 0.25) / f; } return n; };
+  SG.forEach(S => { const s = arclen(S), L = s[s.length - 1]; let t0p = 0;
+    if (REGON) { let bn = -1; for (let t = 0; t <= 30; t += 5) { const n = pairsAt(S, s, L, t, false); if (n > bn) { bn = n; t0p = t; } } } else t0p = U(0, 30);
+    pairsAt(S, s, L, t0p, true); });
   const SH = new Map(), SC = 40, addSeedHash = (q, idx) => { const k = Math.floor(q[0] / SC) + ',' + Math.floor(q[1] / SC); if (!SH.has(k)) SH.set(k, []); SH.get(k).push(idx); };
   seeds.forEach(addSeedHash);
   const okSeed = q => { const sp = spG(q); if (primNearG(q).d < sp * 0.72) return false; const w = A(q); if (inSite(w) && inWater(w)) return false; const R = Math.ceil(sp / SC) + 1, gx = Math.floor(q[0] / SC), gy = Math.floor(q[1] / SC);
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const l = SH.get((gx + a) + ',' + (gy + b)); if (l) for (const j of l) if (dist(seeds[j], q) < sp * 0.9) return false; } return true; };
-  for (let it = 0; it < 14000; it++) { const q = [U(gx0 - 70, gx1 + 70), U(gy0 - 70, gy1 + 70)]; if (!nearSite(q)) continue; if (okSeed(q)) { seeds.push(q); fixedS.push(false); addSeedHash(q, seeds.length - 1); } }
+  if (!REGON) for (let it = 0; it < 14000; it++) { const q = [U(gx0 - 70, gx1 + 70), U(gy0 - 70, gy1 + 70)]; if (!nearSite(q)) continue; if (okSeed(q)) { seeds.push(q); fixedS.push(false); addSeedHash(q, seeds.length - 1); } }
   if (MODE === 'radial') for (const g of rings) {
     // 放射蛛网：核心周围一圈圈同心环种子（环距逐圈放大），往外过渡到普通网
     const Rw = clamp(0.9 * P.coreR, 260, 650), keep = seeds.map((q, i) => fixedS[i] || dist(A(q), g.c) > Rw); seeds = seeds.filter((_, i) => keep[i]); fixedS = fixedS.filter((_, i) => keep[i]); // 主线两侧的成对种子保留：主线成为蛛网的放射线
@@ -450,6 +481,51 @@ function buildOnce(site, P, EXCL, RX) {
     const keep = seeds.map(q => plazaSeeds.has(q) || dist(A(q), g.c) > R2 * 1.15); seeds = seeds.filter((_, i) => keep[i]); fixedS = fixedS.filter((_, i) => keep[i]); if (WT) WT = WT.filter((_, i) => keep[i]); if (TR) TR.seedRow = TR.seedRow.filter((_, i) => keep[i]);
     seeds.push(Ai(g.c)); plazaSeeds.add(seeds[seeds.length - 1]); fixedS.push(true); if (WT) WT.push((0.8 * g.r) ** 2); if (TR) TR.seedRow.push(-1);
     for (let k = 0; k < n; k++) { const a = a0 + 2 * Math.PI * (k + 0.5) / n; seeds.push(Ai(add(g.c, [R2 * Math.cos(a), R2 * Math.sin(a)]))); plazaSeeds.add(seeds[seeds.length - 1]); fixedS.push(true); if (WT) WT.push((0.8 * g.r) ** 2); if (TR) TR.seedRow.push(-1); } }
+  // ---- 地块对位 + 找平衡（v0.9.40）：其余的点不再随机撒。① 每块地（≥0.5 公顷）的中心是候选交点；② 按疏密场算出要几个点，
+  //      从最空的地方开始逐个放（确定性）；③ 反复迭代：每个点移到自己那一室的「强度重心」，同时离地块中心最近的 n 个点被推到等距，
+  //      交点就落到中心上。同一场地、同一组参数，结果永远一样（种子不起作用）
+  let REG = null;
+  if (REGON) { const PL = sitePlots(site), regBal = P.regBal == null ? 1 : +P.regBal, regSnap = P.regSnap == null ? 0.4 : +P.regSnap;
+    const ringClear = w => rings.every(g => dist(w, g.c) > 2 * g.r * 1.15);
+    const legal = q => { const w = A(q); if (!(w[0] > lx0 - 150 && w[0] < lx1 + 150 && w[1] > ly0 - 150 && w[1] < ly1 + 150)) return false; if (inSite(w) && inWater(w)) return false; if (!ringClear(w)) return false; return primNearG(q).d >= 0.85 * spG(q); };
+    const targets = [];
+    for (const pl of PL.plots.filter(p => p.ha >= 0.5).sort((a, b) => b.ha - a.ha)) { const sp0 = spacing(pl.pole), k = Math.max(1, Math.round(pl.ha * 1e4 / (1.8 * sp0 * sp0))), cs = subCentres(pl.pts, k, pl.pole);
+      for (const c of cs) { if (rings.some(g => dist(c, g.c) < 2.3 * g.r)) continue; const sp = spacing(c), g = Ai(c);
+        const n = pl.aspect >= 2.2 && cs.length === 1 ? 2 : pl.ha * 1e4 / cs.length >= 2.6 * sp * sp ? 4 : 3;
+        targets.push({ c, g, n, l: pl.l, prim: primNearG(g).d < 0.45 * spG(g) }); } }
+    const stp = Math.max(1, Math.round((RES > 2 ? 20 : 12) / RES)), SX = [], SY = [], SW = [];
+    for (let y = 0; y < H; y += stp) for (let x = 0; x < W; x += stp) { if (!PL.nearSite[y * W + x]) continue; const g = Ai([xmin + (x + 0.5) * RES, ymax - (y + 0.5) * RES]); SX.push(g[0]); SY.push(g[1]); SW.push(1 / spG(g) ** 2); }
+    const dA = (stp * RES) ** 2 / aS; let mass = 0; for (const w of SW) mass += w * dA;
+    seeds = seeds.filter((_, i) => fixedS[i]); fixedS = seeds.map(() => true); if (TR && TR.seedRow) TR.seedRow = seeds.map(() => -1);
+    const nFree = Math.max(0, Math.round(mass / 0.771) - seeds.length);      // 一个室 ≈ 1.3 × 间距²（由强度场积分）
+    const CI = []; for (let j = 0; j < SX.length; j++) if (legal([SX[j], SY[j]])) CI.push(j);
+    const dmin = new Float64Array(CI.length).fill(1e18), spc = CI.map(j => spG([SX[j], SY[j]]));
+    const upd = q => { for (let m = 0; m < CI.length; m++) { const j = CI[m], d = Math.hypot(SX[j] - q[0], SY[j] - q[1]); if (d < dmin[m]) dmin[m] = d; } };
+    for (const q of seeds) upd(q);
+    for (let k = 0; k < nFree && CI.length; k++) { let bm = 0, bv = -1; for (let m = 0; m < CI.length; m++) { const v = dmin[m] / spc[m]; if (v > bv) { bv = v; bm = m; } } const q = [SX[CI[bm]], SY[CI[bm]]]; seeds.push(q); fixedS.push(false); if (TR && TR.seedRow) TR.seedRow.push(0); upd(q); }
+    const free = fixedS.map(f => !f), hist = TR ? { 0: seeds.map(A) } : null, IT = 80, Bk = 130;
+    // 取样点找最近的种子：整数网格分桶（每次迭代重建；种子少，桶大约一个间距）
+    let bx0 = 1e18, by0 = 1e18, bx1 = -1e18, by1 = -1e18; for (let j = 0; j < SX.length; j++) { bx0 = Math.min(bx0, SX[j]); by0 = Math.min(by0, SY[j]); bx1 = Math.max(bx1, SX[j]); by1 = Math.max(by1, SY[j]); }
+    bx0 -= 2 * Bk; by0 -= 2 * Bk; const NBX = Math.ceil((bx1 - bx0) / Bk) + 3, NBY = Math.ceil((by1 - by0) / Bk) + 3, head = new Int32Array(NBX * NBY), nxt = new Int32Array(seeds.length);
+    const bxy = (x, y) => [Math.max(0, Math.min(NBX - 1, Math.floor((x - bx0) / Bk))), Math.max(0, Math.min(NBY - 1, Math.floor((y - by0) / Bk)))];
+    for (let it = 0; it < IT; it++) {
+      head.fill(-1); for (let i = 0; i < seeds.length; i++) { const [gx, gy] = bxy(seeds[i][0], seeds[i][1]), b = gy * NBX + gx; nxt[i] = head[b]; head[b] = i; }
+      const nearest = (x, y) => { const [gx, gy] = bxy(x, y); let best = -1, bd = 1e18;
+        for (let r = 0; r < Math.max(NBX, NBY); r++) { for (let b = gy - r; b <= gy + r; b++) { if (b < 0 || b >= NBY) continue; const edge = b === gy - r || b === gy + r;
+            for (let a = gx - r; a <= gx + r; a += edge ? 1 : 2 * r || 1) { if (a < 0 || a >= NBX) continue; for (let i = head[b * NBX + a]; i >= 0; i = nxt[i]) { const dx = seeds[i][0] - x, dy = seeds[i][1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } } } }
+          if (best >= 0 && Math.sqrt(bd) <= r * Bk) break; } return best; };
+      const cx = new Float64Array(seeds.length), cy = new Float64Array(seeds.length), cw = new Float64Array(seeds.length);
+      for (let j = 0; j < SX.length; j++) { const i = nearest(SX[j], SY[j]); if (i < 0) continue; cx[i] += SW[j] * SX[j]; cy[i] += SW[j] * SY[j]; cw[i] += SW[j]; }
+      const d2 = seeds.map(() => [0, 0]), c2 = new Float64Array(seeds.length);
+      for (const t of targets) { if (t.prim) continue; const g = t.g, ord = seeds.map((q, i) => [dist(q, g), i]).sort((a, b) => a[0] - b[0]), near = ord.slice(0, t.n), nx = ord[t.n]; if (!nx) continue;
+        const fx = near.filter(o => !free[o[1]]), R = fx.length ? fx.reduce((a, o) => a + o[0], 0) / fx.length : near.reduce((a, o) => a + o[0], 0) / near.length;
+        for (const [d, i] of near) if (free[i]) { const v = d > 1e-9 ? [(seeds[i][0] - g[0]) / d, (seeds[i][1] - g[1]) / d] : [1, 0]; d2[i][0] += v[0] * (R - d); d2[i][1] += v[1] * (R - d); c2[i]++; }
+        const [dn, inx] = nx; if (free[inx] && dn < R * 1.12 && dn > 1e-9) { const v = [(seeds[inx][0] - g[0]) / dn, (seeds[inx][1] - g[1]) / dn]; d2[inx][0] += v[0] * (R * 1.12 - dn); d2[inx][1] += v[1] * (R * 1.12 - dn); c2[inx]++; } }
+      for (let i = 0; i < seeds.length; i++) { if (!free[i]) continue; let mx = 0, my = 0; if (cw[i] > 0) { mx = (cx[i] / cw[i] - seeds[i][0]) * 0.5 * regBal; my = (cy[i] / cw[i] - seeds[i][1]) * 0.5 * regBal; }
+        if (c2[i]) { mx += 0.6 * d2[i][0] / c2[i]; my += 0.6 * d2[i][1] / c2[i]; } const q = [seeds[i][0] + mx, seeds[i][1] + my]; if (legal(q)) seeds[i] = q; }
+      if (hist && (it + 1 === 5 || it + 1 === 20 || it + 1 === IT)) hist[it + 1] = seeds.map(A); }
+    REG = { targets, snap: targets.map(t => [t.g[0], t.g[1], (t.prim ? Math.min(0.35, regSnap) : regSnap) * spG(t.g)]), hist, free, nFree, plots: PL };
+  }
   if (TR) { TR.seedsG = seeds.map(q => q.slice()); TR.seedsW = seeds.map(A); TR.fixedS = fixedS.slice(); TR.v0 = WORLD ? null : { ctr, t0, aS }; TR.mode = MODE; TR.net = NET.map(L => L.map(q => q.slice())); }
   // 4 Voronoi（G）→ 拉回场地
   const BIG = [[gx0 - 3000, gy0 - 3000], [gx1 + 3000, gy0 - 3000], [gx1 + 3000, gy1 + 3000], [gx0 - 3000, gy1 + 3000]];
@@ -460,7 +536,20 @@ function buildOnce(site, P, EXCL, RX) {
       let m = mul(add(si, sj), 0.5); if (WT) m = add(m, mul(d, (WT[i] - WT[j]) / (2 * dot(d, d))));
       c = clipHalfPlane(c, m, MET ? MET(m, d) : d); if (c.length < 3) break; }
     return c; });
-  let vc = voronoi();
+  // 对位：离地块中心够近的 Voronoi 交点对齐到中心；对齐后相关的室必须仍是凸的、内缩得出走廊，否则这个中心让位（形态优先）
+  // 主线上的顶点不动（主线必须保持主线走廊；形状优先）
+  const onPrim = q => { const pn = primNearG(q); return pn.d < spG(q) * 0.2 + 3; };
+  const snapVC = vcs => { if (!REG) return vcs; const V = []; vcs.forEach((c, i) => c.forEach((q, j) => V.push([q, i, j]))); const done = new Set();
+    const convexOK = cell => { const Q = cell.map(A), n = Q.length; let sg = 0; for (let k = 0; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n], c = Q[(k + 2) % n], cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) < 1e-6) continue; if (!sg) sg = Math.sign(cr); else if (Math.sign(cr) !== sg) return false; } return true; };
+    for (const [tx, ty, md] of REG.snap) { let best = null, bd = md;
+      for (const [q] of V) { const d = Math.hypot(q[0] - tx, q[1] - ty); if (d < bd) { const k = Math.round(q[0] * 20) + ',' + Math.round(q[1] * 20); if (done.has(k) || onPrim(q)) continue; bd = d; best = q.slice(); } }
+      if (!best) continue; const hit = V.filter(v => Math.hypot(v[0][0] - best[0], v[0][1] - best[1]) < 0.05), save = hit.map(v => vcs[v[1]][v[2]]);
+      hit.forEach(v => { vcs[v[1]][v[2]] = [tx, ty]; }); let ok = true;
+      for (const ci of new Set(hit.map(v => v[1]))) { if (!convexOK(vcs[ci])) { ok = false; break; } try { if (!insetPoly(vcs[ci].map(A))) { ok = false; break; } } catch (e) { /* 第一次分格时内缩还没准备好：只看凸 */ } }
+      if (!ok) { hit.forEach((v, k) => { vcs[v[1]][v[2]] = save[k]; }); continue; }
+      hit.forEach(v => { v[0] = [tx, ty]; }); done.add(Math.round(tx * 20) + ',' + Math.round(ty * 20)); }
+    return vcs; };
+  let vc = snapVC(voronoi());
   const cellWorld = i => vc[i].length < 3 ? [] : vc[i].map(A);
 
   // 5 室：内缩（主线 / 次线半宽）→ 按夹角五次曲线过渡；防细条与防跨水
@@ -527,7 +616,7 @@ function buildOnce(site, P, EXCL, RX) {
         if (inS >= 3 && inW / inS > 0.4) { const cand = cs.filter(x => !fixedS[x.seed]).sort((x, y) => Math.abs(polyArea(x.raw)) - Math.abs(polyArea(y.raw))); if (cand.length) { kill.add(cand[0].seed); nWaterCut++; } } } }
     if (!kill.size || pass === 4) break;
     if (TR) for (const i of kill) TR.killed.push({ pass, p: A(seeds[i]) });
-    seeds = seeds.filter((_, i) => !kill.has(i)); fixedS = fixedS.filter((_, i) => !kill.has(i)); if (WT) WT = WT.filter((_, i) => !kill.has(i)); nRemoved += kill.size; vc = voronoi();
+    seeds = seeds.filter((_, i) => !kill.has(i)); fixedS = fixedS.filter((_, i) => !kill.has(i)); if (WT) WT = WT.filter((_, i) => !kill.has(i)); nRemoved += kill.size; vc = snapVC(voronoi());
   }
   cellPolys = cellPolys.map(cp => ({ ...cp, poly: blendPoly(cp.V) })).filter(cp => Math.abs(polyArea(cp.poly)) >= 400);
   // 兜底：仍内缩失败的室（多为场地边上的小室）用较窄的走廊再试，免得整块被走廊填满变成白块
@@ -654,7 +743,18 @@ function buildOnce(site, P, EXCL, RX) {
       const n = S.length, st = S.findIndex(q => !q[2]); if (st < 0) { if (n) z.free = S.map(q => q[0]); }
       else { let run = []; const flush = () => { if (run.length) { const len = ((run[run.length - 1][1] - run[0][1]) % s0 + s0) % s0 + 2; if (len >= 12) for (const q of run) z.free.push(q[0]); } run = []; };
         for (let j = 1; j <= n; j++) { const q = S[(st + j) % n]; if (q[2]) run.push(q); else flush(); } flush(); } } }
-  return { mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
+  // 地块对位的结果（v0.9.40）：哪些中心成了交点（绿）、哪些让位（红）；每个交点的来历；结构碰不到的地块 = 公园
+  let reg = null;
+  if (REG) { const near = (c, r) => inner.some(k => dist(nodeP[k], c) < r);
+    const targets = REG.targets.map(t => ({ c: t.c, n: t.n, prim: t.prim, l: t.l, ok: near(t.c, 25) }));
+    const kind = nodeP.map(q => { if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (targets.some(t => t.ok && dist(q, t.c) < 25)) return 'centre';
+      return primNearG(Ai(q)).d * Math.sqrt(aS) < 25 ? 'prim' : 'joint'; });
+    const PLs = REG.plots, cov = new Map(), tot = new Map(); for (let i = 0; i < NN; i++) { const l = PLs.lab[i]; if (!l || !PLs.blk[i]) continue; tot.set(l, (tot.get(l) || 0) + 1); if (corr[i]) cov.set(l, (cov.get(l) || 0) + 1); }
+    const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
+    reg = { targets, kind, parks, parkSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
+      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length };
+    if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
+  return { reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
     grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, farm, stripe, dc },
     cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cells.length, bld: nB, totL, farmA: farmA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
 }
