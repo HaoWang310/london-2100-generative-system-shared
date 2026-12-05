@@ -10,7 +10,7 @@ const site = SS.prepareSite(snap), F = SS.buildStructure(site, P, new Set()), DK
 
 test('step 6 is wired into the page', () => {
   assert.ok(html.includes('engine/deck.js') && html.includes('data-k="6"'), 'deck.js and the step 6 card are in index.html');
-  assert.ok(html.includes('[-1, -1, 0, 1, 2, 2, 2, 3, 3, 4, 5]'), 'the 3D demo stage belongs to step 6, not step 5');
+  assert.ok(html.includes('[-1, -1, 0, 1, 2, 2, 2, 2, 2, 3, 3, 4, 5]'), 'the 3D demo stage belongs to step 6, not step 5');
 });
 test('step cards carry two buttons: play analysis and next', () => {
   for (const k of ['function guidedPlay(', 'function guidedNext(', 'function guidedRollback(', "L('播放分析', 'Play analysis')", "L('下一步', 'Next') : L('完成', 'Finish')", '.pmStep.locked']) assert.ok(html.includes(k), k);
