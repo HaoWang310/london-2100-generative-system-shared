@@ -269,11 +269,11 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 .displayPanel .dpGrid + .dpGrid{margin-top:8px}
 </style>
 <script>if(!/[#&?]noskin\b/.test(location.href)){var d0=document.documentElement;d0.classList.add("l2ui");/* 23 Nov 2026: a phone is known before anything is laid out (shared/ui/phone.css) */try{var h0=location.hash||"";if(!/[#&]nophone\b/.test(h0)&&(/[#&]phone\b/.test(h0)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d0.classList.add("l2phone");}catch(e){}}</script><link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2"><link rel="stylesheet" href="../../shared/ui/studio.css?v=1"><link rel="stylesheet" href="skin.css?v=4">
-<link rel="stylesheet" href="intro/intro.css?v=0.9.41">
+<link rel="stylesheet" href="intro/intro.css?v=0.9.42">
 </head>
 <body>
 <!-- 开场短片（intro/）：页面一开始就盖上，场地和结构在下面照常载入；规则见 intro/intro.js 开头 -->
-<script src="intro/intro.js?v=0.9.41"></script>
+<script src="intro/intro.js?v=0.9.42"></script>
 <div id="view">
   <canvas id="gl"></canvas>
   <canvas id="plan"></canvas>
@@ -424,13 +424,13 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- 引擎文件带版本号：页面和引擎各自有缓存，一新一旧会出错（黑屏、圆塔）。每次发版把这里的版本号改成 CHANGELOG 最新一条（测试会核对） -->
-<script src="engine/structure.js?v=0.9.41"></script>
-<script src="engine/deck.js?v=0.9.41"></script>
-<script src="engine/tower.js?v=0.9.41"></script>
-<script src="engine/nav.js?v=0.9.41"></script>
-<script src="intro/data.js?v=0.9.41"></script>
-<script src="intro/draw.js?v=0.9.41"></script>
-<script src="intro/scene5.js?v=0.9.41"></script>
+<script src="engine/structure.js?v=0.9.42"></script>
+<script src="engine/deck.js?v=0.9.42"></script>
+<script src="engine/tower.js?v=0.9.42"></script>
+<script src="engine/nav.js?v=0.9.42"></script>
+<script src="intro/data.js?v=0.9.42"></script>
+<script src="intro/draw.js?v=0.9.42"></script>
+<script src="intro/scene5.js?v=0.9.42"></script>
 <script>
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1515,6 +1515,10 @@ function markCur() { for (const c of CMP.list) c.cur = c.tier ? c.sCore === P.sC
 const TIERS = () => [['dense', L('密', 'Dense'), 0.8], ['cur', L('当前', 'Current'), 1], ['sparse', L('疏', 'Sparse'), 1.25]].map(([tier, name, k]) => ({ tier, name,
   sCore: k === 1 ? P.sCore : Math.min(180, Math.max(60, Math.round(P.sCore * k / 5) * 5)), sOut: k === 1 ? P.sOut : Math.min(420, Math.max(140, Math.round(P.sOut * k / 10) * 10)) }));
 const isDensity = () => CMP.range === 'density' && regActive();
+// 到了滑块尽头时，「密」或「疏」会和「当前」一样，这一档跳过（v0.9.42）
+const TIERS_U = () => TIERS().filter(t => t.tier === 'cur' || t.sCore !== P.sCore || t.sOut !== P.sOut);
+const tierSkipNote = () => { const all = TIERS(), u = TIERS_U(); if (u.length === all.length) return ''; const gone = all.filter(t => !u.includes(t)).map(t => t.tier);
+  return gone.includes('dense') ? L(' 「密」已到滑块下限，和当前相同，这次跳过。', ' "Dense" is already at the slider minimum, the same as the current one, so it is skipped.') : L(' 「疏」已到滑块上限，和当前相同，这次跳过。', ' "Sparse" is already at the slider maximum, the same as the current one, so it is skipped.'); };
 // 底部缩略图条：所有方案，最高分标绿，正在预览的标蓝
 var stripEl = document.createElement('div'); stripEl.id = 'cmpStrip'; stripEl.hidden = true;
 var popEl = document.createElement('div'); popEl.id = 'cmpPop'; var stageEl = document.createElement('div'); stageEl.id = 'cmpStage'; stageEl.hidden = true;
@@ -1536,13 +1540,13 @@ function estText() { return L(CMP.N + ' 个方案，', CMP.N + ' runs, ') + esti
 function renderCmp() { const box = $('cmpBox'); if (!box) return; const running = CMP.running;
   let h = '<div class="pmCHead"><b>' + L('方案比较', 'Compare runs') + '</b>' + (running ? '<button type="button" class="pmLink" data-act="stop">' + L('停止', 'Stop') + '</button>' : '') + '</div>';
   if (!running) {
-    if (isDensity()) h += '<p class="pmHint">' + L('地块对位打开时没有随机，换种子不会变。这里比较三档疏密：当前的核心 / 外围间距 × 0.8（密）、× 1（当前）、× 1.25（疏），前面其他参数不变，按总分排序。', 'With plot registration on there is no randomness, so seeds change nothing. This compares three densities: the current core / outer spacing × 0.8 (dense), × 1 (current) and × 1.25 (sparse), everything else unchanged, ranked by score.') + '</p>';
+    if (isDensity()) h += '<p class="pmHint">' + L('地块对位打开时没有随机，换种子不会变。这里比较三档疏密：当前的核心 / 外围间距 × 0.8（密）、× 1（当前）、× 1.25（疏），前面其他参数不变，按总分排序。', 'With plot registration on there is no randomness, so seeds change nothing. This compares three densities: the current core / outer spacing × 0.8 (dense), × 1 (current) and × 1.25 (sparse), everything else unchanged, ranked by score.') + tierSkipNote() + '</p>';
     else h += '<p class="pmHint">' + (CMP.range === 'modes' ? L('第 1 轮 8 种生成模式各试一次（用当前种子），第 2 轮在相对得分最高的两种模式里换种子细调；按总分排序。前面各步的参数不变。', 'Round 1 tries each of the 8 generation modes once (current seed); round 2 fine-tunes the two modes that did best against the average, with new seeds. Ranked by score. Your settings in the earlier steps stay.')
       : L('前面各步的参数和第 3 步的生成模式都不变，只换随机种子：比较同一套规律下网的不同排布，按总分排序。', 'Your settings and the generation mode stay; only the random seed changes: different layouts of the same rules, ranked by score.')) + '</p>';
     if (!isDensity()) h += '<div class="pmCCtl"><label>' + L('方案数', 'Runs') + '</label><input type="range" min="1" max="24" step="1" value="' + CMP.N + '" data-ctl="n" aria-label="' + L('方案数', 'Runs') + '"><output>' + CMP.N + '</output></div>';
     h += '<div class="pmCCtl"><label>' + L('范围', 'Range') + '</label><div class="pmSeg">' + (regActive() ? '<button type="button" data-range="density" class="' + (CMP.range === 'density' ? 'on' : '') + '">' + L('疏密三档', 'Three densities') + '</button>' : '<button type="button" data-range="seed" class="' + (CMP.range === 'seed' ? 'on' : '') + '">' + L('只换种子', 'Seeds only') + '</button>') + '<button type="button" data-range="modes" class="' + (CMP.range === 'modes' ? 'on' : '') + '"' + (CMP.N < 10 ? ' disabled title="' + L('方案数至少 10 个（8 种模式 + 2 个细调）', 'At least 10 runs (8 modes + 2 fine-tunes)') + '"' : '') + '>' + L('所有模式', 'All modes') + '</button></div></div>';
     h += '<div class="pmCCtl"><label>' + L('展示', 'Show') + '</label><div class="pmSeg">' + [['full', '完整过程', 'Whole process'], ['result', '只看结果', 'Results'], ['off', '不展示', 'No display']].map(([k, z, e]) => '<button type="button" data-show="' + k + '" class="' + (CMP.show === k ? 'on' : '') + '">' + L(z, e) + '</button>').join('') + '</div></div>';
-    h += '<p class="pmHint pmEst">' + (isDensity() ? L('3 个方案，约 ' + Math.round(3 * PER[CMP.show]) + ' 秒。', '3 runs, about ' + Math.round(3 * PER[CMP.show]) + ' s.') : CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.')) + '</p>'; }
+    h += '<p class="pmHint pmEst">' + (isDensity() ? L(TIERS_U().length + ' 个方案，约 ' + Math.round(TIERS_U().length * PER[CMP.show]) + ' 秒。', TIERS_U().length + ' runs, about ' + Math.round(TIERS_U().length * PER[CMP.show]) + ' s.') : CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.')) + '</p>'; }
   if (!running && !CMP.list.length) { if (CMP.N > 1 || isDensity()) h += '<div class="pmActs"><button type="button" class="mini primary" data-act="run">' + L('开始比较', 'Start') + '</button></div>'; }
   else if (CMP.list.length || running) {
     if (running) h += '<div class="pmProg"><i style="width:' + Math.round(100 * CMP.i / CMP.n) + '%"></i></div><p class="pmHint">' + L('已完成 ' + CMP.i + ' / ' + CMP.n + ' 个方案' + (CMP.n1 && CMP.i >= CMP.n1 ? '（细调阶段）' : ''), CMP.i + ' of ' + CMP.n + ' runs done' + (CMP.n1 && CMP.i >= CMP.n1 ? ' (fine-tuning)' : '')) + '</p>';
@@ -1571,7 +1575,7 @@ function useRun(c) { if (!c) return; unpreview(); if (c.tier) { for (const k of 
   if (P.mode !== c.mode) { P.mode = c.mode; P.v1 = c.mode === 'v1' ? 1 : 0; $('mode').value = c.mode; syncWCore(); } markCur(); CMP.stale = false; savePSoon(); solve(false); renderCmp(); strip(); }
 // 后台线程：场地只准备一次；不可用时（比如直接打开本地文件）退回主线程逐个算
 let WK = null, wkSnap = null, wkSeq = 0; const wkWait = new Map();
-function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.41'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
+function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.42'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
 async function runInWorker(Pr) { const w = worker(); if (!w) return runHere(Pr);
   if (wkSnap !== SNAP) { const ready = new Promise(r => wkWait.set('ready', r)); w.postMessage({ type: 'site', snap: SNAP }); const m = await ready; if (m.type === 'error') return runHere(Pr); wkSnap = SNAP; }
   const id = ++wkSeq, done = new Promise(r => wkWait.set(id, r)); w.postMessage({ type: 'run', id, P: Pr, w: SW }); const m = await done; if (m.type !== 'done') return runHere(Pr);
@@ -1590,8 +1594,8 @@ function refineModes() { const r1 = CMP.list.filter(c => c.round === 1); const m
   const rel = c => { let tw = 0, ts = 0; for (const [k] of SGROUPS) { if (c.groups[k] == null || mean[k] == null) continue; tw += SW[k]; ts += SW[k] * (c.groups[k] - mean[k]); } return (tw ? ts / tw : 0) - (c.fail.length ? 100 : 0); };
   return r1.slice().sort((a, b) => rel(b) - rel(a)).slice(0, 2).map(c => c.mode); }
 async function compareRuns() { const dens = isDensity(); if (CMP.running || (!dens && CMP.N < 2) || !SITE || !F) return; if (DEMO.on) demoExit(); unpreview();
-  const N = dens ? 3 : CMP.N, modes = !dens && CMP.range === 'modes' && N >= 10; CMP.list = []; CMP.running = true; CMP.stop = false; CMP.stale = false; CMP.i = 0; CMP.n = N; CMP.n1 = modes ? 8 : 0;
-  let queue = dens ? TIERS().map(t => ({ seed: P.seed, mode: P.mode, round: 1, ...t })) : modes ? [P.mode, ...MODES8.filter(m => m !== P.mode)].map(m => ({ seed: P.seed, mode: m, round: 1 })) : [{ seed: P.seed, mode: P.mode, round: 1 }, ...seedList(N - 1, [P.seed]).map(s => ({ seed: s, mode: P.mode, round: 1 }))];
+  const N = dens ? TIERS_U().length : CMP.N, modes = !dens && CMP.range === 'modes' && N >= 10; CMP.list = []; CMP.running = true; CMP.stop = false; CMP.stale = false; CMP.i = 0; CMP.n = N; CMP.n1 = modes ? 8 : 0;
+  let queue = dens ? TIERS_U().map(t => ({ seed: P.seed, mode: P.mode, round: 1, ...t })) : modes ? [P.mode, ...MODES8.filter(m => m !== P.mode)].map(m => ({ seed: P.seed, mode: m, round: 1 })) : [{ seed: P.seed, mode: P.mode, round: 1 }, ...seedList(N - 1, [P.seed]).map(s => ({ seed: s, mode: P.mode, round: 1 }))];
   renderCmp(); strip();
   for (let i = 0; i < N; i++) {
     if (modes && i === 8) { const best = refineModes(), seeds = seedList(N - 8, [P.seed]); queue = queue.concat(seeds.map((s, k) => ({ seed: s, mode: best[k % best.length], round: 2 }))); renderCmp(); }

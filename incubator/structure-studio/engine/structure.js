@@ -750,10 +750,14 @@ function buildOnce(site, P, EXCL, RX) {
     const targets = REG.targets.map((t, ti) => { const ok = near(t.c, 25); let st = 'junction';
       if (!ok) st = REG.refused.has(ti) ? 'gave' : t.prim || primNearG(Ai(t.c)).d * Math.sqrt(aS) < 0.6 * spacing(t.c) ? 'prim' : 'none';
       return { c: t.c, n: t.n, prim: t.prim, l: t.l, ok, st }; });
-    const kind = nodeP.map(q => { if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (targets.some(t => t.ok && dist(q, t.c) < 25)) return 'centre';
+    // 每个对上的地块中心只标最近的一个交点（v0.9.42）
+    const cenSet = new Set(); for (const t of targets) { if (!t.ok) continue; let bk = -1, bd = 25; for (const k of inner) { const dd = dist(nodeP[k], t.c); if (dd < bd) { bd = dd; bk = k; } } if (bk >= 0) cenSet.add(bk); }
+    const kind = nodeP.map((q, k) => { if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (cenSet.has(k)) return 'centre';
       return primNearG(Ai(q)).d * Math.sqrt(aS) < 25 ? 'prim' : 'joint'; });
     const PLs = REG.plots, cov = new Map(), tot = new Map(); for (let i = 0; i < NN; i++) { const l = PLs.lab[i]; if (!l || !PLs.blk[i]) continue; tot.set(l, (tot.get(l) || 0) + 1); if (corr[i]) cov.set(l, (cov.get(l) || 0) + 1); }
     const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
+    // 公园不算农田（v0.9.42）：平面上是公园，统计和评分里也不再算成农田
+    { const pk = new Set(parks); if (pk.size) for (let i = 0; i < NN; i++) if (farm[i] && pk.has(PLs.lab[i])) { farm[i] = 0; farmA--; } }
     reg = { targets, kind, parks, parkSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
       aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
