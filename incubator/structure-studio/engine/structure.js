@@ -213,10 +213,10 @@ function buildStructure(site, P, EXCL) { let RX = null, F = null, WOOL = null;
     const W = buildOnce(site, { ...P, mode: 'frei', _woolOnly: 1, _woolFixed: 1, trace: 0 }, EXCL, null);
     WOOL = { out, net: W.net, wool0: W.wool0, holes: W.woolSeedsW }; P = { ...P, _woolSeedsW: W.woolSeedsW, _woolIT: out === 'A' ? 20 : 40 }; }
   // v0.9.44：拉扯 > 0.5 时室被拉扁，塔脚常落不进塔所在的室，原来要放大塔环后整张网重算 3–4 遍。这里按拉扯先放大（拉扯 1 起到 30 m 上限），通常一遍就够
-  // 塔环放大的上限（v0.9.45）：拉扯 ≤1 时 30 m；1–1.75 放到 60 m（车站 P2：拉扯 1.5 时塔脚落得进塔所在的室，主线覆盖 91%）；
-  // 1.75 以上回到 45 m（60 m 时环太大，把主线挤成次线，P2 拉扯 2 主线覆盖只剩 62%）
-  const pl = +P.pull, CAP = pl <= 1 ? 30 : pl <= 1.75 ? 60 : 45;
-  if ((P.mode || 'v0') === 'v0' && pl > 0.5) { const e = Math.min(CAP, Math.round(60 * (pl - 0.5))); RX = (site.coreAtt || site.cores || []).map(() => e); }
+  // 塔环放大的上限（v0.9.45）：拉扯 1–1.5 时最多 60 m（先放 30 m，塔脚还落不进塔所在的室才继续放大，车站 P2 拉扯 1.5：36 / 44 m，塔脚都落得进）；
+  // 其余 30 m。一开始就放到 60 m 时，P2 拉扯 1.25 塔座会悬在低一层的走廊上（52 m）；1.5 以上放大到 45–60 m 也一样（拉扯 1.75 悬 23 m），而且环把主线挤成次线
+  const pl = +P.pull, CAP = pl > 1 && pl <= 1.5 ? 60 : 30;
+  if ((P.mode || 'v0') === 'v0' && pl > 0.5) { const e = Math.min(30, Math.round(60 * (pl - 0.5))); /* 先放到 30 m；塔脚还落不进室时才继续放大，最多到 CAP */ RX = (site.coreAtt || site.cores || []).map(() => e); }
   for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX); const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < CAP); if (!bad.length) break;
     RX = F.rings.map((_, i) => { const z = bad.find(z => z.ti === i), r = (RX && RX[i]) || 0; return z ? Math.min(CAP, r + Math.max(6, Math.ceil(2 - z.gap))) : r; }); }
   F.ringExtra = RX; if (WOOL) { WOOL.kept = F._woolKept || []; F.wool = WOOL; } return F; }

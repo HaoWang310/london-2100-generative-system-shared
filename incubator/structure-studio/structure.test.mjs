@@ -252,8 +252,8 @@ test('spurs: off by default; on, unlinked plot centres reach the nearest corrido
   const Fs2 = SS.buildStructure(site, { ...P, spur: 1, spurMax: 30 }, new Set()); assert.ok(Fs2.reg.spur < g.spur && Fs2.reg.spurs.every(o => o.len <= 30 * 1.15 + 1e-6), 'longest spur respected');
   const Fv = SS.buildStructure(site, { ...P, mode: 'vein', spur: 1 }, new Set()); assert.ok(Fv.reg.spur > 20, 'spurs in the other modes too');
 });
-test('pull 1.5: tower rings may grow to 60 m so the feet fit; above 1.75 back to 45 m', () => {
-  const F15 = SS.buildStructure(site, { ...P, pull: 1.5 }, new Set()); assert.ok(F15.ringExtra.every(e => e > 30 && e <= 60)); assert.ok(F15.plazas.every(z => z.ok), 'tower feet inside their cells at pull 1.5');
-  const F2 = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 45));
+test('pull 1–1.5: tower rings may grow past 30 m (up to 60 m) until the feet fit; above 1.5 they stop at 30 m', () => {
+  const F15 = SS.buildStructure(site, { ...P, pull: 1.5 }, new Set()); assert.ok(F15.ringExtra.some(e => e > 30) && F15.ringExtra.every(e => e <= 60)); assert.ok(F15.plazas.every(z => z.ok), 'tower feet inside their cells at pull 1.5');
+  const F2 = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 30));
   assert.ok(/id="pullHint">推荐 0–1\.5/.test(html) && /超过 1\.5/.test(html), 'pull hint recommends 0–1.5 and warns above it');
 });
