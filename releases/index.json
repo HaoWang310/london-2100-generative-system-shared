@@ -1,5 +1,12 @@
 [
   {
+    "id": "0.1.0-f40cb05",
+    "version": "0.1.0",
+    "commit": "f40cb0546fb2ac07cfe30950b1f35abfbbee2bfe",
+    "builtAt": "2026-12-06T22:42:47.717Z",
+    "path": "releases/0.1.0-f40cb05/"
+  },
+  {
     "id": "0.1.0-99616c4",
     "version": "0.1.0",
     "commit": "99616c415a53925a2917487a210049d1e1e0e139",
