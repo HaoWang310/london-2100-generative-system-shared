@@ -86,17 +86,21 @@ function fromStructure(F, site, P) {
   D.cores = site.cores.map(c => R(c.p || c));
   D.stream = streamlines(site, site.snap ? site.snap.w : 3000, site.snap ? site.snap.h : 3000);
   D.P = { sCore: P.sCore, sOut: P.sOut, coreR: P.coreR };
+  // plot registration (v0.9.40): the plot centres the streets cut out, and whether a junction landed on each (1) or not (0)
+  D.centres = F.reg ? F.reg.targets.map(t => [Math.round(t.c[0]), Math.round(t.c[1]), t.ok ? 1 : 0]) : [];
   const adj = new Map(); for (const e of F.edges) { (adj.get(e.a) || adj.set(e.a, []).get(e.a)).push(e.b); (adj.get(e.b) || adj.set(e.b, []).get(e.b)).push(e.a); }
   const big = []; for (const [k, ns] of adj) { if (ns.length !== 3) continue; const p = F.nodeP[k], a = ns.map(n => Math.atan2(F.nodeP[n][1] - p[1], F.nodeP[n][0] - p[0])).sort((x, y) => x - y);
     big.push(Math.max(a[1] - a[0], a[2] - a[1], 2 * Math.PI + a[0] - a[2]) * 180 / Math.PI); }
   const nodes = [...adj.values()].filter(ns => ns.length >= 3).length, land = site.landHa * 1e4;
   D.stats = { d1: Math.round(F.stats.d1), d2: Math.round(F.stats.d2), nodes, nodes3: big.length, Tlike: big.length ? Math.round(big.filter(x => x >= 160).length / big.length * 100) : 0,
-    cells: F.stats.cells, totKm: +(F.stats.totL / 1000).toFixed(1), corr: Math.round(F.stats.corrA / land * 100), farm: Math.round(F.stats.farmA / land * 100), towers: F.towers.length };
+    cells: F.stats.cells, totKm: +(F.stats.totL / 1000).toFixed(1), corr: Math.round(F.stats.corrA / land * 100), farm: Math.round(F.stats.farmA / land * 100), towers: F.towers.length,
+    al: F.reg ? F.reg.aligned : 0, tg: F.reg ? F.reg.targets.length : 0 };
   return D;
 }
 
 function fromDeck(DK, F) { const s = DK.stats || {};
-  return { lenKm: +((s.lenKm || 0)).toFixed(1), entries: s.entries || 0, r12: s.r12 || 0, r23: s.r23 || 0, l3nodes: s.l3nodes || 0, bridges: F.nBridge || 0, bridgeKm: +((F.bridgeL || 0) / 1000).toFixed(1),
+  const pr = DK.params || {};
+  return { es: pr.entrySlope || 5, rs: pr.rampSlope || 7, lenKm: +((s.lenKm || 0)).toFixed(1), entries: s.entries || 0, r12: s.r12 || 0, r23: s.r23 || 0, l3nodes: s.l3nodes || 0, bridges: F.nBridge || 0, bridgeKm: +((F.bridgeL || 0) / 1000).toFixed(1),
     ramps: (DK.ramps || []).map(r => [r.kind[0], r.kind[1], +r.a[0].toFixed(1), +r.a[1].toFixed(1), +r.b[0].toFixed(1), +r.b[1].toFixed(1)]) }; }
 
 const API = { fromSnap, fromStructure, fromDeck, streetBlocks, simplify: S };

@@ -80,7 +80,7 @@ function create(G0, opt) {
       [L('先例 · 湿毛线找形', 'Precedent · wet-thread form-finding'),
        L('一圈锚点之间拉着略松的毛线，浸湿后相邻的线互相吸住、并成束：路径总长变短，节点自然成三岔，线束之间围出透镜形的室。', 'Slack wool threads tied across a ring are wetted: neighbouring threads cling and merge into bundles. The paths get shorter, the junctions become three-way, and lens-shaped cells open between the bundles.')],
       [L('规则 · 同一个场，两张网', 'The rule · one field, two nets'),
-       L(`走廊不复制街道，而由街道背后的同一个场决定：方向顺场；核心密、外围疏（节点间距 ${D && D.P ? D.P.sCore : 95} → ${D && D.P ? D.P.sOut : 260} m）；主线离开主路；塔立在主吸引点上。路网分出地块，毛线网的交点落在地块中心。`, `The corridors do not copy the streets; the field behind the streets decides them: direction along the field; dense at the cores, sparse further out (node spacing ${D && D.P ? D.P.sCore : 95} → ${D && D.P ? D.P.sOut : 260} m); the primaries keep off the main streets; the towers stand on the main attractors. The streets cut the site into plots, and the junctions of the thread net fall on the plot centres.`)],
+       L(`走廊不复制街道，而由街道背后的同一个场决定：方向顺场；核心密、外围疏（节点间距 ${D && D.P ? D.P.sCore : 95}\u00a0→\u00a0${D && D.P ? D.P.sOut : 260}\u00a0m）；主线离开主路；塔立在主吸引点上。` + (s.tg ? `路网分出地块，${s.al * 2 > s.tg ? '多数' : '一部分'}地块中心成为交点（这块场地 ${s.al}\u00a0/\u00a0${s.tg} 个）。` : ''), `The corridors do not copy the streets; the field behind the streets decides them: direction along the field; dense at the cores, sparse further out (node spacing ${D && D.P ? D.P.sCore : 95}\u00a0→\u00a0${D && D.P ? D.P.sOut : 260}\u00a0m); the primaries keep off the main streets; the towers stand on the main attractors.` + (s.tg ? ` The streets cut the site into plots, and ${s.al * 2 > s.tg ? 'most' : 'some'} plot centres become junctions (${s.al}\u00a0of\u00a0${s.tg} here).` : ''))],
       [L('立起来 · 一张连续的三层网', 'Standing up · one continuous net in three levels'),
        L(`整张网从 7.2 m 起架在街道之上，跨过街道和水面不断开：${s.lenKm} km 走廊，${s.bridges} 处跨越。L1、L2 全网铺开，只有塔周 200 m 内升到第三层。`, `The whole net stands on the streets from 7.2 m up and runs on over streets and water: ${s.lenKm} km of corridors, ${s.bridges} crossings. L1 and L2 cover the whole net; only within 200 m of a tower does it rise to a third level.`)]];
     if (k === 4) { if (lt >= 9.9) return [C[4][0], L('回到平面：从张量场开始，一步步生成。', 'Back to the plan: from the tensor field, step by step.')];
@@ -89,7 +89,7 @@ function create(G0, opt) {
       if (lt >= 2.3) return [L('立起来 · 三层叠在一起', 'Standing up · three levels stacked'), L(`把层间距拉开来看：L1、L2 都是完整的网，L3 只在大塔周围；橙色的坡道把各层缝在一起——地面入口 ${s.entries} 处，L1→L2 ${s.r12} 条，L2→L3 ${s.r23} 条。`, `The levels pulled apart: L1 and L2 are whole nets, L3 only around the towers; the orange ramps stitch them together — ${s.entries} entries from the ground, ${s.r12} ramps L1→L2, ${s.r23} L2→L3.`)]; }
     void allY; return C[k]; }
   function wrap(s, maxW, size, w) { g.font = `${w} ${size}px ${FONT}`; const out = []; let cur = '';
-    const toks = zh ? (s.match(/[A-Za-z0-9.,%:/+×→·°\-]+|\s+|./gu) || []) : s.split(/(\s+)/);
+    const toks = zh ? (s.match(/[A-Za-z0-9.,%:/+×→·°\-\u00a0]+|\s+|./gu) || []) : s.split(/([ \t\n]+)/);   // 不换行空格（\u00a0）把数字和单位粘在一起
     for (const tk of toks) { const nx = cur + tk; if (g.measureText(nx).width > maxW && cur.trim()) { out.push(cur.trim()); cur = tk.trimStart(); } else cur = nx; } if (cur.trim()) out.push(cur.trim()); return out; }
   function caption(t, alpha) { const [tt, body] = captionAt(t), n = nar(), x = n ? 18 : 28, maxW = Math.min(Wd - x * 2, 660), ts = n ? 17 : 22, bs = n ? 13 : 15, lh = n ? 19 : 23;
     const lines = wrap(body, maxW, bs, 400), h = ts + 12 + lines.length * lh + (n ? 22 : 30);
@@ -149,14 +149,20 @@ function create(G0, opt) {
     const LAYER = [[0, L('场', 'Field'), L(`张量场方向 · ${D.cores.length} 个主吸引点`, `tensor-field direction · ${D.cores.length} main attractors`)],
       [1, L('地面网', 'Ground net'), L(`主路间距 d1 ${S.d1} m · 支路 d2 ${S.d2} m`, `main streets every ${S.d1} m · others every ${S.d2} m`)],
       [2, L('架空网', 'Raised net'), S.nodes3 === S.nodes ? L(`${S.nodes} 个节点，全部三岔 · ${D.strands.length} 条离路主线`, `${S.nodes} nodes, all three-way · ${D.strands.length} off-road primaries`) : L(`${S.nodes} 个节点，${S.nodes3} 个三岔 · ${D.strands.length} 条主线`, `${S.nodes} nodes, ${S.nodes3} three-way · ${D.strands.length} primaries`)],
-      [3, L('填充', 'Infill'), L(`农田 ${S.farm}% · 走廊 ${S.corr}%`, `farmland ${S.farm}% · corridors ${S.corr}%`)]];
+      [3, L('农田', 'Farmland'), L(`农田 ${S.farm}% · 走廊 ${S.corr}%`, `farmland ${S.farm}% · corridors ${S.corr}%`)]];
     const la = seg(t, 1.2, 1.9); if (la > 0) { g.save(); g.globalAlpha *= la; const n = nar();
       for (const [z, nm, ds] of LAYER) { let mx = 1e9, my = 0; for (const pc of D.outline) for (const p of pc[0]) { const q = AP(p, z); if (q[0] < mx) { mx = q[0]; my = q[1]; } }
         const x = n ? 14 : Math.max(18, mx - 24), y = my; if (!n) { g.strokeStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(mx - 6, my); g.lineTo(x + 4, y); g.stroke(); }
-        text('L' + z + ' ' + nm, x, y - 6, n ? 12 : 15, '#fff', n ? 'left' : 'right', 600); if (!n) text(ds, x, y + 12, 12, 'rgba(245,245,247,.6)', 'right'); }
+        text('①②③④'[z] + ' ' + nm, x, y - 6, n ? 12 : 15, '#fff', n ? 'left' : 'right', 600); if (!n) text(ds, x, y + 12, 12, 'rgba(245,245,247,.6)', 'right'); }
       g.restore(); }
     const REL = [[L('方向', 'Direction'), L('← 场', '← the field')], [L('疏密 ', 'Density ') + D.P.sCore + '→' + D.P.sOut + ' m', L('← 离核心距离', '← distance from a core')], [L('主线', 'Primaries'), L('← 离主路最远', '← furthest from main streets')], [L('塔', 'Towers'), L('← 主吸引点', '← main attractors')]];
+    if (S.tg) REL.push([L('交点 ', 'Junctions ') + S.al + ' / ' + S.tg, L('← 地块中心', '← plot centres')]);
     if (!nar()) REL.forEach((r, i) => { const a = rel(i); if (a <= 0) return; g.save(); g.globalAlpha *= a; const y = 72 + i * 34; text(r[0], Wd - 28 - (zh ? 118 : 196), y, 15, '#fff', 'right', 600); text(r[1], Wd - 28, y, 14, gcol(0.1), 'right', 500); g.restore(); });
+    // 地块 → 交点（v0.9.40）：② 地面网上亮出地块中心（橙圈），③ 架空网上对上的交点亮绿，虚线连起来（和塔一样）
+    const pa = rel(4); if (pa > 0 && D.centres && D.centres.length) { g.save(); g.globalAlpha *= pa; g.setLineDash([2, 3]); g.lineWidth = .8; g.strokeStyle = 'rgba(207,255,74,.55)';
+      for (const c of D.centres) if (c[2]) { const a = AP(c, 1), b = AP(c, 2); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } g.setLineDash([]);
+      for (const c of D.centres) { const a = AP(c, 1); g.beginPath(); g.arc(a[0], a[1], 2.6, 0, 7); g.strokeStyle = 'rgba(255,179,122,.95)'; g.lineWidth = 1.2; g.stroke();
+        if (c[2]) { const b = AP(c, 2); g.beginPath(); g.arc(b[0], b[1], 2.8, 0, 7); g.fillStyle = 'rgb(207,255,74)'; g.fill(); } } g.restore(); }
     axo.gap = gp; }
   // the app's own opening picture: the site, the field's streamlines, the streets, the cores
   function endPlan(a) { if (a <= 0) return; g.save(); g.globalAlpha *= a; g.fillStyle = '#000'; g.fillRect(0, 0, Wd, Hd); drawGround(1); siteLine(0.6);
