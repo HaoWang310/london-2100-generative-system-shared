@@ -187,8 +187,10 @@ test('GeoJSON export keeps curved centrelines and works without a snapshot origi
 });
 
 // 方案打分（与张量场工作室统一：5 组 0–100、按权重加权）；后台线程脚本能解析
-test('structure score: five groups in 0–100, weighted total, deterministic; worker script parses', () => {
-  const s = SS.scoreStructure(F); assert.deepEqual(Object.keys(s.groups).sort(), ['cells', 'eff', 'farm', 'prim', 'span']);
+test('structure score: six groups in 0–100 (registration only with plot registration), weighted total, deterministic; worker script parses', () => {
+  const s = SS.scoreStructure(F); assert.deepEqual(Object.keys(s.groups).sort(), ['cells', 'eff', 'farm', 'prim', 'reg', 'span']);
+  assert.ok(s.groups.reg == null || Math.abs(s.groups.reg - 100 * F.reg.aligned / F.reg.targets.length) < 1e-9, 'registration = share of plot centres that became junctions');
+  assert.equal(SS.scoreStructure(SS.buildStructure(site, { ...P, reg: 0 }, new Set())).groups.reg, null, 'no registration, no registration score');
   for (const v of Object.values(s.groups)) if (v != null) assert.ok(v >= 0 && v <= 100);
   assert.ok(s.total > 40 && s.total <= 100, 'P2 default scores sensibly ' + s.total);
   assert.equal(SS.scoreStructure(SS.buildStructure(site, P, new Set())).total, s.total, 'same seed, same score');
