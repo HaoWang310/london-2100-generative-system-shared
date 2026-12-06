@@ -157,7 +157,14 @@ function create(G0, opt) {
       g.restore(); }
     const REL = [[L('方向', 'Direction'), L('← 场', '← the field')], [L('疏密 ', 'Density ') + D.P.sCore + '→' + D.P.sOut + ' m', L('← 离核心距离', '← distance from a core')], [L('主线', 'Primaries'), L('← 离主路最远', '← furthest from main streets')], [L('塔', 'Towers'), L('← 主吸引点', '← main attractors')]];
     if (S.tg) REL.push([L('交点 ', 'Junctions ') + S.al + ' / ' + S.tg, L('← 地块中心', '← plot centres')]);
-    if (!nar()) REL.forEach((r, i) => { const a = rel(i); if (a <= 0) return; g.save(); g.globalAlpha *= a; const y = 72 + i * 34; text(r[0], Wd - 28 - (zh ? 118 : 196), y, 15, '#fff', 'right', 600); text(r[1], Wd - 28, y, 14, gcol(0.1), 'right', 500); g.restore(); });
+    // 关联表（v0.9.48）：电脑上垫一张半透明深色卡，字不再直接压在轴测图上；列宽按字量出来。手机上改成顶部一排小标签，按顺序亮起
+    if (!nar()) { const a0 = rel(0); if (a0 > 0) { g.font = `600 15px ${FONT}`; const wl = Math.max(...REL.map(r => g.measureText(r[0]).width)); g.font = `500 14px ${FONT}`; const wr = Math.max(...REL.map(r => g.measureText(r[1]).width));
+        const xr = Wd - 28, xl = xr - wr - 24, x0 = xl - wl - 22, y0 = 72 - 26, y1 = 72 + (REL.length - 1) * 34 + 18; g.save(); g.globalAlpha *= a0; g.fillStyle = 'rgba(14,14,16,.78)'; g.beginPath(); if (g.roundRect) g.roundRect(x0, y0, xr + 16 - x0, y1 - y0, 14); else g.rect(x0, y0, xr + 16 - x0, y1 - y0); g.fill(); g.restore();
+        REL.forEach((r, i) => { const a = rel(i); if (a <= 0) return; g.save(); g.globalAlpha *= a; const y = 72 + i * 34; text(r[0], xl, y, 15, '#fff', 'right', 600); text(r[1], xr, y, 14, gcol(0.1), 'right', 500); g.restore(); }); } }
+    else { const tags = [L('方向', 'Direction'), L('疏密', 'Density'), L('主线', 'Primaries'), L('塔', 'Towers')]; if (S.tg) tags.push(L('交点 ', 'Junctions ') + S.al + '/' + S.tg);
+      let x = 18, y = 40; g.save(); g.font = `500 11px ${FONT}`;
+      tags.forEach((tg, i) => { const a = rel(i), w = g.measureText(tg).width + 18; if (x + w > Wd - 18) { x = 18; y += 28; } if (a > 0) { g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(20,20,22,.85)'; g.strokeStyle = i === 4 ? 'rgba(255,179,122,.8)' : 'rgba(255,255,255,.25)'; g.lineWidth = 1;
+        g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, 22, 11); else g.rect(x, y, w, 22); g.fill(); g.stroke(); text(tg, x + 9, y + 15, 11, '#fff', 'left', 500); g.restore(); } x += w + 6; }); g.restore(); }
     // 地块 → 交点（v0.9.40）：② 地面网上亮出地块中心（橙圈），③ 架空网上对上的交点亮绿，虚线连起来（和塔一样）
     const pa = rel(4); if (pa > 0 && D.centres && D.centres.length) { g.save(); g.globalAlpha *= pa; g.setLineDash([2, 3]); g.lineWidth = .8; g.strokeStyle = 'rgba(207,255,74,.55)';
       for (const c of D.centres) if (c[2]) { const a = AP(c, 1), b = AP(c, 2); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } g.setLineDash([]);

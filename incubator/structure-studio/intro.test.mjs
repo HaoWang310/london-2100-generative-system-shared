@@ -46,3 +46,7 @@ test('scene 4: plot centres → junctions shown and named with the site’s own 
   assert.ok(!/text\('L' \+ z/.test(dr), 'scene-4 layers numbered ①–④'); assert.ok(/室（分区）/.test(dr) && !/L\('农田', 'Farmland'\)/.test(dr), 'layer ④ is the cells, not farmland'); assert.ok(/← 地块中心/.test(dr), 'fifth relation: plot centres');
   assert.ok(!/'1:7 /.test(s5) && !/'1:5 /.test(s5), 'ramp and entry slopes read from the settings');
 });
+test('scene 4 relations: a dark card behind the list on wide screens; a row of tags on phones (v0.9.48)', () => {
+  const dr = readFileSync(new URL('intro/draw.js', dir), 'utf8');
+  assert.ok(/rgba\(14,14,16,\.78\)/.test(dr) && /measureText\(r\[1\]\)/.test(dr), 'card sized from the text'); assert.ok(/tags\.forEach/.test(dr), 'phone tags');
+});
