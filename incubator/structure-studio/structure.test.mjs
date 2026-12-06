@@ -257,3 +257,9 @@ test('pull 1–1.5: tower rings may grow past 30 m (up to 60 m) until the feet f
   const F2 = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 30));
   assert.ok(/id="pullHint">推荐 0–1\.5/.test(html) && /超过 1\.5/.test(html), 'pull hint recommends 0–1.5 and warns above it');
 });
+test('demo legend: bottom-right card lists the colours of the current stage; seeds turn grey from 07 (v0.9.46)', () => {
+  assert.ok(/id="dmLeg"/.test(html) && /id="dmLegBtn"/.test(html), 'legend card and phone button');
+  for (const k of ['k === 4', 'k === 5', 'k === 6', 'k === 7 || k === 8', 'k === 9 || k === 10']) assert.ok(html.includes(k), 'legend rows for ' + k);
+  assert.ok(/dmLegUpdate\(k\)/.test(html), 'legend follows the stage'); assert.ok(/const sgk = at\(7\)/.test(html), 'seeds fade to grey in 07');
+  assert.ok(!/粉 = 靠近主线/.test(html), 'colour names moved out of the 07 caption into the legend');
+});
