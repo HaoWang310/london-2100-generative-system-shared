@@ -213,9 +213,12 @@ function buildStructure(site, P, EXCL) { let RX = null, F = null, WOOL = null;
     const W = buildOnce(site, { ...P, mode: 'frei', _woolOnly: 1, _woolFixed: 1, trace: 0 }, EXCL, null);
     WOOL = { out, net: W.net, wool0: W.wool0, holes: W.woolSeedsW }; P = { ...P, _woolSeedsW: W.woolSeedsW, _woolIT: out === 'A' ? 20 : 40 }; }
   // v0.9.44：拉扯 > 0.5 时室被拉扁，塔脚常落不进塔所在的室，原来要放大塔环后整张网重算 3–4 遍。这里按拉扯先放大（拉扯 1 起到 30 m 上限），通常一遍就够
-  if ((P.mode || 'v0') === 'v0' && +P.pull > 0.5) { const e = Math.min(30, Math.round(60 * (+P.pull - 0.5))); RX = (site.coreAtt || site.cores || []).map(() => e); }
-  for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX); const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < 30); if (!bad.length) break;
-    RX = F.rings.map((_, i) => { const z = bad.find(z => z.ti === i), r = (RX && RX[i]) || 0; return z ? Math.min(30, r + Math.max(6, Math.ceil(2 - z.gap))) : r; }); }
+  // 塔环放大的上限（v0.9.45）：拉扯 1–1.5 时最多 60 m（先放 30 m，塔脚还落不进塔所在的室才继续放大，车站 P2 拉扯 1.5：36 / 44 m，塔脚都落得进）；
+  // 其余 30 m。一开始就放到 60 m 时，P2 拉扯 1.25 塔座会悬在低一层的走廊上（52 m）；1.5 以上放大到 45–60 m 也一样（拉扯 1.75 悬 23 m），而且环把主线挤成次线
+  const pl = +P.pull, CAP = pl > 1 && pl <= 1.5 ? 60 : 30;
+  if ((P.mode || 'v0') === 'v0' && pl > 0.5) { const e = Math.min(30, Math.round(60 * (pl - 0.5))); /* 先放到 30 m；塔脚还落不进室时才继续放大，最多到 CAP */ RX = (site.coreAtt || site.cores || []).map(() => e); }
+  for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX); const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < CAP); if (!bad.length) break;
+    RX = F.rings.map((_, i) => { const z = bad.find(z => z.ti === i), r = (RX && RX[i]) || 0; return z ? Math.min(CAP, r + Math.max(6, Math.ceil(2 - z.gap))) : r; }); }
   F.ringExtra = RX; if (WOOL) { WOOL.kept = F._woolKept || []; F.wool = WOOL; } return F; }
 function buildOnce(site, P, EXCL, RX) {
   if (P.wP < P.wS) P = { ...P, wP: P.wS }; // 主线走廊不比次级走廊窄
@@ -234,7 +237,7 @@ function buildOnce(site, P, EXCL, RX) {
   const MODE = P.mode || (P.logic === 'v1' || +P.v1 >= 0.5 ? 'v1' : 'v0');
   const V1 = MODE === 'v1' || MODE === 'dual';           // 流线行布点
   const WORLD = MODE !== 'v0' && MODE !== 'radial';
-  const REGON = MODE === 'v0' && (P.reg == null || +P.reg > 0);   // 地块对位（v0.9.40）：只用于 1 · 全局拉伸       // 直接在场地坐标里布点（不经过压缩空间）
+  const REGANY = (P.reg == null || +P.reg > 0) && !P._woolOnly, REGON = MODE === 'v0' && REGANY;   // 地块对位（v0.9.40）：1 号对位 + 找平衡；其余方式只移交点（v0.9.45）       // 直接在场地坐标里布点（不经过压缩空间）
   const FAST = !!P.fast; // 拖动预览：曲线光顺用较粗的点距、较少轮数（松手后的精算不受影响）
   const TR = P.trace ? { cand: [], killed: [], seedRow: [] } : null; // 演示用：记录每一步的中间结果（平时不记）
   // v1 系统关联：次级走廊宽度随离核心的距离渐变（核心处 wCore，外围 wS）
@@ -290,6 +293,7 @@ function buildOnce(site, P, EXCL, RX) {
 
   // 3 拉扯：v0 = 压缩空间 G 生成均匀绳网 → 沿全场主方向拉长；v1 = 直接在场地里沿局部张量场排流线行布点（格网随场连续变形）
   const t0 = unit(rot(site.t0, P.rotF)), n0 = [-t0[1], t0[0]], aS = 1 + 1.4 * P.pull, ctr = cores[0] || cen; // 拉伸是线性变换，中心只影响平移；没有主吸引点时用场地中心
+  const kS = WORLD ? 1 : Math.sqrt(aS);   // 压缩空间里的距离 × kS ≈ 场地里的距离（只用于横向距离的估算）
   const A = WORLD ? (q => q) : (q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) * aS), mul(n0, dot(d, n0)))); });
   const Ai = WORLD ? (q => q) : (q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) / aS), mul(n0, dot(d, n0)))); });
   const SG = strands.map(S => resample(S.map(Ai), 6));
@@ -496,14 +500,16 @@ function buildOnce(site, P, EXCL, RX) {
   //      从最空的地方开始逐个放（确定性）；③ 反复迭代：每个点移到自己那一室的「强度重心」，同时离地块中心最近的 n 个点被推到等距，
   //      交点就落到中心上。同一场地、同一组参数，结果永远一样（种子不起作用）
   let REG = null;
-  if (REGON) { const PL = sitePlots(site), regBal = P.regBal == null ? 1 : +P.regBal, regSnap = P.regSnap == null ? 0.4 : +P.regSnap;
-    const ringClear = w => rings.every(g => dist(w, g.c) > 2 * g.r * 1.15);
-    const legal = q => { const w = A(q); if (!(w[0] > lx0 - 150 && w[0] < lx1 + 150 && w[1] > ly0 - 150 && w[1] < ly1 + 150)) return false; if (inSite(w) && inWater(w)) return false; if (!ringClear(w)) return false; return primNearG(q).d >= 0.85 * spG(q); };
-    const targets = [];
+  const regTargets = PL => { const targets = [];
     for (const pl of PL.plots.filter(p => p.ha >= 0.5).sort((a, b) => b.ha - a.ha)) { const sp0 = spacing(pl.pole), k = Math.max(1, Math.round(pl.ha * 1e4 / (1.8 * sp0 * sp0))), cs = subCentres(pl.pts, k, pl.pole);
       for (const c of cs) { if (rings.some(g => dist(c, g.c) < 2.3 * g.r)) continue; const sp = spacing(c), g = Ai(c);
         const n = pl.aspect >= 2.2 && cs.length === 1 ? 2 : pl.ha * 1e4 / cs.length >= 2.6 * sp * sp ? 4 : 3;
         targets.push({ c, g, n, l: pl.l, prim: primNearG(g).d < 0.45 * spG(g) }); } }
+    return targets; };
+  if (REGON) { const PL = sitePlots(site), regBal = P.regBal == null ? 1 : +P.regBal, regSnap = P.regSnap == null ? 0.4 : +P.regSnap;
+    const ringClear = w => rings.every(g => dist(w, g.c) > 2 * g.r * 1.15);
+    const legal = q => { const w = A(q); if (!(w[0] > lx0 - 150 && w[0] < lx1 + 150 && w[1] > ly0 - 150 && w[1] < ly1 + 150)) return false; if (inSite(w) && inWater(w)) return false; if (!ringClear(w)) return false; return primNearG(q).d >= 0.85 * spG(q); };
+    const targets = regTargets(PL);
     const stp = Math.max(1, Math.round((RES > 2 ? 20 : 12) / RES)), SX = [], SY = [], SW = [];
     for (let y = 0; y < H; y += stp) for (let x = 0; x < W; x += stp) { if (!PL.nearSite[y * W + x]) continue; const g = Ai([xmin + (x + 0.5) * RES, ymax - (y + 0.5) * RES]); SX.push(g[0]); SY.push(g[1]); SW.push(1 / spG(g) ** 2); }
     const dA = (stp * RES) ** 2 / aS; let mass = 0; for (const w of SW) mass += w * dA;
@@ -540,6 +546,10 @@ function buildOnce(site, P, EXCL, RX) {
         if (c2[i]) { mx += 0.6 * d2[i][0] / c2[i]; my += 0.6 * d2[i][1] / c2[i]; } const q = [seeds[i][0] + mx, seeds[i][1] + my]; if (legal(q)) seeds[i] = q; }
       if (hist && (it + 1 === 5 || it + 1 === 20 || it + 1 === IT)) hist[it + 1] = seeds.map(A); }
     REG = { targets, snap: targets.map(t => [t.g[0], t.g[1], (t.prim ? Math.min(0.35, regSnap) : regSnap) * spG(t.g)]), hist, free, nFree, plots: PL };
+  } else if (REGANY) {
+    // 另外 7 种方式（v0.9.45）：只移交点——点照各自的方式放（不找平衡），分格后离地块中心够近的交点移到中心；规则和 1 号相同（会把室拉凹的不移，主线上的不移）
+    const PL = sitePlots(site), regSnap = P.regSnap == null ? 0.4 : +P.regSnap, targets = regTargets(PL);
+    REG = { targets, snap: targets.map(t => [t.g[0], t.g[1], (t.prim ? Math.min(0.35, regSnap) : regSnap) * spG(t.g)]), hist: null, free: [], nFree: 0, plots: PL, snapOnly: true };
   }
   // 只要毛线（v0.9.44，给 1 · 全局拉伸用）：孔洞中心 + 线，不做后面的分格
   if (P._woolOnly) return { woolSeedsW: seeds.filter((_, i) => !fixedS[i]).map(A), net: NET.map(L => L.map(q => q.slice())), wool0: WOOL0 };
@@ -648,6 +658,28 @@ function buildOnce(site, P, EXCL, RX) {
   for (const cp of cellPolys) { const c = cp.raw; for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length]; if (dist(a, b) < 1) continue; if (!inSite(mul(add(a, b), 0.5)) && !inSite(a) && !inSite(b)) continue;
     const ia = nid(a), ib = nid(b), key = Math.min(ia, ib) + '-' + Math.max(ia, ib); if (eKey.has(key)) continue; eKey.add(key);
     const prim = isPrimEdge(a, b); edges.push({ a: ia, b: ib, link: false, prim }); fibres.push({ P: resample([a, b], 2.0), a: ia, b: ib, link: false, prim, w: prim ? P.wP : wSecAt(mul(add(a, b), 0.5)) }); } }
+  // 6b 伸胳膊（v0.9.45，可选，要先打开地块对位）：对位后附近仍没有交点的地块中心，向最近的走廊中心线伸一段支廊（≤ P.spurMax，默认 60 m）。
+  //    支廊和走廊相接处把走廊切开，成为一个三岔节点；支廊的另一头（地块中心）是尽端，记下来给之后的建筑 / 开放空间用。
+  //    不伸：超过最长、要跨水、出了场地、会和别的支廊交叉。中心本来就压在走廊上（离中心线不到半个走廊宽）的算「在走廊上」，不用伸。
+  const SPUR = { list: [], on: new Map(), far: 0, wet: 0 };
+  if (REG && +P.spur > 0) { const sMax = P.spurMax == null ? 60 : +P.spurMax, d0 = nodeP.map(() => 0); for (const e of edges) { d0[e.a]++; d0[e.b]++; }
+    const jun = nodeP.map((_, k) => k).filter(k => !fixed[k] && d0[k] >= 3), endK = new Set();
+    const segP = (p, a, b) => { const d = sub(b, a), L2 = dot(d, d) || 1, t = clamp(dot(sub(p, a), d) / L2, 0, 1); return [add(a, mul(d, t)), t]; };
+    const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+    REG.targets.forEach((t, ti) => { const c = t.c; if (jun.some(k => dist(nodeP[k], c) < 25)) return;
+      let be = -1, bq = null, bd = 1e18; edges.forEach((e, ei) => { const [q] = segP(c, nodeP[e.a], nodeP[e.b]), d = dist(q, c); if (d < bd && inSite(q)) { bd = d; be = ei; bq = q; } });
+      if (be < 0 || bd > sMax) { SPUR.far++; return; }
+      const w = wSecAt(c); if (bd < 0.5 * w + 2) { SPUR.on.set(ti, bd); return; }
+      for (let u = 0; u <= bd; u += 3) { const m = add(c, mul(sub(bq, c), u / bd)); if (!inSite(m) || inWater(m)) { SPUR.wet++; return; } }
+      if (SPUR.list.some(o => cross(o.c, o.q, c, bq) || dist(o.c, c) < w)) return;
+      const e = edges[be], A0 = nodeP[e.a], B0 = nodeP[e.b], snapR = Math.max(12, w); let qi;
+      if (dist(bq, A0) < snapR) qi = e.a; else if (dist(bq, B0) < snapR) qi = e.b;
+      else { qi = nid(bq); const f = fibres[be]; edges[be] = { ...e, b: qi }; fibres[be] = { ...f, P: resample([A0, bq], 2.0), b: qi };
+        edges.push({ ...e, a: qi }); fibres.push({ ...f, P: resample([bq, B0], 2.0), a: qi }); }
+      const q = nodeP[qi], len = dist(q, c); if (len > sMax * 1.15) { SPUR.far++; return; }
+      const ci = nid(c); endK.add(ci); edges.push({ a: qi, b: ci, link: false, prim: false, spur: true }); fibres.push({ P: resample([q, c], 2.0), a: qi, b: ci, link: false, prim: false, spur: true, w });
+      SPUR.list.push({ ti, c: c.slice(), q: q.slice(), len, w }); });
+    SPUR.endK = endK; }
   const deg = nodeP.map(() => 0); for (const e of edges) { deg[e.a]++; deg[e.b]++; }
   const inner = nodeP.map((_, k) => k).filter(k => !fixed[k] && deg[k] >= 3);
 
@@ -685,6 +717,10 @@ function buildOnce(site, P, EXCL, RX) {
   const stamp = (cx, R, fn) => { const q = toPix(cx), x0 = Math.max(0, Math.floor(q[0] - R / RES)), x1 = Math.min(W - 1, Math.ceil(q[0] + R / RES)), y0 = Math.max(0, Math.floor(q[1] - R / RES)), y1 = Math.min(H - 1, Math.ceil(q[1] + R / RES));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const dt = fn(Math.hypot((x + .5 - q[0]) * RES, (y + .5 - q[1]) * RES)), i = y * W + x; if (dt < sdGrid[i]) sdGrid[i] = dt; } };
   for (const g of gatePlates) stamp(g.c, g.r + 10, d => d - g.r);
+  // 支廊（v0.9.45）：沿中心线一串圆；和走廊相接的 18 m 内逐渐放宽（圆角过渡），尽端是一块略大的圆形端板
+  for (const o of SPUR.list) { const L = o.len, h = o.w / 2, Fl = Math.min(18, 0.6 * L);
+    for (let u = 0; u <= L; u += RES) { const p = add(o.q, mul(sub(o.c, o.q), u / L)), f = u < Fl ? 0.6 * o.w * (1 - u / Fl) ** 2 : 0, r = h + f; stamp(p, r + 2, d => d - r); }
+    stamp(o.c, 1.25 * h + 2, d => d - 1.25 * h); }
   for (let i = 0; i < NN; i++) { const sd = sdGrid[i]; const cf = clamp(0.5 - sd / (1.5 * RES), 0, 1); corrF[i] = siteM[i] ? cf : 0; corr[i] = siteM[i] && corrF[i] > 0.5 ? 1 : 0; cellsM[i] = landM[i] && !corr[i] && !waterM[i] ? 1 : 0; }
   const CL = label4(cellsM, W, H); // 室编号
 
@@ -764,18 +800,20 @@ function buildOnce(site, P, EXCL, RX) {
   let reg = null;
   if (REG) { const near = (c, r) => inner.some(k => dist(nodeP[k], c) < r);
     // 每个地块中心的结果（v0.9.41，只记事实）：junction 成为交点 · gave 对位范围内有交点，但移过去会把室拉凹，让位 · prim 靠近主线（主线上的交点不移动）· none 对位范围内没有可移动的交点
-    const targets = REG.targets.map((t, ti) => { const ok = near(t.c, 25); let st = 'junction';
-      if (!ok) st = REG.refused.has(ti) ? 'gave' : t.prim || primNearG(Ai(t.c)).d * Math.sqrt(aS) < 0.6 * spacing(t.c) ? 'prim' : 'none';
+    const spurOf = new Map(SPUR.list.map(o => [o.ti, o]));
+    const targets = REG.targets.map((t, ti) => { const ok = !spurOf.has(ti) && near(t.c, 25); let st = 'junction';   // 支廊在走廊上切出的节点不算这个中心的交点
+      if (!ok && spurOf.has(ti)) st = 'spur'; else if (!ok && SPUR.on.has(ti)) st = 'on'; else if (!ok) st = REG.refused.has(ti) ? 'gave' : t.prim || primNearG(Ai(t.c)).d * kS < 0.6 * spacing(t.c) ? 'prim' : 'none';
       return { c: t.c, n: t.n, prim: t.prim, l: t.l, ok, st }; });
     // 每个对上的地块中心只标最近的一个交点（v0.9.42）
     const cenSet = new Set(); for (const t of targets) { if (!t.ok) continue; let bk = -1, bd = 25; for (const k of inner) { const dd = dist(nodeP[k], t.c); if (dd < bd) { bd = dd; bk = k; } } if (bk >= 0) cenSet.add(bk); }
-    const kind = nodeP.map((q, k) => { if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (cenSet.has(k)) return 'centre';
-      return primNearG(Ai(q)).d * Math.sqrt(aS) < 25 ? 'prim' : 'joint'; });
+    const kind = nodeP.map((q, k) => { if (SPUR.endK && SPUR.endK.has(k)) return 'spur'; if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (cenSet.has(k)) return 'centre';
+      return primNearG(Ai(q)).d * kS < 25 ? 'prim' : 'joint'; });
     const PLs = REG.plots, cov = new Map(), tot = new Map(); for (let i = 0; i < NN; i++) { const l = PLs.lab[i]; if (!l || !PLs.blk[i]) continue; tot.set(l, (tot.get(l) || 0) + 1); if (corr[i]) cov.set(l, (cov.get(l) || 0) + 1); }
     const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
     // v0.9.44：公园先不放（留给下一个功能：建筑 + 公共开放空间）。这里只记下「结构没碰到的地块」，不显示、照常算农田
     reg = { targets, kind, untouched: parks, untouchedSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
-      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
+      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, snapOnly: !!REG.snapOnly,
+      spurOn: +P.spur > 0, spurs: SPUR.list.map(o => ({ ti: o.ti, c: o.c, q: o.q, len: o.len, w: o.w })), spur: SPUR.list.length, onCorr: SPUR.on.size, linked: SPUR.list.length + SPUR.on.size, spurL: SPUR.list.reduce((a, o) => a + o.len, 0), spurFar: SPUR.far, spurWet: SPUR.wet, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
   return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
     grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, farm, stripe, dc },
@@ -867,7 +905,7 @@ function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.gr
     raw.spanShare = (F.bridgeL + (F.roadL || 0)) / (L || 1); raw.alongStreet = (F.roadSpansL || []).filter(x => x > 30).reduce((a, b) => a + b, 0) / (L || 1);
     G.span = (lin(raw.spanShare, ...B.span) + lin(raw.alongStreet, ...B.along)) / 2; }
   raw.corrPerFarm = st.corrA / (st.farmA || 1); G.eff = lin(raw.corrPerFarm, ...B.eff);
-  if (F.reg && F.reg.targets.length) { raw.regRate = F.reg.aligned / F.reg.targets.length; raw.untouched = F.reg.untouched.length; G.reg = 100 * raw.regRate; } else G.reg = null;
+  if (F.reg && F.reg.targets.length) { raw.regRate = (F.reg.aligned + 0.5 * (F.reg.linked || 0)) / F.reg.targets.length; raw.linked = F.reg.linked || 0; raw.untouched = F.reg.untouched.length; G.reg = 100 * raw.regRate; } else G.reg = null;
   // 问题（对应张量场的"断头路"）：白块（离任何室都超过一个主线走廊宽的走廊面）；换了窄走廊的室只提示
   { const W = g.W, H = g.H, cm = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) cm[i] = g.cellsM[i] ? 1 : 0; const d = edt(cm, W, H); let blob = 0; const lim = Math.max(F.P ? F.P.wP : 20, 20);
     for (let i = 0; i < W * H; i++) { if (!g.corr[i] || !site.landM[i] || site.waterM[i] || d[i] * g.RES <= lim) continue; const x = g.xmin + (i % W + .5) * g.RES, y = g.ymax - (((i / W) | 0) + .5) * g.RES; if (F.towers.some(t => Math.hypot(x - t[0], y - t[1]) < t[2] + 40) || (F.gatePlates || []).some(q => dist([x, y], q.c) < q.r + 20)) continue; blob++; }

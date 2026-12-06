@@ -17,6 +17,7 @@ for (const [name, snap] of Object.entries(SITES)) {
   for (const mode of ['v1', 'radial', 'frei', 'vein']) CASES.push([name + ' · mode ' + mode, snap, { ...P0, mode }]);
   CASES.push([name + ' · pull 1, 2 primaries', snap, { ...P0, pull: 1, nPrim: 2 }]);
   CASES.push([name + ' · pull 2', snap, { ...P0, pull: 2 }]);
+  for (const pull of [1.25, 1.5]) CASES.push([name + ' · pull ' + pull, snap, { ...P0, pull }]);   // v0.9.45：塔环可以放到 60 m 的范围
   CASES.push([name + ' · core moved toward water', moved(snap, [[0, 0], [250, 150]]), P0]);
   CASES.push([name + ' · cores moved toward the site edge', moved(snap, [[250, 120], [-220, -150]]), P0]);
   CASES.push([name + ' · cores 450 m apart', moved(snap, [[-250, -250], [250, 250]]), P0]); }

@@ -232,3 +232,28 @@ test('start from wool: off by default; on it is fixed (no randomness), bundles t
   const A1 = SS.buildStructure(site, { ...P, wool: 1, woolOut: 'A' }, new Set()); assert.equal(A1.wool.out, 'A'); assert.equal(A1.P.pull, 0, 'A is not stretched');
   assert.ok(B1.reg.aligned > 0.4 * B1.reg.targets.length && A1.reg.aligned > 0.3 * A1.reg.targets.length);
 });
+test('plot registration in the other seven modes: junctions moved only (v0.9.45)', () => {
+  for (const mode of ['v1', 'slime']) { const Fm = SS.buildStructure(site, { ...P, mode }, new Set()), F0 = SS.buildStructure(site, { ...P, mode, reg: 0 }, new Set());
+    assert.ok(Fm.reg && Fm.reg.snapOnly, mode + ' registers'); assert.equal(F0.reg, null);
+    const nat = Fm.reg.targets.filter(t => F0.inner.some(k => Math.hypot(F0.nodeP[k][0] - t.c[0], F0.nodeP[k][1] - t.c[1]) < 25)).length;
+    assert.ok(Fm.reg.aligned > nat, `${mode}: ${Fm.reg.aligned} junctions on centres vs ${nat} without registration`); }
+});
+test('spurs: off by default; on, unlinked plot centres reach the nearest corridor (≤ longest spur, never over water)', () => {
+  assert.equal(P.spur, 0); assert.equal(F.reg.spur, 0); assert.equal(F.reg.spurOn, false);
+  const Fs = SS.buildStructure(site, { ...P, spur: 1 }, new Set()), g = Fs.reg, G = Fs.grid;
+  assert.ok((g.aligned + g.linked) / g.targets.length > 0.9, 'linked share ' + (g.aligned + g.linked) / g.targets.length);
+  assert.equal(g.aligned, F.reg.aligned, 'spurs come after registration and do not move junctions');
+  for (const o of g.spurs) { assert.ok(o.len <= P.spurMax * 1.15 + 1e-6, 'spur ' + o.len);
+    for (let u = 0; u <= 1; u += 0.1) { const p = [o.q[0] + (o.c[0] - o.q[0]) * u, o.q[1] + (o.c[1] - o.q[1]) * u]; assert.ok(site.inSite(p) && !site.inWater(p), 'spur over water');
+      const x = Math.floor((p[0] - G.xmin) / G.RES), y = Math.floor((G.ymax - p[1]) / G.RES); assert.equal(G.corr[y * G.W + x], 1, 'spur is a corridor'); } }
+  const deg = Fs.nodeP.map(() => 0); for (const e of Fs.edges) { deg[e.a]++; deg[e.b]++; }
+  const ends = Fs.edges.filter(e => e.spur); assert.equal(ends.length, g.spur); for (const e of ends) assert.equal(deg[e.b], 1, 'spur ends at the plot centre');
+  const s = SS.scoreStructure(Fs); assert.ok(Math.abs(s.groups.reg - 100 * (g.aligned + 0.5 * g.linked) / g.targets.length) < 1e-9, 'linked centres count half');
+  const Fs2 = SS.buildStructure(site, { ...P, spur: 1, spurMax: 30 }, new Set()); assert.ok(Fs2.reg.spur < g.spur && Fs2.reg.spurs.every(o => o.len <= 30 * 1.15 + 1e-6), 'longest spur respected');
+  const Fv = SS.buildStructure(site, { ...P, mode: 'vein', spur: 1 }, new Set()); assert.ok(Fv.reg.spur > 20, 'spurs in the other modes too');
+});
+test('pull 1–1.5: tower rings may grow past 30 m (up to 60 m) until the feet fit; above 1.5 they stop at 30 m', () => {
+  const F15 = SS.buildStructure(site, { ...P, pull: 1.5 }, new Set()); assert.ok(F15.ringExtra.some(e => e > 30) && F15.ringExtra.every(e => e <= 60)); assert.ok(F15.plazas.every(z => z.ok), 'tower feet inside their cells at pull 1.5');
+  const F2 = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 30));
+  assert.ok(/id="pullHint">推荐 0–1\.5/.test(html) && /超过 1\.5/.test(html), 'pull hint recommends 0–1.5 and warns above it');
+});
