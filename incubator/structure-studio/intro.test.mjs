@@ -38,3 +38,11 @@ test('the page plays the film first, hands over without replaying the tensor fie
   const js = readFileSync(new URL('intro/intro.js', dir), 'utf8'); for (const k of ['nointro', 'embed=1', 'prefers-reduced-motion', "classList.contains('l2ui')", 'transferControlToOffscreen']) assert.ok(js.includes(k), k);
   assert.ok(!/window\.parent\s*!==\s*window/.test(js), 'the catalogue opens the app in a frame: being framed must not stop the film');
 });
+test('scene 4: plot centres → junctions shown and named with the site’s own numbers; layers not called L0–L3 (scene 5 uses L1–L3 for the deck levels)', () => {
+  assert.equal(B.centres.length, F.reg.targets.length); assert.equal(B.stats.al, F.reg.aligned); assert.equal(B.centres.filter(c => c[2]).length, F.reg.aligned);
+  assert.equal(C.es, 5); assert.equal(C.rs, 7);
+  const dr = readFileSync(new URL('intro/draw.js', dir), 'utf8'), s5 = readFileSync(new URL('intro/scene5.js', dir), 'utf8');
+  assert.ok(!/毛线网的交点/.test(dr) && !/thread net fall on/.test(dr), 'the default net is not the wool net');
+  assert.ok(!/text\('L' \+ z/.test(dr), 'scene-4 layers numbered ①–④'); assert.ok(/室（分区）/.test(dr) && !/L\('农田', 'Farmland'\)/.test(dr), 'layer ④ is the cells, not farmland'); assert.ok(/← 地块中心/.test(dr), 'fifth relation: plot centres');
+  assert.ok(!/'1:7 /.test(s5) && !/'1:5 /.test(s5), 'ramp and entry slopes read from the settings');
+});

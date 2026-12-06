@@ -88,7 +88,7 @@
         if (me.closed) return;
         var towers = (T3 && SS.tower) ? F.towers.filter(function (t) { return t[5]; }).map(function (t) { return { xf: SS.tower.xf(t, -1), z0: t[7] != null ? t[7] : SS.tower.BASE.podium }; }) : [];
         s5 = SSIntroScene5.create({ canvas: cvGL, ctx: ctxTop, draw: top, data: data, deckMesh: dm, bases: bases, towers: towers, shells: T3 ? T3.towers.map(function (w) { return w.mesh; }) : [],
-          ramps: deck ? deck.ramps : [], towerAt: F.towers[0] ? [F.towers[0][0], F.towers[0][1]] : null, towerTip: F.towers[0] ? Math.round(F.towers[0][3]) : null, baseAnchor: anchor, lang: zh ? 'zh' : 'en', low: low });
+          ramps: deck ? deck.ramps : [], slopes: deck ? [deck.es, deck.rs] : null, towerAt: F.towers[0] ? [F.towers[0][0], F.towers[0][1]] : null, towerTip: F.towers[0] ? Math.round(F.towers[0][3]) : null, baseAnchor: anchor, lang: zh ? 'zh' : 'en', low: low });
         s5.resize(W, Hh, dpr);
       }, 40);
     }
