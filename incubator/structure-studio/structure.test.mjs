@@ -211,3 +211,24 @@ test('roads with fewer than two points in the snapshot are dropped, not a crash 
   const s2 = SS.prepareSite(bad); assert.equal(s2.snap.roads.length, n0); assert.equal(bad.roads.length, n0 + 3, 'the snapshot itself is not changed');
   const F2 = SS.buildStructure(s2, P, new Set()); assert.equal(F2.fibres.length, F.fibres.length, 'same structure as without them');
 });
+// v0.9.44
+test('one room count: stats.cells = cell polygons; farm patches kept separately', () => {
+  assert.equal(F.stats.cells, F.cellPolys.length); assert.equal(F.stats.farmPieces, F.cells.length); assert.ok(F.stats.farmPieces >= F.stats.cells);
+});
+test('no parks on screen: untouched plots are only recorded, and stay farmland', () => {
+  assert.ok(Array.isArray(F.reg.untouched)); assert.equal(F.reg.parks, undefined);
+  assert.ok(!/公园|parks/.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'the page no longer shows parks');
+  const g = F.grid; let n = 0; for (let i = 0; i < g.W * g.H; i++) if (g.farm[i] && F.reg.untouchedSet.has(F.reg.plotLab[i])) n++; assert.ok(F.reg.untouched.length === 0 || n > 0, 'untouched plots are farmland');
+});
+test('pull 1 is built in one pass with the ring enlarged up front, and stays fast', () => {
+  const t = Date.now(), F1 = SS.buildStructure(site, { ...P, pull: 1 }, new Set()), ms = Date.now() - t;
+  assert.deepEqual(F1.ringExtra, site.coreAtt ? site.coreAtt.map(() => 30) : site.cores.map(() => 30)); assert.ok(F1.plazas.every(z => z.ok), 'tower feet inside their cells'); assert.ok(ms < 12000, 'pull 1 took ' + ms + ' ms');
+});
+test('start from wool: off by default; on it is fixed (no randomness), bundles the holes down, and gives A and B', () => {
+  assert.equal(P.wool, 0); assert.equal(F.wool, undefined);
+  const B1 = SS.buildStructure(site, { ...P, wool: 1 }, new Set()), B2 = SS.buildStructure(site, { ...P, wool: 1, seed: 9 }, new Set());
+  assert.ok(B1.wool && B1.wool.out === 'B' && B1.wool.holes.length > B1.wool.kept.length && B1.wool.kept.length > 20);
+  assert.equal(B1.cellPolys.length, B2.cellPolys.length); assert.deepEqual(B1.nodeP, B2.nodeP, 'same result for any seed');
+  const A1 = SS.buildStructure(site, { ...P, wool: 1, woolOut: 'A' }, new Set()); assert.equal(A1.wool.out, 'A'); assert.equal(A1.P.pull, 0, 'A is not stretched');
+  assert.ok(B1.reg.aligned > 0.4 * B1.reg.targets.length && A1.reg.aligned > 0.3 * A1.reg.targets.length);
+});

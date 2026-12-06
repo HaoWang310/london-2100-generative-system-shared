@@ -7,7 +7,7 @@ onmessage = e => {
     if (m.type === 'site') { site = self.SS.prepareSite(m.snap); postMessage({ type: 'ready' }); return; }
     if (m.type === 'run') {
       const t = performance.now(), F = self.SS.buildStructure(site, m.P, new Set()), s = self.SS.scoreStructure(F, m.w);
-      postMessage({ type: 'done', id: m.id, score: { groups: s.groups, raw: s.raw, fail: s.fail, warn: s.warn }, sketch: self.SS.runSketch(F), cells: F.cells.length, reg: F.reg ? { al: F.reg.aligned, tg: F.reg.targets.length, parks: F.reg.parks.length } : null, ms: performance.now() - t });
+      postMessage({ type: 'done', id: m.id, score: { groups: s.groups, raw: s.raw, fail: s.fail, warn: s.warn }, sketch: self.SS.runSketch(F), cells: F.cellPolys.length, reg: F.reg ? { al: F.reg.aligned, tg: F.reg.targets.length } : null, ms: performance.now() - t });
     }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) }); }
 };
