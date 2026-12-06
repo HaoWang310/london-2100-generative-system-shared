@@ -87,9 +87,9 @@ function create(o) {
     const ca = seg(t, 6.3, 7.0) * (1 - seg(t, 8.4, 8.9)) * fa;
     if (ca > 0) { const near = k0 => (o.ramps || []).filter(r => r[0] === k0).map(r => ({ r, d: Math.hypot((r[2] + r[4]) / 2 - T0[0], (r[3] + r[5]) / 2 - T0[1]) })).filter(x => x.d > 70 && x.d < 330).sort((a, b) => a.d - b.d)[0];
       const A = (x, k0) => GLP((x.r[2] + x.r[4]) / 2, (x.r[3] + x.r[5]) / 2, (LVZ[k0] + LVZ[k0 + 1]) / 2), items = [], r23 = near(2), r12 = near(1), r01 = near(0);
-      if (r23) items.push([A(r23, 2), L('1:7 坡道 · L2 → L3', '1:7 ramp · L2 → L3'), L('一条走道升层，另一条留在原层', 'one walkway climbs, the other stays')]);
-      if (r12) items.push([A(r12, 1), L('1:7 坡道 · L1 → L2', '1:7 ramp · L1 → L2'), L('升的一侧左右交替', 'the climbing side alternates')]);
-      if (r01) items.push([A(r01, 0), L('1:5 入口 · 地面 → L1', '1:5 entry · ground → L1'), L('整条坡不压街道和水面', 'never on a street or water')]);
+      if (r23) items.push([A(r23, 2), L(`1:${o.slopes ? o.slopes[1] : 7} 坡道 · L2 → L3`, `1:${o.slopes ? o.slopes[1] : 7} ramp · L2 → L3`), L('一条走道升层，另一条留在原层', 'one walkway climbs, the other stays')]);
+      if (r12) items.push([A(r12, 1), L(`1:${o.slopes ? o.slopes[1] : 7} 坡道 · L1 → L2`, `1:${o.slopes ? o.slopes[1] : 7} ramp · L1 → L2`), L('升的一侧左右交替', 'the climbing side alternates')]);
+      if (r01) items.push([A(r01, 0), L(`1:${o.slopes ? o.slopes[0] : 5} 入口 · 地面 → L1`, `1:${o.slopes ? o.slopes[0] : 5} entry · ground → L1`), L('整条坡不压街道和水面', 'never on a street or water')]);
       if (o.baseAnchor) items.push([GLP(o.baseAnchor[0], o.baseAnchor[1], 16.4), L('三层退台塔座', 'Three-tier tower base'), L('每层接到同一层的走廊环', 'each tier meets the ring at its level')]);
       if (towers.length) items.push([GLP(T0[0], T0[1], 16.4 + 95 / V.vex * Math.min(V.vex, 1.6)), L('种植塔', 'Planting tower'), L(`三片壳 + 外皮 · 塔尖 ${o.towerTip || 186} m`, `three shells and skins · ${o.towerTip || 186} m high`)]);
       items.sort((a, b) => a[0][1] - b[0][1]);
