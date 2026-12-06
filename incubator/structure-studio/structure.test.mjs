@@ -255,7 +255,7 @@ test('spurs: off by default; on, unlinked plot centres reach the nearest corrido
 test('pull 1–1.5: tower rings may grow past 30 m (up to 60 m) until the feet fit; above 1.5 they stop at 30 m', () => {
   const F15 = SS.buildStructure(site, { ...P, pull: 1.5 }, new Set()); assert.ok(F15.ringExtra.some(e => e > 30) && F15.ringExtra.every(e => e <= 60)); assert.ok(F15.plazas.every(z => z.ok), 'tower feet inside their cells at pull 1.5');
   const F2 = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 30));
-  assert.ok(/id="pullHint">推荐 0–1\.5/.test(html) && /超过 1\.5/.test(html), 'pull hint recommends 0–1.5 and warns above it');
+  assert.ok(/id="pullHint">推荐 0–1。1–1\.5 塔环会放大/.test(html) && /主线少约 4%/.test(html) && /超过 1\.5/.test(html), 'pull hint: 0–1 recommended, 1–1.5 rings grow (about 4% fewer primaries), warning above 1.5');
 });
 test('demo legend: bottom-right card lists the colours of the current stage; seeds turn grey from 07 (v0.9.46)', () => {
   assert.ok(/id="dmLeg"/.test(html) && /id="dmLegBtn"/.test(html), 'legend card and phone button');

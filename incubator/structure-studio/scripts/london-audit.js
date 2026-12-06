@@ -1,4 +1,4 @@
-// 结构工作室 · 伦敦全域检查（v0.9.32）
+// 结构工作室 · 伦敦全域检查（v0.9.32；v0.9.48 起参数读页面当前默认值，并记录地块对位、伸胳膊、拉扯 1.5）
 // 用法：在线上 google-map-live 页面（https://haowang310.github.io/london-2100-generative-system-shared/incubator/google-map-live/）的控制台里粘贴运行；
 // 结果在 window.__AUDIT.res（每块地 7 组参数），进度在 window.__AUDIT.log，全部跑完 window.__AUDIT.done = true（约 12 分钟）。
 // 每块地按真实流程：伦敦地图（OSM 街道、水面、大建筑、OS Terrain 50）→ 张量场工作室生成路网 → 结构工作室第 2–6 步，记录：
@@ -36,13 +36,20 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
         attractors: T.attr.map(a => ({ x: a.x, y: a.y, kind: a.kind, reach: a.kind === 'main' ? 230 : a.kind === 'edge' ? 340 : 140, pull: +((win.document.getElementById('pull') || {}).value || 2.4) })),
         roads: R.streets.map(st => ({ id: st.id, grade: st.grade, level: st.level, width: st.width, pts: Pp(st.pts) })), junctions: R.junctions.map(j => ({ x: r1(j.x), y: r1(j.y), type: j.type })), stats: R.stats,
         field: { step, nx, ny, enc: 'u8 angle*254/pi, 255 = none', data: btoa(bin) }, context: { bld: (D.ctx.bld || []).map(r => r.map(Pp)), lanes: (D.ctx.lanes || []).map(Pp), prim: (D.ctx.prim || []).map(Pp), urban: (D.ctx.urban || []).map(r => r.map(Pp)) } }; };
-    const P0 = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
+    // 参数：读结构工作室页面里的默认值（const P = {...}），和用户打开时一样；读不到时用旧的一组
+    let P0 = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
+    try { const h = await fetch(base + '../index.html' + v).then(r => r.text()), m = h.match(/const P = (\{[^}]*\});/); if (m) P0 = Function('return ' + m[1])(); say('P from page'); } catch (e) { say('P fallback'); }
+    const five = g => +((20 * g.farm + 35 * g.cells + 15 * (g.prim ?? 0) + 15 * g.span + 15 * g.eff) / 100).toFixed(1);
     const check = (snap, P) => { const out = {}, t0 = performance.now();
       const site = SS.prepareSite(snap), F = SS.buildStructure(site, P, new Set()), D = SS.deck.buildDeck(F, SS.deck.DEF), dm = SS.deck.deckMesh(D, 1);
       out.ms = Math.round(performance.now() - t0); out.landHa = +site.landHa.toFixed(1); out.cores = site.cores.length; out.attrMain = snap.attractors.filter(a => a.kind === 'main').length; out.roads = snap.roads.length;
       out.corridorsKm = +((F.stats && F.stats.lenKm) || (D.stats.lenKm) || 0).toFixed ? +(D.stats.lenKm || 0).toFixed(2) : 0; out.rooms = (F.cellPolys || []).length; out.towers = F.towers.length; out.plazas = (F.plazas || []).length;
       out.entries = D.stats.entries; out.r12 = D.stats.r12; out.l3nodes = D.stats.l3nodes; out.badPlates = D.stats.badPlates; out.plateHull = D.stats.plateHull || 0; out.dupes = D.stats.dupes || 0; out.steep = D.stats.steep; out.joinMoved = D.stats.tips.joinMoved || 0;
       const cv = D.stats.tips.curves || []; out.wedge23 = cv.filter(c => c.kind === '23' && c.tag === 'tl' && c.T < 2).length; out.tapers = cv.length;
+      // v0.9.48：地块对位、伸胳膊、评分
+      if (F.reg) { const g = F.reg; out.reg = { tg: g.targets.length, al: g.aligned, prim: g.nearPrim, none: g.none, gave: g.gave, snapOnly: !!g.snapOnly };
+        if (g.spurOn) Object.assign(out.reg, { spur: g.spur, on: g.onCorr, far: g.spurFar, wet: g.spurWet, spurM: Math.round(g.spurL || 0) }); }
+      try { const sc = SS.scoreStructure(F); out.five = five(sc.groups); out.total = +sc.total.toFixed(1); out.farmHa = +(F.stats.farmA / 1e4).toFixed(1); } catch (e) { out.scoreErr = String(e).slice(0, 80); }
       out.towerZ = F.towers.map(t => t[7]); out.nanV = 0; for (const v of dm.top) if (!Number.isFinite(v)) { out.nanV++; break; }
       const G = new Map(), C = 6; for (let q = 0; q < dm.top.length; q += 9) { const xs = [dm.top[q], dm.top[q + 3], dm.top[q + 6]], ys = [dm.top[q + 1], dm.top[q + 4], dm.top[q + 7]];
         for (let x = Math.floor(Math.min(...xs) / C); x <= Math.floor(Math.max(...xs) / C); x++) for (let y = Math.floor(Math.min(...ys) / C); y <= Math.floor(Math.max(...ys) / C); y++) { const k = x + ',' + y; if (!G.has(k)) G.set(k, []); G.get(k).push(q); } }
@@ -73,7 +80,7 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
         window.__SNAPS = window.__SNAPS || {}; window.__SNAPS[S.name] = snap;
         ts.closeTensorStudio(); await new Promise(res => setTimeout(res, 300));
         const PU = { ...P0, nPrim: 2, coreR: 1100, sCore: 170, sOut: 160, pull: 1, wS: 21, wP: 28, blendK: 1.45, minThick: 24, colStep: 60, setback: 8 };
-        for (const [lab, P] of [['default', P0], ['seed7', { ...P0, seed: 7 }], ['pull2', { ...P0, pull: 2 }], ['user', PU], ['v1', { ...P0, mode: 'v1', v1: 1 }], ['vein', { ...P0, mode: 'vein' }], ['pull1', { ...P0, pull: 1 }]]) { try { r[lab] = check(snap, P); } catch (e) { r[lab] = { error: String(e && e.stack || e).slice(0, 300) }; } await new Promise(res => setTimeout(res, 50)); }
+        for (const [lab, P] of [['default', P0], ['spur', { ...P0, spur: 1 }], ['pull1', { ...P0, pull: 1 }], ['pull15', { ...P0, pull: 1.5 }], ['pull2', { ...P0, pull: 2 }], ['user', PU], ['v1', { ...P0, mode: 'v1', v1: 1 }], ['v1spur', { ...P0, mode: 'v1', v1: 1, spur: 1 }], ['vein', { ...P0, mode: 'vein' }]]) { try { r[lab] = check(snap, P); } catch (e) { r[lab] = { error: String(e && e.stack || e).slice(0, 300) }; } await new Promise(res => setTimeout(res, 50)); }
       } catch (e) { r.error = String(e && e.stack || e).slice(0, 300); try { ts.closeTensorStudio(); } catch (e2) { } }
     }
     if (oldFlow === null) localStorage.removeItem('tensorStudio.flowMode'); else localStorage.setItem('tensorStudio.flowMode', oldFlow);
