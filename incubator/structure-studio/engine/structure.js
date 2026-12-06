@@ -206,10 +206,17 @@ const CLR = 5.0;
 function roadSpan(deckZ) { const n = Math.floor((deckZ - CLR) / 3.6), T = n >= 1 ? 3.6 * n : 1.2; return { T, floors: Math.max(0, n), clear: deckZ - T, ok: deckZ - T >= CLR }; }
 // 生成一次；塔座模式下塔脚没有全部落在塔所在的室里（离边 ≥ 1 m）时，把那个核心的环往外放大重来：按差多少放（至少 6 m），一直放到塔脚落进来，累计最多 30 m
 // （拉扯很大时室被拉长，放太多会挤乱主线附近的走廊；放不够的部分由三层走廊环托住，见 plazaTiers 的 footClear）。车站 P2 一次就过
-function buildStructure(site, P, EXCL) { let RX = null, F = null;
+function buildStructure(site, P, EXCL) { let RX = null, F = null, WOOL = null;
+  // v0.9.44 先毛线、再拉伸（1 · 全局拉伸 + 地块对位时可选，默认关）：固定起始线的湿毛线 → 孔洞中心 → 并束（最挤的孔并掉，直到数量合适）→ 地块对位 →
+  // 结果 A 毛线（不拉伸）/ 结果 B 拉伸。默认关：正式版（固定起始线）的分数比现在的方式低（车站 P2 拉扯 0.5：五组 66.6 对 72.8），做成可选
+  if ((P.mode || 'v0') === 'v0' && (P.reg == null || +P.reg > 0) && +P.wool > 0) { const out = P.woolOut === 'A' ? 'A' : 'B'; if (out === 'A') P = { ...P, pull: 0 };
+    const W = buildOnce(site, { ...P, mode: 'frei', _woolOnly: 1, _woolFixed: 1, trace: 0 }, EXCL, null);
+    WOOL = { out, net: W.net, wool0: W.wool0, holes: W.woolSeedsW }; P = { ...P, _woolSeedsW: W.woolSeedsW, _woolIT: out === 'A' ? 20 : 40 }; }
+  // v0.9.44：拉扯 > 0.5 时室被拉扁，塔脚常落不进塔所在的室，原来要放大塔环后整张网重算 3–4 遍。这里按拉扯先放大（拉扯 1 起到 30 m 上限），通常一遍就够
+  if ((P.mode || 'v0') === 'v0' && +P.pull > 0.5) { const e = Math.min(30, Math.round(60 * (+P.pull - 0.5))); RX = (site.coreAtt || site.cores || []).map(() => e); }
   for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX); const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < 30); if (!bad.length) break;
     RX = F.rings.map((_, i) => { const z = bad.find(z => z.ti === i), r = (RX && RX[i]) || 0; return z ? Math.min(30, r + Math.max(6, Math.ceil(2 - z.gap))) : r; }); }
-  F.ringExtra = RX; return F; }
+  F.ringExtra = RX; if (WOOL) { WOOL.kept = F._woolKept || []; F.wool = WOOL; } return F; }
 function buildOnce(site, P, EXCL, RX) {
   if (P.wP < P.wS) P = { ...P, wP: P.wS }; // 主线走廊不比次级走廊窄
   const rnd = mulberry32(P.seed * 977 + 31), U = (a, b) => a + (b - a) * rnd();
@@ -292,7 +299,7 @@ function buildOnce(site, P, EXCL, RX) {
   const primNearG = q => { const gx = Math.floor(q[0] / PC), gy = Math.floor(q[1] / PC); let best = 1e9, bt = [1, 0];
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const l = PH.get((gx + a) + ',' + (gy + b)); if (l) for (const [k, i] of l) { const S = SG[k], d = segDist(q, S[i], S[i + 1]); if (d < best) { best = d; bt = unit(sub(S[i + 1], S[i])); } } }
     return { d: best, t: bt }; };
-  let seeds = [], fixedS = [], WT = null, MET = null; const NET = [];
+  let seeds = [], fixedS = [], WT = null, MET = null, WOOL0 = null, WOOLKEPT = null; const NET = [];
   if (V1) {
     // 行距（垂直场）= 间距 / √aS，行内种子距（顺场）= 间距 × √aS：格子沿局部场拉长，长宽比 = aS
     const hA = p => spacing(p) / Math.sqrt(aS), aL = p => spacing(p) * Math.sqrt(aS);
@@ -367,11 +374,11 @@ function buildOnce(site, P, EXCL, RX) {
     } else {
       // 网络型（frei / vein / slime）：先在 8 m 栅格上模拟出一张网，网的孔洞 = 室；孔洞中心作种子、面积作权重（加权 Voronoi）
       // 模拟结果只取决于下面这些参数，按场地缓存（改走廊宽度、退线等不必重算）；模拟用独立的随机数，缓存与否结果一致
-      const netKey = JSON.stringify([MODE, P.seed, P.sCore, P.sOut, P.coreR, P.pull, primKey, strands.length]); site.netCache = site.netCache || new Map();
+      const FIXW = !!P._woolFixed, netKey = JSON.stringify([MODE, FIXW ? 'fixed' : P.seed, P.sCore, P.sOut, P.coreR, P.pull, primKey, strands.length]); site.netCache = site.netCache || new Map();
       const cachedNet = TR ? null : site.netCache.get(netKey);
-      if (cachedNet) { WT = seeds.map(q => (0.5 * spacing(q)) ** 2 * 0.5); for (const [q, w] of cachedNet.holes) { if (primNearG(q).d < hA(q) * 0.5) continue; seeds.push(q.slice()); fixedS.push(false); WT.push(w); } NET.push(...cachedNet.net); }
+      if (cachedNet) { WT = seeds.map(q => (0.5 * spacing(q)) ** 2 * 0.5); for (const [q, w] of cachedNet.holes) { if (primNearG(q).d < hA(q) * 0.5) continue; seeds.push(q.slice()); fixedS.push(false); WT.push(w); } NET.push(...cachedNet.net); WOOL0 = cachedNet.wool0 || null; }
       else {
-      const rnd2 = mulberry32(P.seed * 7919 + MODE.length * 131), U = (a, b) => a + (b - a) * rnd2(), rnd = rnd2;
+      const rnd2 = mulberry32((FIXW ? 1 : P.seed) * 7919 + MODE.length * 131), U = (a, b) => a + (b - a) * rnd2(), rnd = rnd2;
       const R8 = 8, gx0_ = lx0 - 60, gy1_ = ly1 + 60, GW = Math.ceil((lx1 - lx0 + 120) / R8), GH = Math.ceil((ly1 - ly0 + 120) / R8);
       const gp = (x, y) => [gx0_ + (x + .5) * R8, gy1_ - (y + .5) * R8], gi = p => { const x = Math.floor((p[0] - gx0_) / R8), y = Math.floor((gy1_ - p[1]) / R8); return x >= 0 && y >= 0 && x < GW && y < GH ? y * GW + x : -1; };
       const inG = new Uint8Array(GW * GH); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (inSite(gp(x, y))) inG[y * GW + x] = 1;
@@ -385,8 +392,12 @@ function buildOnce(site, P, EXCL, RX) {
         const B = site.footPolys.slice().sort((a, b) => Math.abs(polyArea(b)) - Math.abs(polyArea(a)))[0], Bc = [...B, B[0]], cum = [0]; for (let k = 1; k < Bc.length; k++) cum.push(cum[k - 1] + dist(Bc[k], Bc[k - 1]));
         const bpt = u => { u = ((u % cum[cum.length - 1]) + cum[cum.length - 1]) % cum[cum.length - 1]; let k = 1; while (cum[k] < u) k++; const f = (u - cum[k - 1]) / (cum[k] - cum[k - 1] || 1); return add(Bc[k - 1], mul(sub(Bc[k], Bc[k - 1]), f)); };
         const diam = Math.hypot(lx1 - lx0, ly1 - ly0), meanSp = (P.sCore + P.sOut) / 2, nT = Math.round(clamp(cum[cum.length - 1] / (meanSp * 0.5), 30, 140)), TH = [];
-        let guard = 0; while (TH.length < nT && guard++ < 4000) { const a = bpt(U(0, cum[cum.length - 1])), b = bpt(U(0, cum[cum.length - 1])); if (dist(a, b) < 0.35 * diam) continue; const n = 44, T = [], L0 = dist(a, b) * 1.06 / (n - 1);
-          for (let k = 0; k < n; k++) { const q = add(a, mul(sub(b, a), k / (n - 1))); T.push(k && k < n - 1 ? add(q, [U(-6, 6), U(-6, 6)]) : q); } TH.push({ T, L0 }); }
+        const mkT = (a, b) => { const n = 44, T = [], L0 = dist(a, b) * 1.06 / (n - 1); for (let k = 0; k < n; k++) { const q = add(a, mul(sub(b, a), k / (n - 1))); T.push(k && k < n - 1 ? add(q, [U(-6, 6), U(-6, 6)]) : q); } TH.push({ T, L0 }); };
+        if (FIXW) { // 固定的起始线（v0.9.44，地块对位的毛线用）：沿场地边等距取 nT 个起点，各自连到周长另一侧（偏移按黄金角错开），不随机
+          const per = cum[cum.length - 1]; for (let k = 0; k < nT; k++) { const ua = (k + 0.5) / nT * per; let b = bpt(ua + per * (0.5 + 0.2 * Math.sin(k * 2.39996))); const a = bpt(ua);
+            if (dist(a, b) < 0.35 * diam) b = bpt(ua + per * 0.5); if (dist(a, b) < 0.35 * diam) continue; mkT(a, b); } }
+        else { let guard = 0; while (TH.length < nT && guard++ < 4000) { const a = bpt(U(0, cum[cum.length - 1])), b = bpt(U(0, cum[cum.length - 1])); if (dist(a, b) < 0.35 * diam) continue; mkT(a, b); } }
+        if (TR || FIXW) WOOL0 = TH.map(t => [t.T[0].slice(), t.T[t.T.length - 1].slice()]);
         const fixedPts = []; for (const S of strands) for (const q of resample(S, 12)) if (inSite(q)) fixedPts.push(q);
         for (let it = 0; it < 60; it++) { const HH = new Map(), C4 = 30, all = []; TH.forEach((t, ti) => t.T.forEach((q, k) => all.push([q, ti, k]))); fixedPts.forEach(q => all.push([q, -1, 0]));
           all.forEach((e, idx) => { const k = Math.floor(e[0][0] / C4) * 65536 + Math.floor(e[0][1] / C4); let l = HH.get(k); if (!l) HH.set(k, l = []); l.push(idx); });
@@ -447,7 +458,7 @@ function buildOnce(site, P, EXCL, RX) {
       // 兜底：网太稀、孔洞太少（比如没有主吸引点、也就没有主线把场地切开，空隙连成一片通到场地外被丢掉）→ 按疏密场补普通种子
       // 只补空当：离已有种子都超过 1.3 个间距的地方才补（大孔通到场地外被丢掉的那片、网太稀的地方），不冲淡网本身的形态
       { const extra = bluePts(q => 0.9 * spacing(q)); for (const q of extra) { if (primNearG(q).d < hA(q) * 0.5) continue; if (seeds.some(r => dist(r, q) < 1.3 * spacing(q))) continue; seeds.push(q); fixedS.push(false); WT.push((0.5 * spacing(q)) ** 2 * 0.5); holesOut.push([q, (0.5 * spacing(q)) ** 2 * 0.5]); if (TR) TR.seedRow.push(0); } }
-      if (!TR) { site.netCache.set(netKey, { holes: holesOut, net: NET.slice() }); if (site.netCache.size > 12) site.netCache.delete(site.netCache.keys().next().value); }
+      if (!TR) { site.netCache.set(netKey, { holes: holesOut, net: NET.slice(), wool0: WOOL0 }); if (site.netCache.size > 12) site.netCache.delete(site.netCache.keys().next().value); }
       }
     }
     gx0 = lx0; gy0 = ly0; gx1 = lx1; gy1 = ly1;
@@ -501,9 +512,13 @@ function buildOnce(site, P, EXCL, RX) {
     const CI = []; for (let j = 0; j < SX.length; j++) if (legal([SX[j], SY[j]])) CI.push(j);
     const dmin = new Float64Array(CI.length).fill(1e18), spc = CI.map(j => spG([SX[j], SY[j]]));
     const upd = q => { for (let m = 0; m < CI.length; m++) { const j = CI[m], d = Math.hypot(SX[j] - q[0], SY[j] - q[1]); if (d < dmin[m]) dmin[m] = d; } };
-    for (const q of seeds) upd(q);
-    for (let k = 0; k < nFree && CI.length; k++) { let bm = 0, bv = -1; for (let m = 0; m < CI.length; m++) { const v = dmin[m] / spc[m]; if (v > bv) { bv = v; bm = m; } } const q = [SX[CI[bm]], SY[CI[bm]]]; seeds.push(q); fixedS.push(false); if (TR && TR.seedRow) TR.seedRow.push(0); upd(q); }
-    const free = fixedS.map(f => !f), hist = TR ? { 0: seeds.map(A) } : null, IT = 80, Bk = 130;
+    for (const q of seeds) upd(q); let k0 = 0;
+    // 先毛线（v0.9.44）：毛线的孔洞中心作起点；比要的多时「并束」——反复去掉离别人最近（按当地间距算）的那个孔，直到数量合适
+    if (P._woolSeedsW) { const IS = P._woolSeedsW.filter(w => inSite(w) && !inWater(w)).map(Ai).filter(legal), nf = seeds.length;   // 只用场地里的孔（场地外的点取不到样，找平衡时动不了）
+      while (IS.length > nFree) { let bi = -1, bd = 1e18; for (let i = 0; i < IS.length; i++) { let m = 1e18; const si = spG(IS[i]); for (let j = 0; j < IS.length; j++) if (j !== i) m = Math.min(m, dist(IS[i], IS[j]) / si); for (let j = 0; j < nf; j++) m = Math.min(m, dist(IS[i], seeds[j]) / si); if (m < bd) { bd = m; bi = i; } } IS.splice(bi, 1); }
+      for (const q of IS) { seeds.push(q); fixedS.push(false); if (TR && TR.seedRow) TR.seedRow.push(0); upd(q); k0++; } WOOLKEPT = IS.map(A); }
+    for (let k = k0; k < nFree && CI.length; k++) { let bm = 0, bv = -1; for (let m = 0; m < CI.length; m++) { const v = dmin[m] / spc[m]; if (v > bv) { bv = v; bm = m; } } const q = [SX[CI[bm]], SY[CI[bm]]]; seeds.push(q); fixedS.push(false); if (TR && TR.seedRow) TR.seedRow.push(0); upd(q); }
+    const free = fixedS.map(f => !f), hist = TR ? { 0: seeds.map(A) } : null, IT = P._woolIT != null ? +P._woolIT : 80, Bk = 130;
     // 取样点找最近的种子：整数网格分桶（每次迭代重建；种子少，桶大约一个间距）
     let bx0 = 1e18, by0 = 1e18, bx1 = -1e18, by1 = -1e18; for (let j = 0; j < SX.length; j++) { bx0 = Math.min(bx0, SX[j]); by0 = Math.min(by0, SY[j]); bx1 = Math.max(bx1, SX[j]); by1 = Math.max(by1, SY[j]); }
     bx0 -= 2 * Bk; by0 -= 2 * Bk; const NBX = Math.ceil((bx1 - bx0) / Bk) + 3, NBY = Math.ceil((by1 - by0) / Bk) + 3, head = new Int32Array(NBX * NBY), nxt = new Int32Array(seeds.length);
@@ -526,6 +541,8 @@ function buildOnce(site, P, EXCL, RX) {
       if (hist && (it + 1 === 5 || it + 1 === 20 || it + 1 === IT)) hist[it + 1] = seeds.map(A); }
     REG = { targets, snap: targets.map(t => [t.g[0], t.g[1], (t.prim ? Math.min(0.35, regSnap) : regSnap) * spG(t.g)]), hist, free, nFree, plots: PL };
   }
+  // 只要毛线（v0.9.44，给 1 · 全局拉伸用）：孔洞中心 + 线，不做后面的分格
+  if (P._woolOnly) return { woolSeedsW: seeds.filter((_, i) => !fixedS[i]).map(A), net: NET.map(L => L.map(q => q.slice())), wool0: WOOL0 };
   if (TR) { TR.seedsG = seeds.map(q => q.slice()); TR.seedsW = seeds.map(A); TR.fixedS = fixedS.slice(); TR.v0 = WORLD ? null : { ctr, t0, aS }; TR.mode = MODE; TR.net = NET.map(L => L.map(q => q.slice())); }
   // 4 Voronoi（G）→ 拉回场地
   const BIG = [[gx0 - 3000, gy0 - 3000], [gx1 + 3000, gy0 - 3000], [gx1 + 3000, gy1 + 3000], [gx0 - 3000, gy1 + 3000]];
@@ -756,14 +773,13 @@ function buildOnce(site, P, EXCL, RX) {
       return primNearG(Ai(q)).d * Math.sqrt(aS) < 25 ? 'prim' : 'joint'; });
     const PLs = REG.plots, cov = new Map(), tot = new Map(); for (let i = 0; i < NN; i++) { const l = PLs.lab[i]; if (!l || !PLs.blk[i]) continue; tot.set(l, (tot.get(l) || 0) + 1); if (corr[i]) cov.set(l, (cov.get(l) || 0) + 1); }
     const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
-    // 公园不算农田（v0.9.42）：平面上是公园，统计和评分里也不再算成农田
-    { const pk = new Set(parks); if (pk.size) for (let i = 0; i < NN; i++) if (farm[i] && pk.has(PLs.lab[i])) { farm[i] = 0; farmA--; } }
-    reg = { targets, kind, parks, parkSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
+    // v0.9.44：公园先不放（留给下一个功能：建筑 + 公共开放空间）。这里只记下「结构没碰到的地块」，不显示、照常算农田
+    reg = { targets, kind, untouched: parks, untouchedSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
       aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
-  return { reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
+  return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
     grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, farm, stripe, dc },
-    cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cells.length, bld: nB, totL, farmA: farmA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
+    cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cellPolys.length, farmPieces: cells.length, bld: nB, totL, farmA: farmA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
 }
 
 
@@ -851,7 +867,7 @@ function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.gr
     raw.spanShare = (F.bridgeL + (F.roadL || 0)) / (L || 1); raw.alongStreet = (F.roadSpansL || []).filter(x => x > 30).reduce((a, b) => a + b, 0) / (L || 1);
     G.span = (lin(raw.spanShare, ...B.span) + lin(raw.alongStreet, ...B.along)) / 2; }
   raw.corrPerFarm = st.corrA / (st.farmA || 1); G.eff = lin(raw.corrPerFarm, ...B.eff);
-  if (F.reg && F.reg.targets.length) { raw.regRate = F.reg.aligned / F.reg.targets.length; raw.parks = F.reg.parks.length; G.reg = 100 * raw.regRate; } else G.reg = null;
+  if (F.reg && F.reg.targets.length) { raw.regRate = F.reg.aligned / F.reg.targets.length; raw.untouched = F.reg.untouched.length; G.reg = 100 * raw.regRate; } else G.reg = null;
   // 问题（对应张量场的"断头路"）：白块（离任何室都超过一个主线走廊宽的走廊面）；换了窄走廊的室只提示
   { const W = g.W, H = g.H, cm = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) cm[i] = g.cellsM[i] ? 1 : 0; const d = edt(cm, W, H); let blob = 0; const lim = Math.max(F.P ? F.P.wP : 20, 20);
     for (let i = 0; i < W * H; i++) { if (!g.corr[i] || !site.landM[i] || site.waterM[i] || d[i] * g.RES <= lim) continue; const x = g.xmin + (i % W + .5) * g.RES, y = g.ymax - (((i / W) | 0) + .5) * g.RES; if (F.towers.some(t => Math.hypot(x - t[0], y - t[1]) < t[2] + 40) || (F.gatePlates || []).some(q => dist([x, y], q.c) < q.r + 20)) continue; blob++; }
