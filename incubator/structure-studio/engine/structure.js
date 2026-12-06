@@ -830,7 +830,8 @@ function meshes(F, P) {
 }
 
 // 方案打分（与张量场工作室统一：5 组各 0–100 分，按权重加权；lin = 在"差"与"好"之间线性折算，band = 落在合理区间内满分）
-const SCORE_W0 = { farm: 20, cells: 35, prim: 15, span: 15, eff: 15 };
+// 对位（v0.9.43）：地块中心成为交点的比例，只在地块对位打开时有分；默认权重 65 ≈ 总分的 40%（其余五组共 100）
+const SCORE_W0 = { farm: 20, cells: 35, prim: 15, span: 15, eff: 15, reg: 65 };
 const SCORE_B = { farm: [0.60, 0.68, 0.80, 0.90], cv: [0.75, 0.30], small: [10, 0], acute: [0.12, 0], cov: [0.55, 0.95], span: [0.32, 0.14], along: [0.10, 0.02], eff: [0.45, 0.22] };
 function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.grid, st = F.stats, B = SCORE_B;
   const lin = (x, bad, good) => clamp((x - bad) / (good - bad), 0, 1) * 100, band = (x, z0, lo, hi, z1) => x < lo ? lin(x, z0, lo) : x > hi ? lin(x, z1, hi) : 100;
@@ -850,6 +851,7 @@ function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.gr
     raw.spanShare = (F.bridgeL + (F.roadL || 0)) / (L || 1); raw.alongStreet = (F.roadSpansL || []).filter(x => x > 30).reduce((a, b) => a + b, 0) / (L || 1);
     G.span = (lin(raw.spanShare, ...B.span) + lin(raw.alongStreet, ...B.along)) / 2; }
   raw.corrPerFarm = st.corrA / (st.farmA || 1); G.eff = lin(raw.corrPerFarm, ...B.eff);
+  if (F.reg && F.reg.targets.length) { raw.regRate = F.reg.aligned / F.reg.targets.length; raw.parks = F.reg.parks.length; G.reg = 100 * raw.regRate; } else G.reg = null;
   // 问题（对应张量场的"断头路"）：白块（离任何室都超过一个主线走廊宽的走廊面）；换了窄走廊的室只提示
   { const W = g.W, H = g.H, cm = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) cm[i] = g.cellsM[i] ? 1 : 0; const d = edt(cm, W, H); let blob = 0; const lim = Math.max(F.P ? F.P.wP : 20, 20);
     for (let i = 0; i < W * H; i++) { if (!g.corr[i] || !site.landM[i] || site.waterM[i] || d[i] * g.RES <= lim) continue; const x = g.xmin + (i % W + .5) * g.RES, y = g.ymax - (((i / W) | 0) + .5) * g.RES; if (F.towers.some(t => Math.hypot(x - t[0], y - t[1]) < t[2] + 40) || (F.gatePlates || []).some(q => dist([x, y], q.c) < q.r + 20)) continue; blob++; }

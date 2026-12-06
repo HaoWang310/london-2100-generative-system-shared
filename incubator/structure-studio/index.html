@@ -227,6 +227,10 @@ body.cards-on #cardBar{display:flex}
 .pmCT{display:flex;align-items:baseline;gap:6px}.pmCT b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}.pmCT span{font-size:11.5px;color:var(--grey)}
 .pmCG{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;color:var(--ink);margin:2px 0;font-variant-numeric:tabular-nums}
 .pmCS{font-size:10.5px;line-height:1.4;color:var(--grey)}
+.pmMx{display:grid;gap:6px;margin:6px 0}.pmMxH{font-size:10.5px;color:var(--grey);text-align:center}
+.pmMxC{display:flex;flex-direction:column;gap:1px;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--card);font-size:10px;line-height:1.35;color:var(--grey);min-width:0}
+.pmMxC img{width:100%;aspect-ratio:1;border-radius:6px;display:block;cursor:pointer;background:#000}.pmMxC b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pmMxC.cur{border-color:#cff24a}.pmMxC.best{box-shadow:0 0 0 1px var(--ink) inset}.pmMxC.view{border-color:#0a84ff}.pmMxC .pmLink{align-self:flex-start;font-size:10.5px}.pmMxNow{color:#cff24a}
 .pmCCtl{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:8px;margin:6px 0}.pmCCtl label{font-size:12px;color:var(--grey)}.pmCCtl output{font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);min-width:20px;text-align:right}
 .pmCCtl .pmSeg{grid-column:2 / 4}
 .pmSeg{display:flex;background:var(--fill);border-radius:8px;padding:2px;gap:2px}.pmSeg button{flex:1;border:0;background:none;color:var(--grey);font:inherit;font-size:11.5px;padding:5px 4px;border-radius:6px;cursor:pointer}.pmSeg button.on{background:var(--raise);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pmSeg button:disabled{opacity:.35;cursor:default}
@@ -269,11 +273,11 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 .displayPanel .dpGrid + .dpGrid{margin-top:8px}
 </style>
 <script>if(!/[#&?]noskin\b/.test(location.href)){var d0=document.documentElement;d0.classList.add("l2ui");/* 23 Nov 2026: a phone is known before anything is laid out (shared/ui/phone.css) */try{var h0=location.hash||"";if(!/[#&]nophone\b/.test(h0)&&(/[#&]phone\b/.test(h0)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d0.classList.add("l2phone");}catch(e){}}</script><link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2"><link rel="stylesheet" href="../../shared/ui/studio.css?v=1"><link rel="stylesheet" href="skin.css?v=4">
-<link rel="stylesheet" href="intro/intro.css?v=0.9.42">
+<link rel="stylesheet" href="intro/intro.css?v=0.9.43">
 </head>
 <body>
 <!-- 开场短片（intro/）：页面一开始就盖上，场地和结构在下面照常载入；规则见 intro/intro.js 开头 -->
-<script src="intro/intro.js?v=0.9.42"></script>
+<script src="intro/intro.js?v=0.9.43"></script>
 <div id="view">
   <canvas id="gl"></canvas>
   <canvas id="plan"></canvas>
@@ -424,13 +428,13 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- 引擎文件带版本号：页面和引擎各自有缓存，一新一旧会出错（黑屏、圆塔）。每次发版把这里的版本号改成 CHANGELOG 最新一条（测试会核对） -->
-<script src="engine/structure.js?v=0.9.42"></script>
-<script src="engine/deck.js?v=0.9.42"></script>
-<script src="engine/tower.js?v=0.9.42"></script>
-<script src="engine/nav.js?v=0.9.42"></script>
-<script src="intro/data.js?v=0.9.42"></script>
-<script src="intro/draw.js?v=0.9.42"></script>
-<script src="intro/scene5.js?v=0.9.42"></script>
+<script src="engine/structure.js?v=0.9.43"></script>
+<script src="engine/deck.js?v=0.9.43"></script>
+<script src="engine/tower.js?v=0.9.43"></script>
+<script src="engine/nav.js?v=0.9.43"></script>
+<script src="intro/data.js?v=0.9.43"></script>
+<script src="intro/draw.js?v=0.9.43"></script>
+<script src="intro/scene5.js?v=0.9.43"></script>
 <script>
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1031,7 +1035,7 @@ function syncReg() { const on = regActive(); for (const id of ['regSnap', 'regBa
   $('seedCard').hidden = on; $('reg').checked = !!+P.reg;
   $('schemeNote').textContent = on ? L('新逻辑没有随机：同一场地、同一组参数，结果固定。下面的方案比较改成比较疏密三档（密 / 当前 / 疏）。室内现在铺满农田；沿走廊的建筑之后单独做。', 'No randomness in the new logic: the same site and settings always give the same result. Comparing runs now compares three densities (dense / current / sparse). Cells are farmland for now; buildings along the corridors come later.')
     : L('换一个随机种子，得到同一套规律下的另一种方案（这一步只看平面）。室内现在铺满农田；沿走廊的建筑之后单独做成一个功能，这里先不排。', 'Change the random seed for another layout of the same rules (plan only). Cells are farmland for now; buildings along the corridors come later.');
-  if (on && CMP.range === 'seed') CMP.range = 'density'; if (!on && CMP.range === 'density') CMP.range = 'seed'; if (typeof renderCmp === 'function') renderCmp(); }
+  if (on && CMP.range === 'seed') CMP.range = 'density'; if (!on && (CMP.range === 'density' || CMP.range === 'matrix')) CMP.range = 'seed'; if (typeof renderCmp === 'function') renderCmp(); }
 $('reg').onchange = e => { guidedRollback(e.target); P.reg = e.target.checked ? 1 : 0; syncReg(); savePSoon(); if (CMP.list.length && !CMP.running) { CMP.stale = true; unpreview(); renderCmp(); }
   if (DEMO.on && DEMO.guided && !DEMO.full) { clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 60); return; } if (DEMO.on) demoExit(); clearTimeout(fine); clearTimeout(pending); $('busy').style.display = 'block'; pending = setTimeout(() => solve(false), 30); };
 $('mode').onchange = e => { guidedRollback(e.target); P.mode = e.target.value; P.v1 = P.mode === 'v1' ? 1 : 0; syncWCore(); syncReg(); if (DEMO.on && DEMO.guided && !DEMO.full) { clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 60); return; } if (DEMO.on) demoExit(); clearTimeout(fine); clearTimeout(pending); $('busy').style.display = 'block'; pending = setTimeout(() => solve(false), 30); };
@@ -1467,7 +1471,8 @@ function demoExit(keep3d) { if (!DEMO.on) return; DEMO.on = false; document.body
 // ── 方案比较（与张量场工作室统一）：5 组自动打分（各 0–100，按权重加权），按设定的数量自动试多个方案，排序比较 ──
 const SGROUPS = [['farm', '农田', 'Farmland', '农田占场地的比例', 'farmland share of the site'], ['cells', '室', 'Cells', '大小均匀、过小与尖角的室', 'even sizes, small and sharp cells'],
   ['prim', '主线', 'Primaries', '主线做成主线走廊的比例', 'primaries built as primary corridors'], ['span', '跨越', 'Spans', '跨街道 / 水面的长度、顺街走的段', 'length over streets / water, runs along streets'],
-  ['eff', '效率', 'Efficiency', '每公顷农田需要的走廊面积', 'corridor area per hectare of farmland']];
+  ['eff', '效率', 'Efficiency', '每公顷农田需要的走廊面积', 'corridor area per hectare of farmland'],
+  ['reg', '对位', 'Registration', '地块中心成为交点的比例（地块对位打开时才有）', 'plot centres that became junctions (only with plot registration)']];
 const MODES8 = ['v0', 'v1', 'v2', 'radial', 'dual', 'frei', 'vein', 'slime'];
 const modeName = m => { const o = $('mode').querySelector('option[value="' + m + '"]'); return o ? o.textContent : m; };
 const SW = Object.assign({}, SS.SCORE_W0); try { const s = JSON.parse(localStorage.getItem('structureStudio.scoreW') || 'null'); if (s) Object.assign(SW, s); } catch (e) {}
@@ -1486,8 +1491,8 @@ function renderScore() { const box = $('scoreBox'); if (!box) return; const s = 
   if (s.warn && s.warn.length) h += '<p class="pmHint">' + L(s.warn[0].n + ' 个室太窄，换成了较窄的走廊', s.warn[0].n + ' cell(s) too thin got a narrower corridor') + '</p>';
   for (const [k, z, e, dz, de] of SGROUPS) { const v = s.groups[k];
     h += '<div class="pmSRow"><div class="pmSName"><b>' + L(z, e) + '</b><span>' + L(dz, de) + '</span></div><div class="pmSBar"><i style="width:' + (v == null ? 0 : Math.round(v)) + '%"></i></div><span class="pmSVal">' + (v == null ? '—' : Math.round(v)) + '</span>' +
-      '<label class="pmSW" title="' + L('权重', 'Weight') + '"><input type="range" min="0" max="50" step="5" value="' + SW[k] + '" data-g="' + k + '" aria-label="' + L(z + '权重', e + ' weight') + '"><em>' + SW[k] + '</em></label></div>'; }
-  box.innerHTML = h + '<p class="pmHint">' + L('右边的滑块是各组权重：总分 = 各组分数按权重加权平均。没有数据的组（—）不计入。', 'The sliders on the right are the weights: the score is the groups averaged by weight. A group without data (—) is left out.') + '</p>'; }
+      '<label class="pmSW" title="' + L('权重', 'Weight') + '"><input type="range" min="0" max="100" step="5" value="' + SW[k] + '" data-g="' + k + '" aria-label="' + L(z + '权重', e + ' weight') + '"><em>' + SW[k] + '</em></label></div>'; }
+  box.innerHTML = h + '<p class="pmHint">' + L('右边的滑块是各组权重：总分 = 各组分数按权重加权平均。没有数据的组（—）不计入。「对位」默认 65，约占总分的 40%：结构读地块，再用对位率反过来挑疏密。', 'The sliders on the right are the weights: the score is the groups averaged by weight. A group without data (—) is left out. Registration defaults to 65, about 40% of the score: the structure reads the plots, and the registration rate in turn picks the density.') + '</p>'; }
 $('scoreBox').addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.g; if (!k) return; SW[k] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value;
   try { localStorage.setItem('structureStudio.scoreW', JSON.stringify(SW)); } catch (err) {} const s = curScore(); if (s) $('scoreBox').querySelector('.pmSHead b').textContent = Math.round(totalOf(s.groups)); renderCmp(); strip(); });
 let scoreT = null; function scoreSoon() { clearTimeout(scoreT); scoreT = setTimeout(() => { renderScore(); if (CMP.list.length && !CMP.running) { const c = CMP.list.find(c => c.cur); markCur(); renderCmp(); strip(); } }, 60); }
@@ -1510,13 +1515,20 @@ function previewBase(sk) { const g = F.grid; if (!F._pvG) F._pvG = makePlanBase(
   const gi = PAL.grad && F._pb && F._pb.grad ? Object.entries(F._pb.grad).filter(([key]) => key.startsWith(SCHEME + '|')).map(e => e[1])[0] : null; sketchDraw(x, sk, X, k, true, gi); return cv; }
 function preview(i) { const c = CMP.list[i]; if (!c || CMP.running && CMP.show === 'full') return; if (c.cur || CMP.preview === i) { unpreview(); return; } CMP.preview = i; cmpBase = previewBase(c.sketch); renderScore(); renderCmp(); strip(); drawPlan(); }
 function unpreview() { if (CMP.preview == null) return; CMP.preview = null; cmpBase = null; renderScore(); renderCmp(); strip(); drawPlan(); }
-function markCur() { for (const c of CMP.list) c.cur = c.tier ? c.sCore === P.sCore && c.sOut === P.sOut && c.mode === P.mode : c.seed === P.seed && c.mode === P.mode; }
+function markCur() { for (const c of CMP.list) c.cur = c.tier ? c.sCore === P.sCore && c.sOut === P.sOut && c.mode === P.mode && (c.pullV == null || c.pullV === P.pull) : c.seed === P.seed && c.mode === P.mode; }
 // 疏密三档（v0.9.40，地块对位打开时第 5 步比较这个）：当前的核心 / 外围间距 × 0.8、× 1、× 1.25（限在滑块范围内）
 const TIERS = () => [['dense', L('密', 'Dense'), 0.8], ['cur', L('当前', 'Current'), 1], ['sparse', L('疏', 'Sparse'), 1.25]].map(([tier, name, k]) => ({ tier, name,
   sCore: k === 1 ? P.sCore : Math.min(180, Math.max(60, Math.round(P.sCore * k / 5) * 5)), sOut: k === 1 ? P.sOut : Math.min(420, Math.max(140, Math.round(P.sOut * k / 10) * 10)) }));
 const isDensity = () => CMP.range === 'density' && regActive();
 // 到了滑块尽头时，「密」或「疏」会和「当前」一样，这一档跳过（v0.9.42）
 const TIERS_U = () => TIERS().filter(t => t.tier === 'cur' || t.sCore !== P.sCore || t.sOut !== P.sOut);
+const isMatrix = () => CMP.range === 'matrix' && regActive(), isFixedSet = () => isDensity() || isMatrix();
+// 方案矩阵（v0.9.43）：疏密三档 × 拉扯（当前 −0.5 / 当前 / +0.5，限在 0–2），一套规则给出一群方案
+const PULLS = () => [...new Set([Math.max(0, P.pull - 0.5), P.pull, Math.min(2, P.pull + 0.5)].map(v => Math.round(v * 100) / 100))];
+const MATRIX = () => { const T = TIERS_U(), Q = PULLS(), out = []; T.forEach((t, r) => Q.forEach((pv, c) => out.push({ ...t, pullV: pv, mxR: r, mxC: c, name: t.name + L(' · 拉扯 ', ' · pull ') + pv.toFixed(2) }))); return out; };
+const fixedRuns = () => isMatrix() ? MATRIX() : TIERS_U();
+const runLabel = c => c.tier ? c.name + ' · ' + c.sCore + ' → ' + c.sOut + ' m' : L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode);
+const regLine = c => c.reg ? L('对位 ', 'reg. ') + Math.round(100 * c.reg.al / (c.reg.tg || 1)) + '% · ' + L('公园 ', 'parks ') + c.reg.parks : '';
 const tierSkipNote = () => { const all = TIERS(), u = TIERS_U(); if (u.length === all.length) return ''; const gone = all.filter(t => !u.includes(t)).map(t => t.tier);
   return gone.includes('dense') ? L(' 「密」已到滑块下限，和当前相同，这次跳过。', ' "Dense" is already at the slider minimum, the same as the current one, so it is skipped.') : L(' 「疏」已到滑块上限，和当前相同，这次跳过。', ' "Sparse" is already at the slider maximum, the same as the current one, so it is skipped.'); };
 // 底部缩略图条：所有方案，最高分标绿，正在预览的标蓝
@@ -1524,7 +1536,7 @@ var stripEl = document.createElement('div'); stripEl.id = 'cmpStrip'; stripEl.hi
 var popEl = document.createElement('div'); popEl.id = 'cmpPop'; var stageEl = document.createElement('div'); stageEl.id = 'cmpStage'; stageEl.hidden = true;
 document.body.append(stripEl, popEl, stageEl);
 function strip() { if (!CMP || !stripEl) return; if (!CMP.list.length || mode !== '2d') { stripEl.hidden = true; return; } const top = ranked()[0];
-  stripEl.innerHTML = CMP.list.map((c, i) => '<button type="button" class="pmTh' + (top && top.i === i ? ' best' : '') + (CMP.preview === i ? ' view' : '') + (c.cur ? ' cur' : '') + '" data-i="' + i + '" title="' + (c.tier ? c.name + ' · ' + c.sCore + ' → ' + c.sOut + ' m' : L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode)) + '">' +
+  stripEl.innerHTML = CMP.list.map((c, i) => '<button type="button" class="pmTh' + (top && top.i === i ? ' best' : '') + (CMP.preview === i ? ' view' : '') + (c.cur ? ' cur' : '') + '" data-i="' + i + '" title="' + runLabel(c) + '">' +
     '<img alt="" src="' + c.img + '"><span>' + Math.round(totalOf(c.groups)) + (c.cur ? L(' 当前', ' now') : c.round === 2 ? L(' 细', ' fine') : '') + '</span></button>').join('');
   stripEl.hidden = false; const last = stripEl.lastElementChild; if (CMP.running && last) last.scrollIntoView({ block: 'nearest', inline: 'end' }); }
 stripEl.addEventListener('click', e => { const b = e.target.closest('.pmTh'); if (b) preview(+b.dataset.i); });
@@ -1540,25 +1552,34 @@ function estText() { return L(CMP.N + ' 个方案，', CMP.N + ' runs, ') + esti
 function renderCmp() { const box = $('cmpBox'); if (!box) return; const running = CMP.running;
   let h = '<div class="pmCHead"><b>' + L('方案比较', 'Compare runs') + '</b>' + (running ? '<button type="button" class="pmLink" data-act="stop">' + L('停止', 'Stop') + '</button>' : '') + '</div>';
   if (!running) {
-    if (isDensity()) h += '<p class="pmHint">' + L('地块对位打开时没有随机，换种子不会变。这里比较三档疏密：当前的核心 / 外围间距 × 0.8（密）、× 1（当前）、× 1.25（疏），前面其他参数不变，按总分排序。', 'With plot registration on there is no randomness, so seeds change nothing. This compares three densities: the current core / outer spacing × 0.8 (dense), × 1 (current) and × 1.25 (sparse), everything else unchanged, ranked by score.') + tierSkipNote() + '</p>';
+    if (isMatrix()) h += '<p class="pmHint">' + L('方案矩阵：行 = 疏密三档（当前间距 × 0.8 / × 1 / × 1.25），列 = 拉扯（当前 −0.5 / 当前 / +0.5）。一套规则给出一群方案，每格标总分、对位率、公园和室数；点缩略图预览，点「用这个」就用那一格。', 'Run matrix: rows are three densities (current spacing × 0.8 / × 1 / × 1.25), columns are pull (current −0.5 / current / +0.5). One set of rules, a family of runs; each cell shows the score, registration rate, parks and cells. Click a thumbnail to preview, “Use” to take it.') + tierSkipNote() + '</p>';
+    else if (isDensity()) h += '<p class="pmHint">' + L('地块对位打开时没有随机，换种子不会变。这里比较三档疏密：当前的核心 / 外围间距 × 0.8（密）、× 1（当前）、× 1.25（疏），前面其他参数不变，按总分排序。', 'With plot registration on there is no randomness, so seeds change nothing. This compares three densities: the current core / outer spacing × 0.8 (dense), × 1 (current) and × 1.25 (sparse), everything else unchanged, ranked by score.') + tierSkipNote() + '</p>';
     else h += '<p class="pmHint">' + (CMP.range === 'modes' ? L('第 1 轮 8 种生成模式各试一次（用当前种子），第 2 轮在相对得分最高的两种模式里换种子细调；按总分排序。前面各步的参数不变。', 'Round 1 tries each of the 8 generation modes once (current seed); round 2 fine-tunes the two modes that did best against the average, with new seeds. Ranked by score. Your settings in the earlier steps stay.')
       : L('前面各步的参数和第 3 步的生成模式都不变，只换随机种子：比较同一套规律下网的不同排布，按总分排序。', 'Your settings and the generation mode stay; only the random seed changes: different layouts of the same rules, ranked by score.')) + '</p>';
-    if (!isDensity()) h += '<div class="pmCCtl"><label>' + L('方案数', 'Runs') + '</label><input type="range" min="1" max="24" step="1" value="' + CMP.N + '" data-ctl="n" aria-label="' + L('方案数', 'Runs') + '"><output>' + CMP.N + '</output></div>';
-    h += '<div class="pmCCtl"><label>' + L('范围', 'Range') + '</label><div class="pmSeg">' + (regActive() ? '<button type="button" data-range="density" class="' + (CMP.range === 'density' ? 'on' : '') + '">' + L('疏密三档', 'Three densities') + '</button>' : '<button type="button" data-range="seed" class="' + (CMP.range === 'seed' ? 'on' : '') + '">' + L('只换种子', 'Seeds only') + '</button>') + '<button type="button" data-range="modes" class="' + (CMP.range === 'modes' ? 'on' : '') + '"' + (CMP.N < 10 ? ' disabled title="' + L('方案数至少 10 个（8 种模式 + 2 个细调）', 'At least 10 runs (8 modes + 2 fine-tunes)') + '"' : '') + '>' + L('所有模式', 'All modes') + '</button></div></div>';
+    if (!isFixedSet()) h += '<div class="pmCCtl"><label>' + L('方案数', 'Runs') + '</label><input type="range" min="1" max="24" step="1" value="' + CMP.N + '" data-ctl="n" aria-label="' + L('方案数', 'Runs') + '"><output>' + CMP.N + '</output></div>';
+    h += '<div class="pmCCtl"><label>' + L('范围', 'Range') + '</label><div class="pmSeg">' + (regActive() ? '<button type="button" data-range="density" class="' + (CMP.range === 'density' ? 'on' : '') + '">' + L('疏密三档', 'Three densities') + '</button><button type="button" data-range="matrix" class="' + (CMP.range === 'matrix' ? 'on' : '') + '">' + L('方案矩阵', 'Run matrix') + '</button>' : '<button type="button" data-range="seed" class="' + (CMP.range === 'seed' ? 'on' : '') + '">' + L('只换种子', 'Seeds only') + '</button>') + '<button type="button" data-range="modes" class="' + (CMP.range === 'modes' ? 'on' : '') + '"' + (CMP.N < 10 ? ' disabled title="' + L('方案数至少 10 个（8 种模式 + 2 个细调）', 'At least 10 runs (8 modes + 2 fine-tunes)') + '"' : '') + '>' + L('所有模式', 'All modes') + '</button></div></div>';
     h += '<div class="pmCCtl"><label>' + L('展示', 'Show') + '</label><div class="pmSeg">' + [['full', '完整过程', 'Whole process'], ['result', '只看结果', 'Results'], ['off', '不展示', 'No display']].map(([k, z, e]) => '<button type="button" data-show="' + k + '" class="' + (CMP.show === k ? 'on' : '') + '">' + L(z, e) + '</button>').join('') + '</div></div>';
-    h += '<p class="pmHint pmEst">' + (isDensity() ? L(TIERS_U().length + ' 个方案，约 ' + Math.round(TIERS_U().length * PER[CMP.show]) + ' 秒。', TIERS_U().length + ' runs, about ' + Math.round(TIERS_U().length * PER[CMP.show]) + ' s.') : CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.')) + '</p>'; }
-  if (!running && !CMP.list.length) { if (CMP.N > 1 || isDensity()) h += '<div class="pmActs"><button type="button" class="mini primary" data-act="run">' + L('开始比较', 'Start') + '</button></div>'; }
+    h += '<p class="pmHint pmEst">' + (isFixedSet() ? (n => L(n + ' 个方案，约 ' + Math.round(n * PER[CMP.show] * (isMatrix() ? 1.8 : 1)) + ' 秒' + (isMatrix() ? '（拉扯 ≥1 的方案每个要 10–20 秒）' : '') + '。', n + ' runs, about ' + Math.round(n * PER[CMP.show] * (isMatrix() ? 1.8 : 1)) + ' s' + (isMatrix() ? ' (runs with pull ≥1 take 10–20 s each)' : '') + '.'))(fixedRuns().length) : CMP.N > 1 ? estText() : L('方案数为 1 时就是当前这一个方案（上面拖种子换）；设为 2 个以上，自动试多个方案并打分比较。', 'With 1 run it is just the current one (drag the seed above); set 2 or more to try several runs automatically and compare their scores.')) + '</p>'; }
+  if (!running && !CMP.list.length) { if (CMP.N > 1 || isFixedSet()) h += '<div class="pmActs"><button type="button" class="mini primary" data-act="run">' + L('开始比较', 'Start') + '</button></div>'; }
   else if (CMP.list.length || running) {
     if (running) h += '<div class="pmProg"><i style="width:' + Math.round(100 * CMP.i / CMP.n) + '%"></i></div><p class="pmHint">' + L('已完成 ' + CMP.i + ' / ' + CMP.n + ' 个方案' + (CMP.n1 && CMP.i >= CMP.n1 ? '（细调阶段）' : ''), CMP.i + ' of ' + CMP.n + ' runs done' + (CMP.n1 && CMP.i >= CMP.n1 ? ' (fine-tuning)' : '')) + '</p>';
     if (CMP.stale && !running) h += '<p class="pmWarn">' + L('前面的参数改过了：这些比较结果是按原来的参数算的，请重新比较。', 'Settings changed since: these runs used the old settings; compare again.') + '</p>';
     const rows = ranked(), cur = rows.find(r => r.c.cur), top = rows.slice(0, 3); if (cur && !top.includes(cur)) top.push(cur);
     if (CMP.preview != null && !running) h += '<p class="pmHint pmPrev">' + L('主视图正在预览第 ' + (CMP.preview + 1) + ' 个方案；再点一次它的缩略图回到当前方案。', 'Previewing run ' + (CMP.preview + 1) + ' on the map; click its thumbnail again to go back.') + '</p>';
-    h += '<div class="pmCList">' + top.map(r => { const c = r.c, t = totalOf(c.groups), d = cur && !c.cur ? t - totalOf(cur.c.groups) : null;
+    const mxList = CMP.list.length && CMP.list.every(c => c.mxR != null);
+    if (mxList) { const nC = Math.max(...CMP.list.map(c => c.mxC)) + 1, best = rows[0], pulls = []; CMP.list.forEach(c => { pulls[c.mxC] = c.pullV; });
+      h += '<div class="pmMx" style="grid-template-columns:repeat(' + nC + ',1fr)">' + pulls.map(v => '<div class="pmMxH">' + L('拉扯 ', 'pull ') + v.toFixed(2) + '</div>').join('') +
+        CMP.list.slice().sort((a, b) => a.mxR - b.mxR || a.mxC - b.mxC).map(c => { const i = CMP.list.indexOf(c), t = totalOf(c.groups);
+          return '<div class="pmMxC' + (c.cur ? ' cur' : '') + (best && best.c === c ? ' best' : '') + (CMP.preview === i ? ' view' : '') + '"><img alt="" src="' + c.img + '" data-pv="' + i + '"><b>' + Math.round(t) + '</b><span>' + c.name.split(' · ')[0] + '</span><span>' + regLine(c) + '</span><span>' + c.cells + L(' 室', ' cells') + '</span>' +
+            (!c.cur && !running ? '<button type="button" class="pmLink" data-act="use" data-i="' + i + '">' + L('用这个', 'Use') + '</button>' : c.cur ? '<span class="pmMxNow">' + L('当前', 'Current') + '</span>' : '') + '</div>'; }).join('') + '</div>' +
+        '<p class="pmHint">' + L('绿框 = 当前方案，亮框 = 总分第 1 名。', 'Green = current run, bright = highest score.') + '</p>'; }
+    else h += '<div class="pmCList">' + top.map(r => { const c = r.c, t = totalOf(c.groups), d = cur && !c.cur ? t - totalOf(cur.c.groups) : null;
       return '<div class="pmCCard' + (c.cur ? ' cur' : '') + (CMP.preview === r.i ? ' view' : '') + '"><img alt="" src="' + c.img + '" data-pv="' + r.i + '"><div class="pmCInfo"><div class="pmCT"><b>' + Math.round(t) + '</b><span>' + (c.cur ? L('当前方案', 'This run') : L('第 ' + (rows.indexOf(r) + 1) + ' 名', 'No. ' + (rows.indexOf(r) + 1))) + (d != null ? ' · ' + (d >= 0 ? '+' : '') + d.toFixed(1) : '') + (c.round === 2 ? L(' · 细调', ' · fine') : '') + '</span></div>' +
         '<div class="pmCG">' + SGROUPS.map(([k, z, e]) => '<span>' + L(z, e) + ' ' + (c.groups[k] == null ? '—' : Math.round(c.groups[k])) + '</span>').join('') + '</div>' +
-        '<div class="pmCS">' + (c.tier ? c.name + ' · ' + c.sCore + ' → ' + c.sOut + ' m' : L('种子 ', 'seed ') + c.seed + ' · ' + modeName(c.mode)) + ' · ' + c.cells + L(' 室', ' cells') + '</div>' + (c.fail.length ? '<div class="pmWarn">' + L('有白块', 'blank deck') + '</div>' : '') +
+        '<div class="pmCS">' + runLabel(c) + ' · ' + c.cells + L(' 室', ' cells') + (c.reg ? ' · ' + regLine(c) : '') + '</div>' + (c.fail.length ? '<div class="pmWarn">' + L('有白块', 'blank deck') + '</div>' : '') +
         (!c.cur && !running ? '<button type="button" class="pmLink" data-act="use" data-i="' + r.i + '">' + L('用这个方案', 'Use this run') + '</button>' : '') + '</div></div>'; }).join('') + '</div>';
-    if (!running) h += '<div class="pmActs">' + (CMP.N > 1 || isDensity() ? '<button type="button" class="mini" data-act="run">' + L('重新比较', 'Compare again') + '</button>' : '') + '<button type="button" class="mini" data-act="clear">' + L('清除结果', 'Clear') + '</button></div>'; }
+    if (!running) h += '<div class="pmActs">' + (CMP.N > 1 || isFixedSet() ? '<button type="button" class="mini" data-act="run">' + L('重新比较', 'Compare again') + '</button>' : '') + '<button type="button" class="mini" data-act="clear">' + L('清除结果', 'Clear') + '</button></div>'; }
+  if (!running && regActive()) h += '<div class="pmActs"><button type="button" class="mini" data-act="auto">' + L('按对位自动选疏密', 'Pick density by registration') + '</button></div><p class="pmHint">' + L('试三档疏密（拉扯不动），按总分（对位约占 40%）选最高的那档直接用上。', 'Tries the three densities (pull unchanged) and applies the one with the best score (registration is about 40% of it).') + '</p>';
   box.innerHTML = h; }
 $('cmpBox').addEventListener('input', e => { if (e.target.dataset.ctl !== 'n') return; CMP.N = +e.target.value; e.target.nextElementSibling.textContent = CMP.N; if (CMP.N < 10 && CMP.range === 'modes') CMP.range = regActive() ? 'density' : 'seed'; saveCmpSet();
   const md = $('cmpBox').querySelector('[data-range="modes"]'); if (md) { md.disabled = CMP.N < 10; md.classList.toggle('on', CMP.range === 'modes'); const sd = $('cmpBox').querySelector('[data-range="seed"]'); if (sd) sd.classList.toggle('on', CMP.range === 'seed'); }
@@ -1569,45 +1590,48 @@ $('cmpBox').addEventListener('click', e => { const sh = e.target.closest('[data-
   const rg = e.target.closest('[data-range]'); if (rg && !rg.disabled) { CMP.range = rg.dataset.range; saveCmpSet(); renderCmp(); return; }
   const pv = e.target.closest('[data-pv]'); if (pv) { preview(+pv.dataset.pv); return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'run') compareRuns(); else if (a === 'stop') CMP.stop = true; else if (a === 'use') useRun(CMP.list[+b.dataset.i]); else if (a === 'clear') { unpreview(); CMP.list = []; CMP.stale = false; renderCmp(); strip(); } });
+  if (a === 'run') compareRuns(); else if (a === 'auto') autoDensity(); else if (a === 'stop') CMP.stop = true; else if (a === 'use') useRun(CMP.list[+b.dataset.i]); else if (a === 'clear') { unpreview(); CMP.list = []; CMP.stale = false; renderCmp(); strip(); } });
 // 用某个方案：把种子（和生成模式）设成它，按正常流程重新生成
-function useRun(c) { if (!c) return; unpreview(); if (c.tier) { for (const k of ['sCore', 'sOut']) { P[k] = c[k]; $(k).value = c[k]; $('v_' + k).textContent = FMT[k](c[k]); } } else { P.seed = c.seed; $('seed').value = c.seed; $('v_seed').textContent = c.seed; }
+function useRun(c) { if (!c) return; unpreview(); if (c.tier) { for (const k of ['sCore', 'sOut']) { P[k] = c[k]; $(k).value = c[k]; $('v_' + k).textContent = FMT[k](c[k]); } if (c.pullV != null) { P.pull = c.pullV; $('pull').value = c.pullV; $('v_pull').textContent = FMT.pull(c.pullV); } } else { P.seed = c.seed; $('seed').value = c.seed; $('v_seed').textContent = c.seed; }
   if (P.mode !== c.mode) { P.mode = c.mode; P.v1 = c.mode === 'v1' ? 1 : 0; $('mode').value = c.mode; syncWCore(); } markCur(); CMP.stale = false; savePSoon(); solve(false); renderCmp(); strip(); }
 // 后台线程：场地只准备一次；不可用时（比如直接打开本地文件）退回主线程逐个算
 let WK = null, wkSnap = null, wkSeq = 0; const wkWait = new Map();
-function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.42'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
+function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.43'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
 async function runInWorker(Pr) { const w = worker(); if (!w) return runHere(Pr);
   if (wkSnap !== SNAP) { const ready = new Promise(r => wkWait.set('ready', r)); w.postMessage({ type: 'site', snap: SNAP }); const m = await ready; if (m.type === 'error') return runHere(Pr); wkSnap = SNAP; }
   const id = ++wkSeq, done = new Promise(r => wkWait.set(id, r)); w.postMessage({ type: 'run', id, P: Pr, w: SW }); const m = await done; if (m.type !== 'done') return runHere(Pr);
-  return { groups: m.score.groups, raw: m.score.raw, fail: m.score.fail, warn: m.score.warn, sketch: m.sketch, cells: m.cells }; }
-async function runHere(Pr) { await sleep(20); const Fx = SS.buildStructure(SITE, Pr, new Set()), s = SS.scoreStructure(Fx, SW); return { ...s, sketch: SS.runSketch(Fx), cells: Fx.cells.length }; }
+  return { groups: m.score.groups, raw: m.score.raw, fail: m.score.fail, warn: m.score.warn, sketch: m.sketch, cells: m.cells, reg: m.reg }; }
+async function runHere(Pr) { await sleep(20); const Fx = SS.buildStructure(SITE, Pr, new Set()), s = SS.scoreStructure(Fx, SW); return { ...s, sketch: SS.runSketch(Fx), cells: Fx.cells.length, reg: Fx.reg ? { al: Fx.reg.aligned, tg: Fx.reg.targets.length, parks: Fx.reg.parks.length } : null }; }
 // 完整过程：用逐步生成演示播放这个方案（6 倍速，播到第 09 步），再给它打分
-async function runShown(Pr) { const sv = { seed: P.seed, mode: P.mode, v1: P.v1, sCore: P.sCore, sOut: P.sOut }; P.seed = Pr.seed; P.mode = Pr.mode; P.v1 = Pr.v1; P.sCore = Pr.sCore; P.sOut = Pr.sOut;
+async function runShown(Pr) { const sv = { seed: P.seed, mode: P.mode, v1: P.v1, sCore: P.sCore, sOut: P.sOut, pull: P.pull }; P.seed = Pr.seed; P.mode = Pr.mode; P.v1 = Pr.v1; P.sCore = Pr.sCore; P.sOut = Pr.sOut; P.pull = Pr.pull;
   try { await demoStart(Pr.mode, false); DEMO.guided = false; DEMO.speed = 6; DEMO.stopAt = dmT0[11] + DST[11].d - 0.02;
     while (DEMO.on && (DEMO.playing || DEMO.stopAt != null) && !CMP.stop) await sleep(120);
-    const Fx = DEMO.FD; if (!Fx) return null; const s = SS.scoreStructure(Fx, SW); return { ...s, sketch: SS.runSketch(Fx), cells: Fx.cells.length }; }
-  finally { P.seed = sv.seed; P.mode = sv.mode; P.v1 = sv.v1; P.sCore = sv.sCore; P.sOut = sv.sOut; } }
+    const Fx = DEMO.FD; if (!Fx) return null; const s = SS.scoreStructure(Fx, SW); return { ...s, sketch: SS.runSketch(Fx), cells: Fx.cells.length, reg: Fx.reg ? { al: Fx.reg.aligned, tg: Fx.reg.targets.length, parks: Fx.reg.parks.length } : null }; }
+  finally { P.seed = sv.seed; P.mode = sv.mode; P.v1 = sv.v1; P.sCore = sv.sCore; P.sOut = sv.sOut; P.pull = sv.pull; } }
 // 要试的方案：当前的放第一个；"只换种子"其余用不重复的随机种子（同一个起点每次一样）；"所有模式"第 1 轮 8 种模式、第 2 轮在相对得分前两名的模式里换种子
 function seedList(n, avoid) { let r = (P.seed * 9301 + 49297) % 233280 || 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, out = [], seen = new Set(avoid);
   for (let k = 0; out.length < n && k < n * 50; k++) { const s = 1 + Math.floor(rnd() * 200); if (seen.has(s)) continue; seen.add(s); out.push(s); } return out; }
 function refineModes() { const r1 = CMP.list.filter(c => c.round === 1); const mean = {}; for (const [k] of SGROUPS) { const v = r1.map(c => c.groups[k]).filter(x => x != null); mean[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
   const rel = c => { let tw = 0, ts = 0; for (const [k] of SGROUPS) { if (c.groups[k] == null || mean[k] == null) continue; tw += SW[k]; ts += SW[k] * (c.groups[k] - mean[k]); } return (tw ? ts / tw : 0) - (c.fail.length ? 100 : 0); };
   return r1.slice().sort((a, b) => rel(b) - rel(a)).slice(0, 2).map(c => c.mode); }
-async function compareRuns() { const dens = isDensity(); if (CMP.running || (!dens && CMP.N < 2) || !SITE || !F) return; if (DEMO.on) demoExit(); unpreview();
-  const N = dens ? TIERS_U().length : CMP.N, modes = !dens && CMP.range === 'modes' && N >= 10; CMP.list = []; CMP.running = true; CMP.stop = false; CMP.stale = false; CMP.i = 0; CMP.n = N; CMP.n1 = modes ? 8 : 0;
-  let queue = dens ? TIERS_U().map(t => ({ seed: P.seed, mode: P.mode, round: 1, ...t })) : modes ? [P.mode, ...MODES8.filter(m => m !== P.mode)].map(m => ({ seed: P.seed, mode: m, round: 1 })) : [{ seed: P.seed, mode: P.mode, round: 1 }, ...seedList(N - 1, [P.seed]).map(s => ({ seed: s, mode: P.mode, round: 1 }))];
+async function compareRuns() { const dens = isFixedSet(); if (CMP.running || (!dens && CMP.N < 2) || !SITE || !F) return; if (DEMO.on) demoExit(); unpreview();
+  const N = dens ? fixedRuns().length : CMP.N, modes = !dens && CMP.range === 'modes' && N >= 10; CMP.list = []; CMP.running = true; CMP.stop = false; CMP.stale = false; CMP.i = 0; CMP.n = N; CMP.n1 = modes ? 8 : 0;
+  let queue = dens ? fixedRuns().map(t => ({ seed: P.seed, mode: P.mode, round: 1, ...t })) : modes ? [P.mode, ...MODES8.filter(m => m !== P.mode)].map(m => ({ seed: P.seed, mode: m, round: 1 })) : [{ seed: P.seed, mode: P.mode, round: 1 }, ...seedList(N - 1, [P.seed]).map(s => ({ seed: s, mode: P.mode, round: 1 }))];
   renderCmp(); strip();
   for (let i = 0; i < N; i++) {
     if (modes && i === 8) { const best = refineModes(), seeds = seedList(N - 8, [P.seed]); queue = queue.concat(seeds.map((s, k) => ({ seed: s, mode: best[k % best.length], round: 2 }))); renderCmp(); }
-    if (CMP.stop || !queue[i]) break; const run = queue[i], Pr = { ...P, seed: run.seed, mode: run.mode, v1: run.mode === 'v1' ? 1 : 0, trace: 0, ...(run.tier ? { sCore: run.sCore, sOut: run.sOut } : {}) };
-    stage('<b>' + L('方案 ' + (i + 1) + ' / ' + N, 'Run ' + (i + 1) + ' of ' + N) + (run.round === 2 ? L(' · 细调', ' · fine') : '') + '</b><span>' + (run.tier ? run.name + ' · ' + run.sCore + ' → ' + run.sOut + ' m' : L('种子 ', 'seed ') + run.seed + ' · ' + modeName(run.mode)) + '</span>');
+    if (CMP.stop || !queue[i]) break; const run = queue[i], Pr = { ...P, seed: run.seed, mode: run.mode, v1: run.mode === 'v1' ? 1 : 0, trace: 0, ...(run.tier ? { sCore: run.sCore, sOut: run.sOut } : {}), ...(run.pullV != null ? { pull: run.pullV } : {}) };
+    stage('<b>' + L('方案 ' + (i + 1) + ' / ' + N, 'Run ' + (i + 1) + ' of ' + N) + (run.round === 2 ? L(' · 细调', ' · fine') : '') + '</b><span>' + runLabel(run) + '</span>');
     let s = null; try { s = CMP.show === 'full' ? await runShown(Pr) : await runInWorker(Pr); } catch (err) { console.error(err); }
     if (!s || CMP.stop) break;
-    const prevBest = ranked()[0], c = { seed: run.seed, mode: run.mode, round: run.round, tier: run.tier, name: run.name, sCore: run.sCore, sOut: run.sOut, groups: s.groups, raw: s.raw, fail: s.fail || [], warn: s.warn || [], sketch: s.sketch, cells: s.cells, cur: run.tier ? run.tier === 'cur' : run.seed === P.seed && run.mode === P.mode };
+    const prevBest = ranked()[0], c = { seed: run.seed, mode: run.mode, round: run.round, tier: run.tier, name: run.name, sCore: run.sCore, sOut: run.sOut, pullV: run.pullV, mxR: run.mxR, mxC: run.mxC, reg: s.reg, groups: s.groups, raw: s.raw, fail: s.fail || [], warn: s.warn || [], sketch: s.sketch, cells: s.cells, cur: run.tier ? run.tier === 'cur' && (run.pullV == null || run.pullV === P.pull) : run.seed === P.seed && run.mode === P.mode };
     c.img = thumbOf(c.sketch, 152); CMP.list.push(c); CMP.i = i + 1; renderCmp(); strip();
     if (CMP.show === 'result' && mode === '2d') { CMP.preview = CMP.list.length - 1; cmpBase = c.cur ? null : previewBase(c.sketch); if (c.cur) CMP.preview = null; drawPlan(); }
     if (CMP.show !== 'off') await popScore(c, !c.fail.length && (!prevBest || rankT(c) > prevBest.t)); }
   if (DEMO.on) demoExit(); CMP.running = false; CMP.stop = false; CMP.preview = null; cmpBase = null; stage(''); markCur(); renderScore(); renderCmp(); strip(); if (mode === '2d') drawPlan(); }
+// 按对位自动选疏密（v0.9.43 反馈环）：试三档疏密（拉扯不动），按总分（对位约 40%）选第 1 名直接用上
+async function autoDensity() { if (CMP.running || !regActive()) return; CMP.range = 'density'; saveCmpSet(); await compareRuns(); if (CMP.stop || !CMP.list.length) return;
+  const top = ranked()[0]; if (top && !top.c.cur) useRun(top.c); else { renderCmp(); } }
 renderCmp();
 // 引导模式：每张步骤卡底部"下一步"——播放下一步的生成过程，停在这一步的结果上；此时调这张卡的参数，画面停在这一步实时更新
 const CARD_FIRST = [0, 3, 4, 9, 11, 12], CARD_LAST = [2, 3, 8, 10, 11, 12];
