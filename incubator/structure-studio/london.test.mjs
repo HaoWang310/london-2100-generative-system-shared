@@ -64,3 +64,12 @@ test('v0.9.51: hole check fills the small closed hole next to the tower cell (Ha
   assert.equal(r.D.stats.badPlates, 0); assert.ok(r.towers.every(x => x.hang === 0));
   for (const name of LONDON) assert.equal(hangCheck(snapOf(name), { ...P0 }).D.stats.tips.holeFill, 0, name + ' default: nothing to fill');
 });
+
+// v0.9.52：Kentish Town（19 公顷，1 座塔）。3 块 0.5 公顷以上的地块能放 4 个对位中心，但全在塔周围（2.3 × 塔环半径）里，所以 0 / 0；
+// 结果不变，只记下个数，页面上说清楚原因
+test('v0.9.52: Kentish Town shows 0 / 0 because every plot centre lies in the tower ring, and the page says so', () => {
+  const site = SS.prepareSite(snapOf('kentish-town')), F = SS.buildStructure(site, { ...P0 }, new Set());
+  assert.equal(F.reg.targets.length, 0); assert.equal(F.reg.nearTower, 4); assert.ok(F.reg.towerR > 150 && F.reg.towerR < 260, 'tower ring reach ' + F.reg.towerR);
+  assert.ok(html.includes('个地块中心都在塔周围约') && html.includes("L('塔周围不对位', 'Tower ring, not registered')"), 'the page explains the 0 / 0');
+  const P2 = SS.buildStructure(SS.prepareSite(JSON.parse(readFileSync(new URL('assets/station-p2.snapshot.json', dir), 'utf8'))), { ...P0 }, new Set()); assert.ok(P2.reg.targets.length > 0 && Number.isInteger(P2.reg.nearTower));
+});

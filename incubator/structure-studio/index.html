@@ -291,11 +291,11 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 .displayPanel .dpGrid + .dpGrid{margin-top:8px}
 </style>
 <script>if(!/[#&?]noskin\b/.test(location.href)){var d0=document.documentElement;d0.classList.add("l2ui");/* 23 Nov 2026: a phone is known before anything is laid out (shared/ui/phone.css) */try{var h0=location.hash||"";if(!/[#&]nophone\b/.test(h0)&&(/[#&]phone\b/.test(h0)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d0.classList.add("l2phone");}catch(e){}}</script><link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2"><link rel="stylesheet" href="../../shared/ui/studio.css?v=1"><link rel="stylesheet" href="skin.css?v=4">
-<link rel="stylesheet" href="intro/intro.css?v=0.9.51">
+<link rel="stylesheet" href="intro/intro.css?v=0.9.52">
 </head>
 <body>
 <!-- 开场短片（intro/）：页面一开始就盖上，场地和结构在下面照常载入；规则见 intro/intro.js 开头 -->
-<script src="intro/intro.js?v=0.9.51"></script>
+<script src="intro/intro.js?v=0.9.52"></script>
 <div id="view">
   <canvas id="gl"></canvas>
   <canvas id="plan"></canvas>
@@ -452,13 +452,13 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- 引擎文件带版本号：页面和引擎各自有缓存，一新一旧会出错（黑屏、圆塔）。每次发版把这里的版本号改成 CHANGELOG 最新一条（测试会核对） -->
-<script src="engine/structure.js?v=0.9.51"></script>
-<script src="engine/deck.js?v=0.9.51"></script>
-<script src="engine/tower.js?v=0.9.51"></script>
-<script src="engine/nav.js?v=0.9.51"></script>
-<script src="intro/data.js?v=0.9.51"></script>
-<script src="intro/draw.js?v=0.9.51"></script>
-<script src="intro/scene5.js?v=0.9.51"></script>
+<script src="engine/structure.js?v=0.9.52"></script>
+<script src="engine/deck.js?v=0.9.52"></script>
+<script src="engine/tower.js?v=0.9.52"></script>
+<script src="engine/nav.js?v=0.9.52"></script>
+<script src="intro/data.js?v=0.9.52"></script>
+<script src="intro/draw.js?v=0.9.52"></script>
+<script src="intro/scene5.js?v=0.9.52"></script>
 <script>
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -994,8 +994,11 @@ function writeTexts() {
       : ['frei', 'vein', 'slime'].includes(P.mode) && P.pull > 1 ? [' 这个模式按网的孔洞分格，拉扯影响不大。', ' This mode cuts cells from the holes of a net; pull has little effect.'] : ['', ''];
     const WL = F.wool ? [`从毛线开始：毛线围出 ${F.wool.holes.length} 个孔，并束后留 ${F.wool.kept.length} 个作起点；结果 ${F.wool.out === 'A' ? 'A 毛线（不拉伸）' : 'B 拉伸'}。`, `Start from wool: the threads leave ${F.wool.holes.length} holes, ${F.wool.kept.length} kept after bundling as starting points; result ${F.wool.out === 'A' ? 'A wool (no stretch)' : 'B stretched'}.`] : ['', ''];
     const R = F.reg ? (() => { const g = F.reg, tg = g.targets.length, rest = g.nearPrim + g.none + g.gave, so = g.snapOnly, km = ((g.spurL || 0) / 1000).toFixed(2);
-      return [WL[0] + `地块对位${so ? '（只移交点）' : ''}：${tg} 个地块中心，${g.aligned} 个成为交点` + (g.spurOn ? `，${g.spur} 个伸胳膊连上（支廊共 ${km} km），${g.onCorr} 个本来就在走廊上` : '') + `；${rest} 个没连上：${g.nearPrim} 个靠近主线（主线上的交点不移动），${g.none} 个在对位范围内没有可移动的交点，${g.gave} 个让位（移过去会把室拉凹）。` + (g.spurOn && (g.spurFar || g.spurWet) ? `伸不出去：${g.spurFar} 个离走廊超过 ${P.spurMax} m，${g.spurWet} 个要跨水或出场地。` : '') + (so ? '' : '没有随机：同一场地、同一组参数，结果固定。'),
-        WL[1] + `Plot registration${so ? ' (junctions moved only)' : ''}: of ${tg} plot centres, ${g.aligned} became junctions` + (g.spurOn ? `, ${g.spur} are linked by a spur (${km} km of spurs), ${g.onCorr} already sit on a corridor` : '') + `; ${rest} are not linked: ${g.nearPrim} near a primary (junctions on a primary never move), ${g.none} with no movable junction within reach, ${g.gave} gave way (moving one there would make a cell concave).` + (g.spurOn && (g.spurFar || g.spurWet) ? ` No spur: ${g.spurFar} more than ${P.spurMax} m from a corridor, ${g.spurWet} would cross water or leave the site.` : '') + (so ? '' : ' No randomness: same site and settings, same result.')]; })()
+      const nt = g.nearTower || 0, tR = g.towerR || 200;   /* v0.9.52：地块中心都在塔周围、一个也不对位时说清楚原因（Kentish Town） */
+      if (!tg && nt) return [WL[0] + `地块对位：这块地的 ${nt} 个地块中心都在塔周围约 ${tR} m 以内。那一圈是塔所在的室和围着它的一圈室，形状由塔环决定，不做对位，所以是 0 / 0（不是对位失败）。`,
+        WL[1] + `Plot registration: all ${nt} plot centres on this site lie within about ${tR} m of a tower. That ring is the tower cell and the cells round it, shaped by the tower ring, so it is not registered; hence 0 / 0 (not a failure).`];
+      return [WL[0] + `地块对位${so ? '（只移交点）' : ''}：${tg} 个地块中心，${g.aligned} 个成为交点` + (g.spurOn ? `，${g.spur} 个伸胳膊连上（支廊共 ${km} km），${g.onCorr} 个本来就在走廊上` : '') + `；${rest} 个没连上：${g.nearPrim} 个靠近主线（主线上的交点不移动），${g.none} 个在对位范围内没有可移动的交点，${g.gave} 个让位（移过去会把室拉凹）。` + (g.spurOn && (g.spurFar || g.spurWet) ? `伸不出去：${g.spurFar} 个离走廊超过 ${P.spurMax} m，${g.spurWet} 个要跨水或出场地。` : '') + (nt ? `另有 ${nt} 个在塔周围约 ${tR} m 以内，不对位。` : '') + (so ? '' : '没有随机：同一场地、同一组参数，结果固定。'),
+        WL[1] + `Plot registration${so ? ' (junctions moved only)' : ''}: of ${tg} plot centres, ${g.aligned} became junctions` + (g.spurOn ? `, ${g.spur} are linked by a spur (${km} km of spurs), ${g.onCorr} already sit on a corridor` : '') + `; ${rest} are not linked: ${g.nearPrim} near a primary (junctions on a primary never move), ${g.none} with no movable junction within reach, ${g.gave} gave way (moving one there would make a cell concave).` + (g.spurOn && (g.spurFar || g.spurWet) ? ` No spur: ${g.spurFar} more than ${P.spurMax} m from a corridor, ${g.spurWet} would cross water or leave the site.` : '') + (nt ? ` Another ${nt} lie within about ${tR} m of a tower and are not registered.` : '') + (so ? '' : ' No randomness: same site and settings, same result.')]; })()
       : ['', ''];
     $('strHint').textContent = L((R[0] ? R[0] + ' ' : '') + (H[0] || '') + W[0], (R[1] ? R[1] + ' ' : '') + (H[1] || '') + W[1]); }
   // 拉扯提醒（v0.9.45）：超过 1.5 时，滑块下面的说明变成提醒，写明塔环放大了多少、塔脚是否落得进室
@@ -1013,7 +1016,7 @@ function writeTexts() {
     $('v_tower').textContent = L(`${nb} 座`, `${nb}`);
     $('towerHint').textContent = L(`种植塔只放在主吸引点上：每个核心一座，三片向中间倾的弯曲壳，立在三层退台塔座的顶层（L3 16.4 m）上：塔座在塔所在的那个室里，三片塔各有一片“叶”接走廊环，塔与塔之间三道弧形的谷一级级退台到地面；L1 沿辐射路伸臂接走廊环，张量场的环岛和辐射路都从塔座下面过，中心开天井，层间开敞。塔尖离地 ${F.towers.map(t => Math.round(t[3]) + ' m').join(' / ')}；场地小的一座按面积等比缩小。`, `Planting towers stand only on the main attractors: one per core, three curved shells leaning inwards, standing on top (L3, 16.4 m) of a three-level stepped base in the tower's cell: each shell has a lobe reaching the corridor ring, three curved valleys between the shells step down to the ground, L1 sends arms along the radial roads, the tensor-field roundabout and spokes pass underneath, an oculus opens the middle and the levels are open-sided. Tips at ${F.towers.map(t => Math.round(t[3]) + ' m').join(' / ')}; the tower on the smaller site is scaled down by area.`); }
   $('v_nCore').textContent = L(`主 ${F.cores.length} · 次 ${(F.secs || []).length} · 边界 ${(F.gates || []).length}`, `main ${F.cores.length} · sec ${(F.secs || []).length} · edge ${(F.gates || []).length}`);
-  $('sum1').textContent = L(`${F.cores.length} 核心`, `${F.cores.length} cores`); $('sum2').textContent = L(`${F.strands.length} 条`, `${F.strands.length}`); $('sum3').textContent = F.reg ? (F.reg.spurOn ? L(`连上 ${F.reg.aligned + F.reg.linked} / ${F.reg.targets.length}`, `${F.reg.aligned + F.reg.linked} / ${F.reg.targets.length} linked`) : L(`交点 ${F.reg.aligned} / ${F.reg.targets.length}`, `${F.reg.aligned} / ${F.reg.targets.length} junctions`)) : L(`拉长 ×${x}`, `×${x}`);
+  $('sum1').textContent = L(`${F.cores.length} 核心`, `${F.cores.length} cores`); $('sum2').textContent = L(`${F.strands.length} 条`, `${F.strands.length}`); $('sum3').textContent = F.reg ? (F.reg.spurOn ? L(`连上 ${F.reg.aligned + F.reg.linked} / ${F.reg.targets.length}`, `${F.reg.aligned + F.reg.linked} / ${F.reg.targets.length} linked`) : (!F.reg.targets.length && F.reg.nearTower ? L('塔周围不对位', 'Tower ring, not registered') : L(`交点 ${F.reg.aligned} / ${F.reg.targets.length}`, `${F.reg.aligned} / ${F.reg.targets.length} junctions`))) : L(`拉长 ×${x}`, `×${x}`);
   $('sum4').textContent = L(`${st.cells} 室 · 跨越 ${((F.bridgeL + (F.roadL || 0)) / 1000).toFixed(1)} km`, `${st.cells} cells · spans ${((F.bridgeL + (F.roadL || 0)) / 1000).toFixed(1)} km`); $('sum5').textContent = regActive() ? L(`疏密 ${P.sCore} → ${P.sOut} m`, `${P.sCore} → ${P.sOut} m`) : L(`种子 ${P.seed}`, `seed ${P.seed}`);
 }
 function siteText() { if (!SITE) return; const st = SNAP.stats || {};
@@ -1681,7 +1684,7 @@ function useRun(c) { if (!c) return; unpreview(); if (c.tier) { for (const k of 
   if (P.mode !== c.mode) { P.mode = c.mode; P.v1 = c.mode === 'v1' ? 1 : 0; $('mode').value = c.mode; syncWCore(); } markCur(); CMP.stale = false; savePSoon(); solve(false); renderCmp(); strip(); }
 // 后台线程：场地只准备一次；不可用时（比如直接打开本地文件）退回主线程逐个算
 let WK = null, wkSnap = null, wkSeq = 0; const wkWait = new Map();
-function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.51'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
+function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.52'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
 async function runInWorker(Pr) { const w = worker(); if (!w) return runHere(Pr);
   if (wkSnap !== SNAP) { const ready = new Promise(r => wkWait.set('ready', r)); w.postMessage({ type: 'site', snap: SNAP }); const m = await ready; if (m.type === 'error') return runHere(Pr); wkSnap = SNAP; }
   const id = ++wkSeq, done = new Promise(r => wkWait.set(id, r)); w.postMessage({ type: 'run', id, P: Pr, w: SW }); const m = await done; if (m.type !== 'done') return runHere(Pr);

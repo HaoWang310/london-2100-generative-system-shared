@@ -519,9 +519,10 @@ function buildOnce(site, P, EXCL, RX) {
   //      从最空的地方开始逐个放（确定性）；③ 反复迭代：每个点移到自己那一室的「强度重心」，同时离地块中心最近的 n 个点被推到等距，
   //      交点就落到中心上。同一场地、同一组参数，结果永远一样（种子不起作用）
   let REG = null;
-  const regTargets = PL => { const targets = [];
+  let nearTower = 0;   // v0.9.52：落在塔周围（2.3 × 塔环半径）里、所以不对位的地块中心个数（只记数，不改结果）
+  const regTargets = PL => { const targets = []; nearTower = 0;
     for (const pl of PL.plots.filter(p => p.ha >= 0.5).sort((a, b) => b.ha - a.ha)) { const sp0 = spacing(pl.pole), k = Math.max(1, Math.round(pl.ha * 1e4 / (1.8 * sp0 * sp0))), cs = subCentres(pl.pts, k, pl.pole);
-      for (const c of cs) { if (rings.some(g => dist(c, g.c) < 2.3 * g.r)) continue; const sp = spacing(c), g = Ai(c);
+      for (const c of cs) { if (rings.some(g => dist(c, g.c) < 2.3 * g.r)) { nearTower++; continue; } const sp = spacing(c), g = Ai(c);
         const n = pl.aspect >= 2.2 && cs.length === 1 ? 2 : pl.ha * 1e4 / cs.length >= 2.6 * sp * sp ? 4 : 3;
         targets.push({ c, g, n, l: pl.l, prim: primNearG(g).d < 0.45 * spG(g) }); } }
     return targets; };
@@ -831,7 +832,7 @@ function buildOnce(site, P, EXCL, RX) {
     const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
     // v0.9.44：公园先不放（留给下一个功能：建筑 + 公共开放空间）。这里只记下「结构没碰到的地块」，不显示、照常算农田
     reg = { targets, kind, untouched: parks, untouchedSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
-      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, snapOnly: !!REG.snapOnly,
+      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, snapOnly: !!REG.snapOnly, nearTower, towerR: rings.length ? Math.round(2.3 * Math.max(...rings.map(g => g.r))) : 0,
       spurOn: +P.spur > 0, spurs: SPUR.list.map(o => ({ ti: o.ti, c: o.c, q: o.q, len: o.len, w: o.w })), spur: SPUR.list.length, onCorr: SPUR.on.size, linked: SPUR.list.length + SPUR.on.size, spurL: SPUR.list.reduce((a, o) => a + o.len, 0), spurFar: SPUR.far, spurWet: SPUR.wet, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
   return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
