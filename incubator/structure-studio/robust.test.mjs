@@ -1,7 +1,7 @@
 // 结构工作室 · 规则普适性回归测试：node --test incubator/structure-studio/
 // 同一套规则在不同条件下都要成立：换随机种子、换生成模式、加大拉扯、把核心挪到靠水 / 靠场地边缘 / 两核相距 450 m。
 // 每种条件逐项核对：塔座不出场地红线、坡道旁边的板边过渡顺（每一层）、塔脚落在室里或由三层走廊环托住（塔座 L3 + 走廊环，离边 ≥ 3 m）、三道谷、塔座不悬在低一层的走廊上、塔片不穿任何走廊板、走廊节点板外圈不打结。
-// 以后加了伦敦其他地方的快照（assets/*.snapshot.json），在 SITES 里加一行就会一起检查。
+// 伦敦真实地块的快照在 assets/london/，由 london.test.mjs 检查（拉扯 0.5 和 1）；要在这里跑全套条件，在 SITES 里加一行。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ for (const [name, snap] of Object.entries(SITES)) {
   for (const seed of [1, 7, 11]) CASES.push([name + ' · seed ' + seed, snap, { ...P0, seed }]);
   for (const mode of ['v1', 'radial', 'frei', 'vein']) CASES.push([name + ' · mode ' + mode, snap, { ...P0, mode }]);
   CASES.push([name + ' · pull 1, 2 primaries', snap, { ...P0, pull: 1, nPrim: 2 }]);
+  CASES.push([name + ' · pull 1', snap, { ...P0, pull: 1 }]);   // v0.9.49：默认一条主线、拉扯 1——环上节点退回的三层板边挤到室边，塔座边外只剩二层（原来没测这一组）
   CASES.push([name + ' · pull 2', snap, { ...P0, pull: 2 }]);
   for (const pull of [1.25, 1.5]) CASES.push([name + ' · pull ' + pull, snap, { ...P0, pull }]);   // v0.9.45：塔环可以放到 60 m 的范围
   CASES.push([name + ' · core moved toward water', moved(snap, [[0, 0], [250, 150]]), P0]);
