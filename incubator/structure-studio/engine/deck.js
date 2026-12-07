@@ -417,6 +417,39 @@ function buildDeck(F, opt) {
     const got = roomPatch(F.cellPolys[kx[1]].poly, chainPts(m.x, m.kx, kx[0], m.sx), chainPts(m.y, m.ky, ky[0], m.sy), 3, 4 * m.w); if (!got) continue;
     addPatch(got, in3[m.j] ? [1, 2, 3] : [1, 2], 'mp'); tipStat.mouthRoom = (tipStat.mouthRoom || 0) + 1; }
   const sharp = []; for (const pc of PCS) for (const k in pc.EP) for (let l = 1; l <= 3; l++) for (const c of [0, 2]) { const i = vid.get(pc.id + '_' + l + '_' + k + '_' + c); if (i !== undefined) sharp.push(i); } for (const cp of cutPatch) sharp.push(...cp.ids); sharp.push(...exSharp);   // v0.9.49：贴室加密的那几段板边（连两头的板角）细分时不动——不然板边磨圆，和补的那块板之间裂一条缝
+  // ---- 查洞（v0.9.51）：走廊板都做完以后，在每个塔所在的室外面 8 m 以内找「既不是室、也没有板」的小空地，直接补成板，高度跟旁边的板一样。
+  // 只补四面都被板或室围住的小洞（1.5–150 m²）；碰到红线、或一直通到 8 m 以外的空地（那一侧本来就没有走廊）不补。按细分一次以后的板面查（板角磨圆以后才露出来的洞也算）
+  tipStat.holeFill = 0;
+  if (D.holeFill !== false && plazaCell.size && F.site) { const R = catmullClark(new Float64Array(V), FC, FT, sharp), RV = R.V, HC = 6, FH = new Map(), st = 0.5, BAND = 8;
+    const pzs = (F.plazas || []).map(z => F.cellPolys[z.cell] && F.cellPolys[z.cell].poly).filter(Boolean), bb = Q => [Math.min(...Q.map(p => p[0])), Math.min(...Q.map(p => p[1])), Math.max(...Q.map(p => p[0])), Math.max(...Q.map(p => p[1]))], PB = pzs.map(bb);
+    R.F.forEach((f, i) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const v of f) { x0 = Math.min(x0, RV[3 * v]); x1 = Math.max(x1, RV[3 * v]); y0 = Math.min(y0, RV[3 * v + 1]); y1 = Math.max(y1, RV[3 * v + 1]); }
+      if (!PB.some(b => x1 > b[0] - BAND - 2 && x0 < b[2] + BAND + 2 && y1 > b[1] - BAND - 2 && y0 < b[3] + BAND + 2)) return;
+      for (let gx = Math.floor(x0 / HC); gx <= Math.floor(x1 / HC); gx++) for (let gy = Math.floor(y0 / HC); gy <= Math.floor(y1 / HC); gy++) { const k = gx + ',' + gy; if (!FH.has(k)) FH.set(k, []); FH.get(k).push(i); } });
+    const inP = (p, Q) => { let c = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const a = Q[i], b = Q[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    const FQ = new Map(), lvAt = p => { let m = 0; for (const i of FH.get(Math.floor(p[0] / HC) + ',' + Math.floor(p[1] / HC)) || []) { let Q = FQ.get(i); if (!Q) FQ.set(i, Q = R.F[i].map(v => [RV[3 * v], RV[3 * v + 1]])); if (inP(p, Q)) m |= 1 << R.FT[i]; } return m; };
+    const CB = F.cellPolys.map(c => bb(c.poly)), hulled = [];
+    pzs.forEach((Q, qi) => { const b = PB[qi], W = Math.ceil((b[2] - b[0] + 2 * BAND) / st) + 2, H = Math.ceil((b[3] - b[1] + 2 * BAND) / st) + 2, ox = b[0] - BAND - st, oy = b[1] - BAND - st, G = new Int8Array(W * H);   // 0 不看（室里 / 有板 / 别的室） 1 洞 2 出界（8 m 以外或红线外）
+      const near = F.cellPolys.map((c, i) => i).filter(i => CB[i][2] > b[0] - BAND && CB[i][0] < b[2] + BAND && CB[i][3] > b[1] - BAND && CB[i][1] < b[3] + BAND);
+      const NB = new Uint8Array(W * H); for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const a = Q[j], c = Q[i], dx = c[0] - a[0], dy = c[1] - a[1], l2 = dx * dx + dy * dy || 1;   // 离室边 8 m 以内：按边逐段盖章（比逐点算到整圈室边的距离快得多）
+        for (let y = Math.max(0, Math.floor((Math.min(a[1], c[1]) - BAND - oy) / st)); y <= Math.min(H - 1, Math.ceil((Math.max(a[1], c[1]) + BAND - oy) / st)); y++) for (let x = Math.max(0, Math.floor((Math.min(a[0], c[0]) - BAND - ox) / st)); x <= Math.min(W - 1, Math.ceil((Math.max(a[0], c[0]) + BAND - ox) / st)); x++) {
+          if (NB[y * W + x]) continue; const px = ox + (x + 0.5) * st, py = oy + (y + 0.5) * st, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2)); if (Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy) <= BAND) NB[y * W + x] = 1; } }
+      const IN = new Uint8Array(W * H); for (let y = 0; y < H; y++) { const py = oy + (y + 0.5) * st, xs = [];   // 室里面：逐行扫交点填
+        for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const a = Q[i], c = Q[j]; if ((a[1] > py) !== (c[1] > py)) xs.push((c[0] - a[0]) * (py - a[1]) / (c[1] - a[1]) + a[0]); } xs.sort((u, v) => u - v);
+        for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.max(0, Math.ceil((xs[k] - ox) / st - 0.5)); x <= Math.min(W - 1, Math.floor((xs[k + 1] - ox) / st - 0.5)); x++) IN[y * W + x] = 1; }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = [ox + (x + 0.5) * st, oy + (y + 0.5) * st]; if (IN[y * W + x] || lvAt(p)) continue; if (!NB[y * W + x] || !F.site.inSite(p)) { G[y * W + x] = 2; continue; } if (near.some(i => p[0] > CB[i][0] && p[0] < CB[i][2] && p[1] > CB[i][1] && p[1] < CB[i][3] && inP(p, F.cellPolys[i].poly))) continue; G[y * W + x] = 1; }
+      const seen = new Uint8Array(W * H); for (let s0 = 0; s0 < W * H; s0++) { if (G[s0] !== 1 || seen[s0]) continue; const comp = [s0]; seen[s0] = 1; let open = false;
+        for (let h = 0; h < comp.length; h++) { const i = comp[h], x = i % W, y = (i - x) / W; for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ax, ny = y + ay; if (nx < 0 || ny < 0 || nx >= W || ny >= H) { open = true; continue; } const j = ny * W + nx; if (G[j] === 2) open = true; else if (G[j] === 1 && !seen[j]) { seen[j] = 1; comp.push(j); } } }
+        const area = comp.length * st * st; if (open || area < 1.5 || area > 150) continue;
+        const pts = comp.map(i => [ox + (i % W + 0.5) * st, oy + (((i - i % W) / W) + 0.5) * st]); let cx = 0, cy = 0; for (const p of pts) { cx += p[0] / pts.length; cy += p[1] / pts.length; }
+        if (hulled.some(h => Math.hypot(h[0] - cx, h[1] - cy) < 1)) continue; hulled.push([cx, cy]);
+        // 凸包（往外撑 1 m，压住四周的板边），高度 = 洞边上一圈板的各层
+        const S = pts.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, a, c) => (a[0] - o[0]) * (c[1] - o[1]) - (a[1] - o[1]) * (c[0] - o[0]), lo = [], up = [];
+        for (const p of S) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = S.length - 1; i >= 0; i--) { const p = S[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+        let hull = lo.slice(0, -1).concat(up.slice(0, -1)); if (hull.length < 3) continue; hull = grow(hull, 1.0);
+        let m = 0; for (let k = 0; k < hull.length; k++) { const a = hull[k], c = hull[(k + 1) % hull.length]; for (const t of [0, 0.5]) for (const e of [1.0, 2.0]) { const q = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t], d = Math.hypot(q[0] - cx, q[1] - cy) || 1; m |= lvAt([q[0] + (q[0] - cx) / d * e, q[1] + (q[1] - cy) / d * e]); } }
+        const lvs = [1, 2, 3].filter(l => m & (1 << l)); if (!lvs.length) continue;
+        const tri = []; for (let k = 1; k + 1 < hull.length; k++) tri.push([0, k, k + 1]);
+        const n0 = cutPatch.length; addPatch([hull, tri], lvs, 'hp'); sharp.push(...cutPatch[n0].ids); tipStat.holeFill++; (tipStat.holes = tipStat.holes || []).push({ c: [+cx.toFixed(1), +cy.toFixed(1)], area: +area.toFixed(1), lvs }); } }); }
   tipStat.cutDense = [...EXC.values()].filter(v => v.length).length;
   const cnt = k => ramps.filter(r => r.kind[0] === k).length, edge3 = PCS.filter(pc => pc.land).length;
   const stats = { tips: tipStat, merged: [...grp.values()].filter(g => g.length > 1).length, mergedNodes: [...grp.values()].filter(g => g.length > 1).reduce((s, g) => s + g.length, 0), shortRuns: short.size, absorbed, tight, nodes: inc.size, branches: PCS.length, l3nodes: [...inc.keys()].filter(j => in3[j]).length, ringNodes, l3branches: PCS.filter(pc => mode(pc) === 'full').length, entries: cnt(0), r12: cnt(1), r23: cnt(2), edges3: edge3, steep: PCS.filter(pc => pc.steep).length, grown,

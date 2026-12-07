@@ -216,8 +216,11 @@ function buildStructure(site, P, EXCL) { let RX = null, F = null, WOOL = null;
   // 塔环放大的上限（v0.9.45）：拉扯 1–1.5 时最多 60 m（先放 30 m，塔脚还落不进塔所在的室才继续放大，车站 P2 拉扯 1.5：36 / 44 m，塔脚都落得进）；
   // 其余 30 m。一开始就放到 60 m 时，P2 拉扯 1.25 塔座会悬在低一层的走廊上（52 m）；1.5 以上放大到 45–60 m 也一样（拉扯 1.75 悬 23 m），而且环把主线挤成次线
   const pl = +P.pull, CAP = pl > 1 && pl <= 1.5 ? 60 : 30;
-  if ((P.mode || 'v0') === 'v0' && pl > 0.5) { const e = Math.min(30, Math.round(60 * (pl - 0.5))); /* 先放到 30 m；塔脚还落不进室时才继续放大，最多到 CAP */ RX = (site.coreAtt || site.cores || []).map(() => e); }
-  for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX); const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < CAP); if (!bad.length) break;
+  if ((P.mode || 'v0') === 'v0' && pl > 0.5 && (P.towerPin === 0 || towerBaseOf(P) !== 'plaza')) { const e = Math.min(30, Math.round(60 * (pl - 0.5))); /* 先放到 30 m；塔脚还落不进室时才继续放大，最多到 CAP */ RX = (site.coreAtt || site.cores || []).map(() => e); }
+  for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX);
+    /* 没能单独不拉的塔（两座塔挨得太近）：和原来一样，拉扯 > 0.5 先把塔环放大 */
+    if (!k && !RX && pl > 0.5 && F.pinned && F.pinned.some(v => !v) && (P.mode || 'v0') === 'v0') { const e = Math.min(30, Math.round(60 * (pl - 0.5))); RX = F.pinned.map(v => v ? 0 : e); continue; }
+    const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < CAP); if (!bad.length) break;
     RX = F.rings.map((_, i) => { const z = bad.find(z => z.ti === i), r = (RX && RX[i]) || 0; return z ? Math.min(CAP, r + Math.max(6, Math.ceil(2 - z.gap))) : r; }); }
   F.ringExtra = RX; if (WOOL) { WOOL.kept = F._woolKept || []; F.wool = WOOL; } return F; }
 function buildOnce(site, P, EXCL, RX) {
@@ -294,11 +297,24 @@ function buildOnce(site, P, EXCL, RX) {
   // 3 拉扯：v0 = 压缩空间 G 生成均匀绳网 → 沿全场主方向拉长；v1 = 直接在场地里沿局部张量场排流线行布点（格网随场连续变形）
   const t0 = unit(rot(site.t0, P.rotF)), n0 = [-t0[1], t0[0]], aS = 1 + 1.4 * P.pull, ctr = cores[0] || cen; // 拉伸是线性变换，中心只影响平移；没有主吸引点时用场地中心
   const kS = WORLD ? 1 : Math.sqrt(aS);   // 压缩空间里的距离 × kS ≈ 场地里的距离（只用于横向距离的估算）
-  const A = WORLD ? (q => q) : (q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) * aS), mul(n0, dot(d, n0)))); });
-  const Ai = WORLD ? (q => q) : (q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) / aS), mul(n0, dot(d, n0)))); });
+  const AL = q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) * aS), mul(n0, dot(d, n0)))); }, AiL = q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) / aS), mul(n0, dot(d, n0)))); };
+  /* 塔所在的室不参与拉扯（v0.9.51）：只有塔所在的那个室不拉（保持圆形），紧贴着它一小圈过渡，其余照常拉。
+     不拉的半径 = kI × 塔环半径（刚好包住塔所在的室），到 kO × 塔环半径过渡完；环上的种子直接在压缩空间里摆成正圆（见下面放环的地方） */
+  const PINS = [], PINR = rings.map(() => null); if (!WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001) { const kI = 1.15, kO = 2;
+    /* 两座塔在压缩空间里挨得太近（两圈环上的种子会叠在一起）时，这两座塔退回原来的做法（跟着拉、塔环放大） */
+    rings.forEach((g, i) => { const gi = AiL(g.c); if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
+  const sstep = (v, a, b) => { if (v <= a) return 1; if (v >= b) return 0; const t = (v - a) / (b - a); return 1 - t * t * (3 - 2 * t); };
+  const pinW = q => { const ws = PINS.map(p => sstep(dist(q, p.g), p.ri, p.ro)); const s = ws.reduce((a, b) => a + b, 0); return s > 1 ? ws.map(w => w / s) : ws; };
+  const pinX = q => { const ws = pinW(q); let x = dot(sub(q, ctr), t0) * aS; ws.forEach((w, j) => { if (w) x -= (aS - 1) * w * dot(sub(q, PINS[j].g), t0); }); return x; };
+  { const ri0 = PINS.map(p => p.ri); PINS.forEach((p, j) => PINS.forEach((o, k) => { if (k !== j) p.ri = Math.min(p.ri, 0.8 * dist(p.g, o.g) * ri0[j] / (ri0[j] + ri0[k])); }));
+    PINS.forEach((p, j) => { let m = p.ro0; PINS.forEach((o, k) => { if (k !== j) m = Math.min(m, dist(p.g, o.g) - o.ri); }); p.ro = Math.max(p.ri * 1.25, m); }); }
+  const A = WORLD ? (q => q) : !PINS.length ? AL : (q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, pinX(q)), mul(n0, dot(d, n0)))); });
+  const Ai = WORLD ? (q => q) : !PINS.length ? AiL : (p => { const d = sub(p, ctr), y = dot(d, n0), T = dot(d, t0), at = x => add(ctr, add(mul(t0, x), mul(n0, y)));
+    let x0 = T / aS, e = pinX(at(x0)) - T; if (Math.abs(e) < 1e-9) return at(x0); let lo = x0 - Math.abs(e) - 1e-6, hi = x0 + Math.abs(e) + 1e-6;
+    for (let k = 0; k < 44; k++) { const m = (lo + hi) / 2; if (pinX(at(m)) < T) lo = m; else hi = m; } return at((lo + hi) / 2); });
   const SG = strands.map(S => resample(S.map(Ai), 6));
   const corners = [[lx0, ly0], [lx1, ly0], [lx1, ly1], [lx0, ly1]].map(Ai); let gx0 = 1e9, gy0 = 1e9, gx1 = -1e9, gy1 = -1e9; for (const p of corners) { gx0 = Math.min(gx0, p[0]); gy0 = Math.min(gy0, p[1]); gx1 = Math.max(gx1, p[0]); gy1 = Math.max(gy1, p[1]); }
-  const spG = u => WORLD ? spacing(u) : spacing(A(u)) / Math.sqrt(aS);
+  const spG = u => WORLD ? spacing(u) : spacing(A(u)) / Math.sqrt(PINS.length ? aS - (aS - 1) * pinW(u).reduce((a, b) => a + b, 0) : aS);
   const PH = new Map(), PC = 30; SG.forEach((S, k) => S.forEach((q, i) => { if (i === S.length - 1) return; const key = Math.floor(q[0] / PC) + ',' + Math.floor(q[1] / PC); if (!PH.has(key)) PH.set(key, []); PH.get(key).push([k, i]); }));
   const primNearG = q => { const gx = Math.floor(q[0] / PC), gy = Math.floor(q[1] / PC); let best = 1e9, bt = [1, 0];
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const l = PH.get((gx + a) + ',' + (gy + b)); if (l) for (const [k, i] of l) { const S = SG[k], d = segDist(q, S[i], S[i + 1]); if (d < best) { best = d; bt = unit(sub(S[i + 1], S[i])); } } }
@@ -474,7 +490,7 @@ function buildOnce(site, P, EXCL, RX) {
     while (t < L) { while (i < S.length - 2 && s[i + 1] < t) i++; const p = S[i], tg = unit(sub(S[i + 1], S[Math.max(0, i - 1)])), nn = [-tg[1], tg[0]], sp = spG(p), h = sp * 0.45;
       for (const sg of [1, -1]) { const q = add(p, mul(nn, h * sg)); if (inBox(q) && nearSite(q) && primNearG(q).d > h * 0.8) { n++; if (out) { seeds.push(q); fixedS.push(true); } } }
       // 成对种子按场地里的距离排（原来按压缩空间排，拉伸后沿主线隔 √拉长 倍，外围一对隔 400–600 m，室边跟不上弯曲的主线）
-      const f = Math.hypot(dot(tg, t0) * aS, dot(tg, n0)); t += (P.pairK || 0.7) * spacing(A(p)) * Math.pow(aS, 0.25) / f; } return n; };
+      const f = PINS.length ? dist(A(add(p, tg)), A(p)) : Math.hypot(dot(tg, t0) * aS, dot(tg, n0)); t += (P.pairK || 0.7) * spacing(A(p)) * Math.pow(aS, 0.25) / f; } return n; };
   SG.forEach(S => { const s = arclen(S), L = s[s.length - 1]; let t0p = 0;
     if (REGON) { let bn = -1; for (let t = 0; t <= 30; t += 5) { const n = pairsAt(S, s, L, t, false); if (n > bn) { bn = n; t0p = t; } } } else t0p = U(0, 30);
     pairsAt(S, s, L, t0p, true); });
@@ -492,10 +508,13 @@ function buildOnce(site, P, EXCL, RX) {
 
   }
   const plazaSeeds = new Set(); // 已放下的广场种子：相邻核心的清场不能把它们删掉
-  for (const g of rings) { const R2 = 2 * g.r, n = Math.max(6, Math.round(2 * Math.PI * R2 / (1.3 * spacing(g.c)))), a0 = Math.atan2(field(g.c)[1], field(g.c)[0]);
-    const keep = seeds.map(q => plazaSeeds.has(q) || dist(A(q), g.c) > R2 * 1.15); seeds = seeds.filter((_, i) => keep[i]); fixedS = fixedS.filter((_, i) => keep[i]); if (WT) WT = WT.filter((_, i) => keep[i]); if (TR) TR.seedRow = TR.seedRow.filter((_, i) => keep[i]);
+  for (const g of rings) { const R2 = 2 * g.r; let n = Math.max(6, Math.round(2 * Math.PI * R2 / (1.3 * spacing(g.c)))), a0 = Math.atan2(field(g.c)[1], field(g.c)[0]);
+    const pn = PINR[rings.indexOf(g)], gG = pn ? pn.g : null, keep = seeds.map(q => plazaSeeds.has(q) || (dist(A(q), g.c) > R2 * 1.15 && (!gG || dist(q, gG) > R2 * 1.15))); seeds = seeds.filter((_, i) => keep[i]); fixedS = fixedS.filter((_, i) => keep[i]); if (WT) WT = WT.filter((_, i) => keep[i]); if (TR) TR.seedRow = TR.seedRow.filter((_, i) => keep[i]);
+    if (gG) { /* 环上种子之间的缝对准主线穿出环的方向：主线正好落在两个室之间的边上，那条边就是主线走廊 */
+      const th = []; for (const S of SG) for (let i = 1; i < S.length; i++) { const da = dist(S[i - 1], gG) - R2, db = dist(S[i], gG) - R2; if ((da < 0) !== (db < 0)) { const t = da / (da - db), q = add(S[i - 1], mul(sub(S[i], S[i - 1]), t)); th.push(Math.atan2(q[1] - gG[1], q[0] - gG[0])); } }
+      if (th.length) { let best = 1e9; for (const m of [n, n + 1]) for (let k = 0; k < 48; k++) { const b0 = 2 * Math.PI / m * k / 48; let e = 0; for (const t of th) { const u = (((t - b0) / (2 * Math.PI / m)) % 1 + 1) % 1; e += Math.min(u, 1 - u) ** 2; } if (e < best - 1e-9) { best = e; n = m; a0 = b0; } } } }
     seeds.push(Ai(g.c)); plazaSeeds.add(seeds[seeds.length - 1]); fixedS.push(true); if (WT) WT.push((0.8 * g.r) ** 2); if (TR) TR.seedRow.push(-1);
-    for (let k = 0; k < n; k++) { const a = a0 + 2 * Math.PI * (k + 0.5) / n; seeds.push(Ai(add(g.c, [R2 * Math.cos(a), R2 * Math.sin(a)]))); plazaSeeds.add(seeds[seeds.length - 1]); fixedS.push(true); if (WT) WT.push((0.8 * g.r) ** 2); if (TR) TR.seedRow.push(-1); } }
+    for (let k = 0; k < n; k++) { const a = a0 + 2 * Math.PI * (k + 0.5) / n; seeds.push(gG ? add(gG, [R2 * Math.cos(a), R2 * Math.sin(a)]) /* 压缩空间里的正圆：塔所在的室在不拉的范围里，拉回场地还是正圆 */ : Ai(add(g.c, [R2 * Math.cos(a), R2 * Math.sin(a)]))); plazaSeeds.add(seeds[seeds.length - 1]); fixedS.push(true); if (WT) WT.push((0.8 * g.r) ** 2); if (TR) TR.seedRow.push(-1); } }
   // ---- 地块对位 + 找平衡（v0.9.40）：其余的点不再随机撒。① 每块地（≥0.5 公顷）的中心是候选交点；② 按疏密场算出要几个点，
   //      从最空的地方开始逐个放（确定性）；③ 反复迭代：每个点移到自己那一室的「强度重心」，同时离地块中心最近的 n 个点被推到等距，
   //      交点就落到中心上。同一场地、同一组参数，结果永远一样（种子不起作用）
@@ -508,10 +527,10 @@ function buildOnce(site, P, EXCL, RX) {
     return targets; };
   if (REGON) { const PL = sitePlots(site), regBal = P.regBal == null ? 1 : +P.regBal, regSnap = P.regSnap == null ? 0.4 : +P.regSnap;
     const ringClear = w => rings.every(g => dist(w, g.c) > 2 * g.r * 1.15);
-    const legal = q => { const w = A(q); if (!(w[0] > lx0 - 150 && w[0] < lx1 + 150 && w[1] > ly0 - 150 && w[1] < ly1 + 150)) return false; if (inSite(w) && inWater(w)) return false; if (!ringClear(w)) return false; return primNearG(q).d >= 0.85 * spG(q); };
+    const legal = q => { const w = A(q); if (!(w[0] > lx0 - 150 && w[0] < lx1 + 150 && w[1] > ly0 - 150 && w[1] < ly1 + 150)) return false; if (inSite(w) && inWater(w)) return false; if (!ringClear(w) || PINS.some(p => dist(q, p.g) <= p.rc)) return false; return primNearG(q).d >= 0.85 * spG(q); };
     const targets = regTargets(PL);
     const stp = Math.max(1, Math.round((RES > 2 ? 20 : 12) / RES)), SX = [], SY = [], SW = [];
-    for (let y = 0; y < H; y += stp) for (let x = 0; x < W; x += stp) { if (!PL.nearSite[y * W + x]) continue; const g = Ai([xmin + (x + 0.5) * RES, ymax - (y + 0.5) * RES]); SX.push(g[0]); SY.push(g[1]); SW.push(1 / spG(g) ** 2); }
+    for (let y = 0; y < H; y += stp) for (let x = 0; x < W; x += stp) { if (!PL.nearSite[y * W + x]) continue; const g = Ai([xmin + (x + 0.5) * RES, ymax - (y + 0.5) * RES]); SX.push(g[0]); SY.push(g[1]); SW.push(PINS.length ? aS / spacing(A(g)) ** 2 : 1 / spG(g) ** 2); /* 塔周围不拉的地方：每个采样点代表的面积也没被压缩，两样抵消，按整场的压缩算，室的数量才不会少算 */ }
     const dA = (stp * RES) ** 2 / aS; let mass = 0; for (const w of SW) mass += w * dA;
     seeds = seeds.filter((_, i) => fixedS[i]); fixedS = seeds.map(() => true); if (TR && TR.seedRow) TR.seedRow = seeds.map(() => -1);
     const nFree = Math.max(0, Math.round(mass / 0.771) - seeds.length);      // 一个室 ≈ 1.3 × 间距²（由强度场积分）
@@ -567,7 +586,7 @@ function buildOnce(site, P, EXCL, RX) {
   // 主线上的顶点不动（主线必须保持主线走廊；形状优先）
   const onPrim = q => { const pn = primNearG(q); return pn.d < spG(q) * 0.2 + 3; };
   const snapVC = vcs => { if (!REG) return vcs; const V = []; vcs.forEach((c, i) => c.forEach((q, j) => V.push([q, i, j]))); const done = new Set(); REG.refused = new Set();
-    const convexOK = cell => { const Q = cell.map(A), n = Q.length; let sg = 0; for (let k = 0; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n], c = Q[(k + 2) % n], cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) < 1e-6) continue; if (!sg) sg = Math.sign(cr); else if (Math.sign(cr) !== sg) return false; } return true; };
+    const convexOK = cell => { const Q = PINS.length ? cell : cell.map(A) /* 塔不参与拉扯时映射不是线性的：过渡带里的室本来就略弯，凸不凸在压缩空间里看（线性时两边等价） */, n = Q.length; let sg = 0; for (let k = 0; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n], c = Q[(k + 2) % n], cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) < 1e-6) continue; if (!sg) sg = Math.sign(cr); else if (Math.sign(cr) !== sg) return false; } return true; };
     REG.snap.forEach(([tx, ty, md], ti) => { let best = null, bd = md;
       for (const [q] of V) { const d = Math.hypot(q[0] - tx, q[1] - ty); if (d < bd) { const k = Math.round(q[0] * 20) + ',' + Math.round(q[1] * 20); if (done.has(k) || onPrim(q)) continue; bd = d; best = q.slice(); } }
       if (!best) return; const hit = V.filter(v => Math.hypot(v[0][0] - best[0], v[0][1] - best[1]) < 0.05), save = hit.map(v => vcs[v[1]][v[2]]);
@@ -817,6 +836,7 @@ function buildOnce(site, P, EXCL, RX) {
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
   return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
     grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, roomLand, stripe, dc },
+    pinned: !WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001 ? PINR.map(v => !!v) : null,
     cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cellPolys.length, roomPieces: cells.length, bld: nB, totL, roomA: roomA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
 }
 
