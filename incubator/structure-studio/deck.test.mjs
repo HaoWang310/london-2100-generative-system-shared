@@ -99,7 +99,7 @@ test('3D has its own eight colour cards; the panel swaps them in when the view t
     for (const [, c] of sc.grad) { assert.ok(lum(c) < 185, sc.id + ': plots stay darker than the white structure (' + Math.round(lum(c)) + ')'); assert.ok(Math.max(...c) - Math.min(...c) >= 25, sc.id + ': plots keep their colour'); assert.ok(far(sc.water, c) > 30, sc.id + ': water differs from the plots'); }
     assert.ok(lum(sc.road) > 150, sc.id + ': the road line is bright'); assert.ok(Math.min(...sc.grad.map(([, c]) => far(sc.road, c))) > 70, sc.id + ': road colour differs from every plot colour');
     assert.ok(lum(sc.wline) > lum(sc.water) + 60, sc.id + ': water has a brighter edge'); assert.ok(far(sc.wline, sc.road) > 40, sc.id + ': water edge differs from the road colour'); }
-  for (const k of ['function applyScheme3(', 'function paintFarm3(', 'function syncLegend(', "g.classList.toggle('three', three)", 'buildSwatches(); syncLegend();   /* 配色栏和图例跟着视图换', "'structureStudio.scheme3'", 'G.ctx3.visible = ']) assert.ok(html.includes(k), k);
+  for (const k of ['function applyScheme3(', 'function paintRoom3(', 'function syncLegend(', "g.classList.toggle('three', three)", 'buildSwatches(); syncLegend();   /* 配色栏和图例跟着视图换', "'structureStudio.scheme3'", 'G.ctx3.visible = ']) assert.ok(html.includes(k), k);
 });
 test('the run button continues from the tensor-field screen instead of restarting', () => {
   for (const k of ['async function runAuto()', "$('runBtn').onclick = runAuto;", 'async function demoStart(v1, full, from)', 'DEMO.T = from ? dmT0[from] + 1e-3 : 0', 'DEMO.T = dmT0[2] + 1e-3; DEMO.speed']) assert.ok(html.includes(k), k);
@@ -115,7 +115,7 @@ test('every column supports the deck: it reaches the underside of the lowest dec
   assert.equal(SS.deck.columnsFit(m.top, [[-5000, -5000]], TH).cols.length, 0);
 });
 test('roads in 3D are one painted image, not per-segment bands (no spikes or bright stripes at bends)', () => {
-  for (const k of ['function paintRoads3()', 'new THREE.CanvasTexture(cv)', 'MAT.road3T', 'paintFarm3(); paintRoads3();', "c.lineCap = c.lineJoin = 'round'"]) assert.ok(html.includes(k), k);
+  for (const k of ['function paintRoads3()', 'new THREE.CanvasTexture(cv)', 'MAT.road3T', 'paintRoom3(); paintRoads3();', "c.lineCap = c.lineJoin = 'round'"]) assert.ok(html.includes(k), k);
   for (const k of ['MAT.road3M', 'MAT.glow3a', 'THREE.AdditiveBlending']) assert.ok(!html.includes(k), 'old road bands are gone: ' + k);
   const R = new Function('return ' + html.match(/const ROAD3 = (\{[^;]*\});/)[1])();
   assert.ok(R.size >= 2048 && R.width > 0.5 && R.width <= 1);
@@ -128,9 +128,9 @@ test('zoomed out, the flat ground layers do not flicker: log depth, a near plane
   assert.ok(html.includes('nr = clamp(Math.min(s.dist / 40, 0.5 * Math.max(hz, 1)), 0.5, 300)'), 'near plane grows with distance but stays under half the camera height');
   const near = (dist, hz) => Math.min(300, Math.max(0.5, Math.min(dist / 40, 0.5 * Math.max(hz, 1))));
   assert.equal(near(12000, 7000), 300); assert.ok(near(300, 4) <= 2); assert.ok(near(3200, 1800) > 20, 'default view gets a larger near plane than the old 16 m');
-  for (const n of ['land', 'water', 'farm3', 'wline3', 'out3', 'cbld3', 'cline3']) assert.ok(new RegExp('\\n  ' + n + ': new THREE\\.\\w+\\(\\{ depthWrite: false').test(html), n + ' does not write depth');
+  for (const n of ['land', 'water', 'room3', 'wline3', 'out3', 'cbld3', 'cline3']) assert.ok(new RegExp('\\n  ' + n + ': new THREE\\.\\w+\\(\\{ depthWrite: false').test(html), n + ' does not write depth');
   const order = Function('return ' + html.match(/const GROUND_ORDER = (\[[^\]]*\]);/)[1])();
-  assert.deepEqual(order, ['out3', 'cbld3', 'cline3', 'land', 'water', 'stream', 'wline3', 'farm3', 'road3T'], 'ground layers are drawn bottom to top, same order as their heights');
+  assert.deepEqual(order, ['out3', 'cbld3', 'cline3', 'land', 'water', 'stream', 'wline3', 'room3', 'road3T'], 'ground layers are drawn bottom to top, same order as their heights');
   assert.ok(html.includes('groundOrder();\n  scene.add(G.ctx3, G.site'), 'order is applied and the surroundings are in the scene');
   assert.ok(html.includes('const z0 = c[3] || 0; tmp.position.set(c[0], c[1], z0)'), 'columns start at ground level (or on their own level, c[3])');
 });

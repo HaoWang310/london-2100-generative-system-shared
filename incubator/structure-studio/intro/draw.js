@@ -149,7 +149,7 @@ function create(G0, opt) {
     const LAYER = [[0, L('场', 'Field'), L(`张量场方向 · ${D.cores.length} 个主吸引点`, `tensor-field direction · ${D.cores.length} main attractors`)],
       [1, L('地面网', 'Ground net'), L(`主路间距 d1 ${S.d1} m · 支路 d2 ${S.d2} m`, `main streets every ${S.d1} m · others every ${S.d2} m`)],
       [2, L('架空网', 'Raised net'), S.nodes3 === S.nodes ? L(`${S.nodes} 个节点，全部三岔 · ${D.strands.length} 条离路主线`, `${S.nodes} nodes, all three-way · ${D.strands.length} off-road primaries`) : L(`${S.nodes} 个节点，${S.nodes3} 个三岔 · ${D.strands.length} 条主线`, `${S.nodes} nodes, ${S.nodes3} three-way · ${D.strands.length} primaries`)],
-      [3, L('室（分区）', 'Cells (zones)'), L(`${S.cells} 个室 · 占场地 ${S.farm}% · 用途下一步定`, `${S.cells} cells · ${S.farm}% of the site · uses come next`)]];
+      [3, L('室（分区）', 'Cells (zones)'), L(`${S.cells} 个室 · 占场地 ${S.room}% · 用途下一步定`, `${S.cells} cells · ${S.room}% of the site · uses come next`)]];
     const la = seg(t, 1.2, 1.9); if (la > 0) { g.save(); g.globalAlpha *= la; const n = nar();
       for (const [z, nm, ds] of LAYER) { let mx = 1e9, my = 0; for (const pc of D.outline) for (const p of pc[0]) { const q = AP(p, z); if (q[0] < mx) { mx = q[0]; my = q[1]; } }
         const x = n ? 14 : Math.max(18, mx - 24), y = my; if (!n) { g.strokeStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(mx - 6, my); g.lineTo(x + 4, y); g.stroke(); }

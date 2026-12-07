@@ -39,7 +39,7 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
     // 参数：读结构工作室页面里的默认值（const P = {...}），和用户打开时一样；读不到时用旧的一组
     let P0 = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
     try { const h = await fetch(base + '../index.html' + v).then(r => r.text()), m = h.match(/const P = (\{[^}]*\});/); if (m) P0 = Function('return ' + m[1])(); say('P from page'); } catch (e) { say('P fallback'); }
-    const five = g => +((20 * g.farm + 35 * g.cells + 15 * (g.prim ?? 0) + 15 * g.span + 15 * g.eff) / 100).toFixed(1);
+    const five = g => +((20 * g.room + 35 * g.cells + 15 * (g.prim ?? 0) + 15 * g.span + 15 * g.eff) / 100).toFixed(1);
     const check = (snap, P) => { const out = {}, t0 = performance.now();
       const site = SS.prepareSite(snap), F = SS.buildStructure(site, P, new Set()), D = SS.deck.buildDeck(F, SS.deck.DEF), dm = SS.deck.deckMesh(D, 1);
       out.ms = Math.round(performance.now() - t0); out.landHa = +site.landHa.toFixed(1); out.cores = site.cores.length; out.attrMain = snap.attractors.filter(a => a.kind === 'main').length; out.roads = snap.roads.length;
@@ -49,7 +49,7 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
       // v0.9.48：地块对位、伸胳膊、评分
       if (F.reg) { const g = F.reg; out.reg = { tg: g.targets.length, al: g.aligned, prim: g.nearPrim, none: g.none, gave: g.gave, snapOnly: !!g.snapOnly };
         if (g.spurOn) Object.assign(out.reg, { spur: g.spur, on: g.onCorr, far: g.spurFar, wet: g.spurWet, spurM: Math.round(g.spurL || 0) }); }
-      try { const sc = SS.scoreStructure(F); out.five = five(sc.groups); out.total = +sc.total.toFixed(1); out.farmHa = +(F.stats.farmA / 1e4).toFixed(1); } catch (e) { out.scoreErr = String(e).slice(0, 80); }
+      try { const sc = SS.scoreStructure(F); out.five = five(sc.groups); out.total = +sc.total.toFixed(1); out.roomHa = +(F.stats.roomA / 1e4).toFixed(1); } catch (e) { out.scoreErr = String(e).slice(0, 80); }
       out.towerZ = F.towers.map(t => t[7]); out.nanV = 0; for (const v of dm.top) if (!Number.isFinite(v)) { out.nanV++; break; }
       const G = new Map(), C = 6; for (let q = 0; q < dm.top.length; q += 9) { const xs = [dm.top[q], dm.top[q + 3], dm.top[q + 6]], ys = [dm.top[q + 1], dm.top[q + 4], dm.top[q + 7]];
         for (let x = Math.floor(Math.min(...xs) / C); x <= Math.floor(Math.max(...xs) / C); x++) for (let y = Math.floor(Math.min(...ys) / C); y <= Math.floor(Math.max(...ys) / C); y++) { const k = x + ',' + y; if (!G.has(k)) G.set(k, []); G.get(k).push(q); } }

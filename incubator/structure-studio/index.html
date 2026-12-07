@@ -291,11 +291,11 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 .displayPanel .dpGrid + .dpGrid{margin-top:8px}
 </style>
 <script>if(!/[#&?]noskin\b/.test(location.href)){var d0=document.documentElement;d0.classList.add("l2ui");/* 23 Nov 2026: a phone is known before anything is laid out (shared/ui/phone.css) */try{var h0=location.hash||"";if(!/[#&]nophone\b/.test(h0)&&(/[#&]phone\b/.test(h0)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d0.classList.add("l2phone");}catch(e){}}</script><link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2"><link rel="stylesheet" href="../../shared/ui/studio.css?v=1"><link rel="stylesheet" href="skin.css?v=4">
-<link rel="stylesheet" href="intro/intro.css?v=0.9.49">
+<link rel="stylesheet" href="intro/intro.css?v=0.9.50">
 </head>
 <body>
 <!-- 开场短片（intro/）：页面一开始就盖上，场地和结构在下面照常载入；规则见 intro/intro.js 开头 -->
-<script src="intro/intro.js?v=0.9.49"></script>
+<script src="intro/intro.js?v=0.9.50"></script>
 <div id="view">
   <canvas id="gl"></canvas>
   <canvas id="plan"></canvas>
@@ -421,7 +421,7 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 <label class="dpSwitchRow"><i class="dpDot" style="background:#3a3a40"></i><span>周边环境</span><input type="checkbox" id="c_ctx" checked hidden><i class="dpSw"></i></label>
 <label class="dpSwitchRow"><i class="dpDot" style="background:#06080e;box-shadow:0 0 0 1px rgba(255,255,255,.45)"></i><span>张量场道路</span><input type="checkbox" id="c_plots" checked hidden><i class="dpSw"></i></label>
 <label class="dpSwitchRow" style="display:none"><i class="dpDot" style="background:#1e1e1e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)"></i><span>建筑</span><input type="checkbox" id="c_bld" checked hidden><i class="dpSw"></i></label>
-<label class="dpSwitchRow"><i class="dpDot" style="background:#e1e6cf"></i><span>室的填色</span><input type="checkbox" id="c_farm" checked hidden><i class="dpSw"></i></label>
+<label class="dpSwitchRow"><i class="dpDot" style="background:#e1e6cf"></i><span>室的填色</span><input type="checkbox" id="c_room" checked hidden><i class="dpSw"></i></label>
 <label class="dpSwitchRow"><i class="dpDot" style="background:#f1f1ef;box-shadow:inset 0 0 0 1.5px #e0412f"></i><span>种植塔</span><input type="checkbox" id="c_tower" checked hidden><i class="dpSw"></i></label>
 <label class="dpSwitchRow"><span>图纸元素（比例尺 · 指北 · 坐标）</span><input type="checkbox" id="c_furn" checked hidden><i class="dpSw"></i></label>
 <label class="dpSwitchRow"><span>阴影</span><input type="checkbox" id="c_shadow" checked hidden><i class="dpSw"></i></label>
@@ -429,7 +429,7 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
   </div>
   <div class="dpSection"><div class="dpTitle" id="swTitle">配色</div><div class="swGrid" id="swGrid" role="radiogroup" aria-label="配色"></div></div>
   <div class="dpSection"><div class="dpTitle">图例</div><div class="dpLegend">
-    <span><i class="lgLine" id="lgRed"></i>红线（结构场地外缘）</span><span><i style="background:#ffffff"></i>种植工厂走廊（结构）</span><span><i style="background:#c4ccd2"></i>跨水 / 跨铁路 / 跨路段</span><span><i id="lgFarm" style="background:#e1e6cf"></i>室（暂按农田上色，离核心近亮、远暗）</span><span style="display:none"><i id="lgBld" style="background:#1e1e1e;border-color:rgba(255,255,255,.35)"></i>沿走廊建筑</span><span id="lgRoadRow" style="display:none"><i id="lgRoad" style="background:#d6ff40"></i>道路</span><span><i id="lgWater" style="background:#6e8796"></i>水体</span><span><i id="lgTower" style="background:#ffffff;border-radius:50%;border:1.5px solid #e0412f"></i>种植塔</span>
+    <span><i class="lgLine" id="lgRed"></i>红线（结构场地外缘）</span><span><i style="background:#ffffff"></i>种植工厂走廊（结构）</span><span><i style="background:#c4ccd2"></i>跨水 / 跨铁路 / 跨路段</span><span><i id="lgRoom" style="background:#e1e6cf"></i>室（暂按农田上色，离核心近亮、远暗）</span><span style="display:none"><i id="lgBld" style="background:#1e1e1e;border-color:rgba(255,255,255,.35)"></i>沿走廊建筑</span><span id="lgRoadRow" style="display:none"><i id="lgRoad" style="background:#d6ff40"></i>道路</span><span><i id="lgWater" style="background:#6e8796"></i>水体</span><span><i id="lgTower" style="background:#ffffff;border-radius:50%;border:1.5px solid #e0412f"></i>种植塔</span>
   </div></div>
   <div class="dpSection"><div class="dpTitle">统计</div><div class="dpStats">
     <div><b id="s_cell">–</b><span id="s_cellL">室</span></div><div style="display:none"><b id="s_bld">–</b><span>沿走廊建筑</span></div>
@@ -452,13 +452,13 @@ body.m3d #hud{max-width:calc(100vw - var(--pl) - var(--pr) - 220px)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- 引擎文件带版本号：页面和引擎各自有缓存，一新一旧会出错（黑屏、圆塔）。每次发版把这里的版本号改成 CHANGELOG 最新一条（测试会核对） -->
-<script src="engine/structure.js?v=0.9.49"></script>
-<script src="engine/deck.js?v=0.9.49"></script>
-<script src="engine/tower.js?v=0.9.49"></script>
-<script src="engine/nav.js?v=0.9.49"></script>
-<script src="intro/data.js?v=0.9.49"></script>
-<script src="intro/draw.js?v=0.9.49"></script>
-<script src="intro/scene5.js?v=0.9.49"></script>
+<script src="engine/structure.js?v=0.9.50"></script>
+<script src="engine/deck.js?v=0.9.50"></script>
+<script src="engine/tower.js?v=0.9.50"></script>
+<script src="engine/nav.js?v=0.9.50"></script>
+<script src="intro/data.js?v=0.9.50"></script>
+<script src="intro/draw.js?v=0.9.50"></script>
+<script src="intro/scene5.js?v=0.9.50"></script>
 <script>
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -507,7 +507,7 @@ const MAT = {
   glass: new THREE.MeshStandardMaterial({ color: 0x9fb8ae, roughness: .25, metalness: .1, side: THREE.DoubleSide }),
   bld: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: .9, side: THREE.DoubleSide }),
   bldS: new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: .9, side: THREE.DoubleSide }),
-  farm: new THREE.MeshStandardMaterial({ color: 0xe1e6cf, roughness: 1, side: THREE.DoubleSide }),
+  room: new THREE.MeshStandardMaterial({ color: 0xe1e6cf, roughness: 1, side: THREE.DoubleSide }),
   towG: new THREE.MeshStandardMaterial({ color: 0xe1e6cf, roughness: .8 }),
   towW: new THREE.MeshStandardMaterial({ color: 0xeeefec, roughness: .5 }),
   // 新种植塔：台座四层按走廊同层的明暗（顶面越高越亮），塔身略灰、外皮最白，隔着外皮的空隙能读出两层
@@ -517,7 +517,7 @@ const MAT = {
   hi: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false }),
   plot: new THREE.LineBasicMaterial({ color: 0x8f8aa8, transparent: true, opacity: .55 }),
   // 三维配色（见 SCHEMES3）：农田按离核心远近逐顶点着色；道路是有宽度的路面，用强调色、不受光照影响；水面勾边；场地外的周边压暗
-  farm3: new THREE.MeshStandardMaterial({ depthWrite: false, color: 0xffffff, vertexColors: true, roughness: 1, side: THREE.DoubleSide }),
+  room3: new THREE.MeshStandardMaterial({ depthWrite: false, color: 0xffffff, vertexColors: true, roughness: 1, side: THREE.DoubleSide }),
   wline3: new THREE.LineBasicMaterial({ depthWrite: false, color: 0x466ed2, toneMapped: false }),
   road3T: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),   // 路网贴图
   out3: new THREE.MeshBasicMaterial({ depthWrite: false, color: 0x050509, side: THREE.DoubleSide, toneMapped: false }),
@@ -592,7 +592,7 @@ function zoomExtents() { if (!SITE) return; const bb = SITE.bbox, r = $('gl').ge
   const a = $('panel'), b = document.querySelector('.displayPanel'); if (a && a.getClientRects().length) { const q = a.getBoundingClientRect(); if (q.left < W / 2) pl = Math.max(0, q.right - r.left); } if (b && b.getClientRects().length) { const q = b.getBoundingClientRect(); if (q.right > W / 2 && q.height > H / 2) pr = Math.max(0, r.right - q.left); }
   if (W - pl - pr < 240) pl = pr = 0; vhPush(); let zt = 60; if (F && F.towers) for (const t of F.towers) zt = Math.max(zt, t[3] || 0);
   NAV.fit(cam, [bb[0], bb[1], 0, bb[2], bb[3], zt], (W - pl - pr) / H); NAV.pan(cam, (pl - pr) / W, 0, W / H, cam.dist); cam.tau = 0.16; }
-function setShade(m) { SHADE = m; for (const k of ['deck', 'deckLv', 'deckEdge', 'glass', 'bld', 'bldS', 'farm', 'towG', 'towW']) { const t = MAT[k]; t.wireframe = m === 'wire'; t.transparent = m === 'ghost'; t.opacity = m === 'ghost' ? 0.4 : 1; t.depthWrite = m !== 'ghost'; t.needsUpdate = true; } applyShadow(); }
+function setShade(m) { SHADE = m; for (const k of ['deck', 'deckLv', 'deckEdge', 'glass', 'bld', 'bldS', 'room', 'towG', 'towW']) { const t = MAT[k]; t.wireframe = m === 'wire'; t.transparent = m === 'ghost'; t.opacity = m === 'ghost' ? 0.4 : 1; t.depthWrite = m !== 'ghost'; t.needsUpdate = true; } applyShadow(); }
 function applyShadow() { if (!renderer) return; renderer.shadowMap.enabled = SHADE === 'render' && $('c_shadow').checked; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
 function vpMenu(on) { const m = $('vpMenu'); if (on === undefined) on = m.hidden; m.hidden = !on; $('vpLabel').setAttribute('aria-expanded', on ? 'true' : 'false'); }
 let vpKey = '', axKey = '';
@@ -629,9 +629,9 @@ function ensure3D() { if (!F || !sceneDirty) return; if (!M) M = SS.meshes(F, P)
 function deckChanged(rebuild) { try { localStorage.setItem('structureStudio.deck', JSON.stringify(DKP)); } catch (e) {} if (rebuild) DECK = null; M = null; sceneDirty = true; deckTexts(); if (mode === '3d') { $('busy').style.display = 'block'; setTimeout(() => { ensure3D(); $('busy').style.display = 'none'; }, 30); } }
 // 地面各层都是平的、只差几厘米高：不再靠深度比谁在上面（远看时会分不清、互相闪），而是按固定顺序一层压一层画，
 // 这些层也不写深度，所以结构、建筑、塔总是画在地面之上。顺序和高度一致：周边底 → 周边建筑 → 周边道路 → 场地底色 → 水面 → 河道 → 水面勾边 → 农田 → 道路贴图
-const GROUND_ORDER = ['out3', 'cbld3', 'cline3', 'land', 'water', 'stream', 'wline3', 'farm3', 'road3T'];
+const GROUND_ORDER = ['out3', 'cbld3', 'cline3', 'land', 'water', 'stream', 'wline3', 'room3', 'road3T'];
 function groundOrder() { const k = m => { for (const [n, v] of Object.entries(MAT)) if (v === m) return n; return null; };
-  for (const g of [G.ctx3, G.site, G.farm, G.plots]) if (g) g.traverse(o => { if (!o.material) return; let n = k(o.material); if (n === 'wline3' && o.isLineSegments) n = 'stream'; const i = GROUND_ORDER.indexOf(n); if (i >= 0) o.renderOrder = i - GROUND_ORDER.length; }); }
+  for (const g of [G.ctx3, G.site, G.room, G.plots]) if (g) g.traverse(o => { if (!o.material) return; let n = k(o.material); if (n === 'wline3' && o.isLineSegments) n = 'stream'; const i = GROUND_ORDER.indexOf(n); if (i >= 0) o.renderOrder = i - GROUND_ORDER.length; }); }
 // 走廊伸进台座里的部分去掉（在某层台座轮廓内、又不高于那层台面）。先按三角形整块去掉；沿轮廓干净切开放在下一步做
 function clipCorr(c) { if (!SS.tower || !F || !F.towers.some(t => t[5])) return c; const sub = (arr, per, keep) => { const o = new Float32Array(keep.length * per); keep.forEach((k, i) => o.set(arr.subarray(k * per, k * per + per), i * per)); return o; };
   const kt = SS.tower.keepOutside(c.top, F.towers), out = { top: sub(c.top, 9, kt), side: sub(c.side, 9, SS.tower.keepOutside(c.side, F.towers)) };
@@ -681,9 +681,9 @@ function buildScene() {
   if (M.plaza && M.plaza.top.length) { const pt = triMesh(M.plaza.top, MAT.deckLv), n = M.plaza.top.length / 3, col = new Float32Array(n * 3), PC = [[.6, .6, .63], [.70, .71, .75], [.84, .85, .88], [.98, .98, .98]]; for (let i = 0; i < n; i++) col.set(PC[M.plaza.lvl[(i / 3) | 0]] || PC[3], 3 * i);   /* 塔座三层：和走廊三层同样的明暗（L1 深 → L3 白），跟着走廊一起升起 */
     pt.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.corr.add(pt, triMesh(M.plaza.side, MAT.deckEdge), triMesh(M.plaza.bottom, MAT.deckEdge)); }
   G.bld = new THREE.Group(); G.bld.add(triMesh(M.bld.top, MAT.bld), triMesh(M.bld.side, MAT.bldS)); G.bld.visible = $('c_bld').checked;
-  G.farm = new THREE.Group(); const fm = triMesh(M.farm.top, MAT.farm3); fm.castShadow = false; G.farm.add(fm); G.farm.visible = $('c_farm').checked;
-  { const a = M.farm.top, n = a.length / 3, t = new Float32Array(n), cs = (SITE && SITE.cores) || [], R = P.coreR * 1.6; for (let i = 0; i < n; i++) { let d = 1e9; for (const c of cs) d = Math.min(d, Math.hypot(a[3 * i] - c[0], a[3 * i + 1] - c[1])); t[i] = cs.length ? Math.min(1, d / R) : 0.5; }
-    fm.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); G.farmT = t; G.farmMesh = fm; paintFarm3(); }
+  G.room = new THREE.Group(); const fm = triMesh(M.room.top, MAT.room3); fm.castShadow = false; G.room.add(fm); G.room.visible = $('c_room').checked;
+  { const a = M.room.top, n = a.length / 3, t = new Float32Array(n), cs = (SITE && SITE.cores) || [], R = P.coreR * 1.6; for (let i = 0; i < n; i++) { let d = 1e9; for (const c of cs) d = Math.min(d, Math.hypot(a[3 * i] - c[0], a[3 * i + 1] - c[1])); t[i] = cs.length ? Math.min(1, d / R) : 0.5; }
+    fm.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); G.roomT = t; G.roomMesh = fm; paintRoom3(); }
   G.tower = new THREE.Group(); const tmp = new THREE.Object3D(); G.towerModel = new THREE.Group(); G.tower.add(G.towerModel); buildTowerModel();
   G.tower.visible = $('c_tower').checked;
   { const col = new THREE.CylinderGeometry(1, 1, 1, 12, 1); col.rotateX(Math.PI / 2); col.translate(0, 0, 0.5); const cols = (M.corridor && M.corridor.lvl ? SS.deck.columnsFit(M.corridor.top, F.columns, DECK && DECK.params ? DECK.params.thick : 1).cols : F.columns).concat(M.plaza ? M.plaza.cols : []);   /* 塔座的柱子（地面、L1→L2、L2→L3）也在这里 */   /* 多层走道结构下：柱顶接到正上方最低一层板（或坡道）的板底；上面没有板可托的、太矮的去掉 */
@@ -691,7 +691,7 @@ function buildScene() {
     cols.forEach((c, i) => { const z0 = c[3] || 0; tmp.position.set(c[0], c[1], z0); tmp.scale.set(0.9, 0.9, (c[2] != null ? c[2] : P.deckZ - 0.2) - z0);   /* 塔座上两层的柱子从下一层板面立起（c[3] = 柱脚标高） */   /* 柱脚从地面起：地面不写深度，埋到地下的部分会透出来 */ tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); }); im.count = cols.length; im.castShadow = true; G.tower.add(im); G.cols = im; } LIFT = [1, 1];
   G.hi = null;
   groundOrder();
-  scene.add(G.ctx3, G.site, G.plots, G.corr, G.bld, G.farm, G.tower);
+  scene.add(G.ctx3, G.site, G.plots, G.corr, G.bld, G.room, G.tower);
 }
 function setHighlight(c) { if (G.hi) { scene.remove(G.hi); G.hi = null; } if (!c || mode !== '3d') return; const g = F.grid, f = new Float32Array(g.W * g.H); for (let i = 0; i < f.length; i++) f[i] = g.cellLab[i] === c.id ? 1 : 0; const r = SS.ms(F, f, 2.0, () => 0.6, z => z); G.hi = triMesh(r.top, MAT.hi); G.hi.castShadow = false; scene.add(G.hi); }
 
@@ -699,9 +699,9 @@ function setHighlight(c) { if (G.hi) { scene.remove(G.hi); G.hi = null; } if (!c
 const PV = { s: 1, ox: 0, oy: 0 }; let planBase = null;
 // ---- 平面图配色（AADRL：深色底、低饱和、单一红色强调）与矢量叠加层（屏幕空间，线宽不随缩放变）
 // 参照布达佩斯城市地图配色（橄榄灰绿地块、灰蓝水面、白色街道、黑色地标剪影），底色换成黑
-const PAL = { _: 0, bld: [46, 46, 46], road: '6,8,14', edge: 'rgba(10,10,10,.6)', bg: '#0a0a0a', land: '#1b1b1b', farm: '#e1e6cf', deck: '#f1f1ef', bridge: 'rgba(196,204,210,1)', water: '#6e8796', stream: 'rgba(110,135,150,.85)', tower: '#f1f1ef', red: '#e0412f' };
+const PAL = { _: 0, bld: [46, 46, 46], road: '6,8,14', edge: 'rgba(10,10,10,.6)', bg: '#0a0a0a', land: '#1b1b1b', room: '#e1e6cf', deck: '#f1f1ef', bridge: 'rgba(196,204,210,1)', water: '#6e8796', stream: 'rgba(110,135,150,.85)', tower: '#f1f1ef', red: '#e0412f' };
 // 色卡：渐变 + 顺张量场流线（AADRL / ZHA 式）。每套只改不同的几项，其余用 SCHEME_BASE
-const SCHEME_BASE = { bg: '#050505', land: '#121212', farm: '#222222', grad: null, hatch: { col: 'rgba(255,255,255,.16)', w: 1, step: 9, len: 60 }, deck: '#ffffff', tower: '#ffffff', bridge: 'rgba(200,205,210,1)', water: '#1a1f27', stream: 'rgba(140,155,175,.75)', bld: [12, 12, 12], road: '6,8,14', edge: 'rgba(0,0,0,.55)', red: '#e0412f' };
+const SCHEME_BASE = { bg: '#050505', land: '#121212', room: '#222222', grad: null, hatch: { col: 'rgba(255,255,255,.16)', w: 1, step: 9, len: 60 }, deck: '#ffffff', tower: '#ffffff', bridge: 'rgba(200,205,210,1)', water: '#1a1f27', stream: 'rgba(140,155,175,.75)', bld: [12, 12, 12], road: '6,8,14', edge: 'rgba(0,0,0,.55)', red: '#e0412f' };
 const SCHEMES = [ // 渐变（核心亮 → 外围暗）+ 顺张量场流线
   { id: 'M', zh: '青到紫', en: 'Cyan–violet', o: { grad: [[0, [205, 242, 240]], [0.45, [112, 122, 192]], [1, [32, 24, 58]]], water: '#1e1b36', red: '#ffffff' } },
   { id: 'N', zh: '日落', en: 'Sunset', o: { grad: [[0, [255, 214, 140]], [0.45, [204, 106, 92]], [1, [28, 36, 66]]], water: '#1a2238', red: '#ffffff' } },
@@ -739,23 +739,23 @@ function paintRoads3() { const cv = G.roadCv; if (!cv || !SNAP) return; const S 
   x.globalAlpha = 1; x.strokeStyle = rgb(sc.road); stroke(x, 0); if (G.roadTex) G.roadTex.needsUpdate = true; }
 // 农田逐顶点上色（颜色按 sRGB 给，换算成线性再交给渲染器）
 const lin3 = v => Math.pow(v / 255, 2.2), LIT3 = 0.6;
-function paintFarm3() { if (!G.farmMesh || !G.farmT) return; const st = scheme3().grad, at = G.farmMesh.geometry.getAttribute('color'), arr = at.array, t = G.farmT, lin = v => lin3(v) * LIT3;
+function paintRoom3() { if (!G.roomMesh || !G.roomT) return; const st = scheme3().grad, at = G.roomMesh.geometry.getAttribute('color'), arr = at.array, t = G.roomT, lin = v => lin3(v) * LIT3;
   const LUT = new Float32Array(101 * 3); for (let i = 0; i <= 100; i++) { const c = gradAt(st, i / 100); LUT[3 * i] = lin(c[0]); LUT[3 * i + 1] = lin(c[1]); LUT[3 * i + 2] = lin(c[2]); }
   for (let i = 0; i < t.length; i++) { const k = 3 * Math.round(t[i] * 100); arr[3 * i] = LUT[k]; arr[3 * i + 1] = LUT[k + 1]; arr[3 * i + 2] = LUT[k + 2]; } at.needsUpdate = true; }
 function applyScheme3(id, quiet) { const sc = SCHEMES3.find(x => x.id === id) || SCHEMES3[0]; SCHEME3 = sc.id; try { localStorage.setItem(SCHEME3_KEY, sc.id); } catch (e) {}
   // 颜色按屏幕上的 sRGB 值给。渲染器输出时会做一次 sRGB 编码，所以先换算成线性；受光照的材质（地面、水、板侧面）再乘 LIT，抵消灯光把暗色提亮
   if (typeof MAT !== 'undefined') { const set = (m, c, k = 1) => m.color.setRGB(lin3(c[0]) * k, lin3(c[1]) * k, lin3(c[2]) * k);
     set(MAT.land, sc.ground, LIT3); set(MAT.water, sc.water, LIT3); set(MAT.deckEdge, sc.side, LIT3);  set(MAT.wline3, sc.wline); set(MAT.out3, sc.out); set(MAT.cbld3, sc.cb); set(MAT.cline3, sc.cl); }
-  paintFarm3(); paintRoads3(); if (!quiet) { buildSwatches(); syncLegend(); } }
+  paintRoom3(); paintRoads3(); if (!quiet) { buildSwatches(); syncLegend(); } }
 // 图例跟着当前视图：平面用平面的配色，三维用三维的
 function syncLegend() { const three = mode === '3d', sc2 = SCHEMES.find(x => x.id === SCHEME) || SCHEMES[0], sc3 = scheme3();
-  $('lgFarm').style.background = three ? grad3Css(sc3) : gradCss(sc2); $('lgWater').style.background = three ? rgb(sc3.water) : PAL.water; $('lgWater').style.borderColor = three ? rgb(sc3.wline) : ''; $('lgRoadRow').style.display = three ? '' : 'none'; $('lgRoad').style.background = rgb(sc3.road); }
+  $('lgRoom').style.background = three ? grad3Css(sc3) : gradCss(sc2); $('lgWater').style.background = three ? rgb(sc3.water) : PAL.water; $('lgWater').style.borderColor = three ? rgb(sc3.wline) : ''; $('lgRoadRow').style.display = three ? '' : 'none'; $('lgRoad').style.background = rgb(sc3.road); }
 /* 24 Nov 2026: the 2D default is Sunset (N), the catalogue cover's colours. The choice is kept only when a swatch is
    clicked, under a new key: the old one was written on every visit, so every browser that had opened the app kept M. */
 const SCHEME_KEY = 'structureStudio.scheme2d';
 let SCHEME = 'N';
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, hex3 = c => (c[0] << 16) | (c[1] << 8) | c[2];
-const gradCss = sc => { const o = Object.assign({}, SCHEME_BASE, sc.o); return o.grad ? `linear-gradient(90deg,${o.grad.map(([t, c]) => `${rgb(c)} ${Math.round(t * 100)}%`).join(',')})` : `repeating-linear-gradient(-30deg,${o.farm} 0 3px,${o.hatch.col} 3px 4px),${o.farm}`; };
+const gradCss = sc => { const o = Object.assign({}, SCHEME_BASE, sc.o); return o.grad ? `linear-gradient(90deg,${o.grad.map(([t, c]) => `${rgb(c)} ${Math.round(t * 100)}%`).join(',')})` : `repeating-linear-gradient(-30deg,${o.room} 0 3px,${o.hatch.col} 3px 4px),${o.room}`; };
 function buildSwatches() { const g = $('swGrid'), three = mode === '3d'; g.textContent = ''; g.classList.toggle('three', three); $('swTitle').textContent = three ? L('配色 · 三维', 'Colour · 3D') : L('配色', 'Colour');
   if (three) { for (const sc of SCHEMES3) { const b = document.createElement('button'); b.type = 'button'; b.className = 'swChip' + (sc.id === SCHEME3 ? ' on' : ''); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', sc.id === SCHEME3); b.dataset.s3 = sc.id; b.title = L(sc.zh, sc.en);
       const i = document.createElement('i'); i.style.background = grad3Css(sc); i.innerHTML = `<svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M8 28 C 40 26, 62 12, 92 16 S 128 30, 150 12" fill="none" stroke="${rgb(sc.glow)}" stroke-opacity=".45" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M8 28 C 40 26, 62 12, 92 16 S 128 30, 150 12" fill="none" stroke="${rgb(sc.road)}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><b></b>`;
@@ -771,9 +771,9 @@ function prewarm(id) { if (!F || !F.grid || F.grid.RES !== 2 || DEMO.on || id ==
   try { makePlanBase(); } finally { for (const k in PAL) delete PAL[k]; Object.assign(PAL, sv); SCHEME = sid; planBase = pb; } }
 function applyScheme(id, quiet) { const sc = SCHEMES.find(x => x.id === id) || SCHEMES[0]; SCHEME = sc.id; for (const k in PAL) delete PAL[k]; Object.assign(PAL, JSON.parse(JSON.stringify(SCHEME_BASE)), JSON.parse(JSON.stringify(sc.o)));
   if (!quiet) { try { localStorage.setItem(SCHEME_KEY, sc.id); } catch (e) {} }   // a swatch clicked: remembered
-  $('lgFarm').style.background = gradCss(sc); $('lgWater').style.background = PAL.water; $('lgRed').style.borderTopColor = PAL.red; $('lgTower').style.borderColor = PAL.red; $('lgTower').style.background = PAL.tower; $('lgBld').style.background = rgb(PAL.bld);
+  $('lgRoom').style.background = gradCss(sc); $('lgWater').style.background = PAL.water; $('lgRed').style.borderTopColor = PAL.red; $('lgTower').style.borderColor = PAL.red; $('lgTower').style.background = PAL.tower; $('lgBld').style.background = rgb(PAL.bld);
   const mid = PAL.grad ? PAL.grad[Math.floor(PAL.grad.length / 2)][1] : null;
-  if (typeof MAT !== 'undefined') { if (mid) MAT.farm.color.setHex(hex3(mid)); else MAT.farm.color.set(PAL.farm); MAT.deck.color.set(PAL.deck); MAT.towW.color.set(PAL.tower); MAT.bld.color.setHex(hex3(PAL.bld)); MAT.bldS.color.setHex(hex3(PAL.bld.map(v => v * .8 | 0))); }
+  if (typeof MAT !== 'undefined') { if (mid) MAT.room.color.setHex(hex3(mid)); else MAT.room.color.set(PAL.room); MAT.deck.color.set(PAL.deck); MAT.towW.color.set(PAL.tower); MAT.bld.color.setHex(hex3(PAL.bld)); MAT.bldS.color.setHex(hex3(PAL.bld.map(v => v * .8 | 0))); }
   buildSwatches(); syncLegend(); tsBase = null;
   if (!quiet && F) { cancelAnimationFrame(applyScheme.raf); applyScheme.raf = requestAnimationFrame(() => { makePlanBase(); drawPlan(); setTimeout(() => { buildCards(); focusCell(focus); }, 0); }); } }
 let hoverId = 0;
@@ -846,7 +846,7 @@ function roadStroke(ctx, path, mPx, light) { for (const r of SNAP.roads) { const
 function makePlanBase(only) { // only：演示用，只画某几层（透明底），不改 planBase
   const fk = only ? null : [SCHEME, $('c_ctx').checked, $('c_plots').checked].join('|'), FC = F._pbFull || (F._pbFull = new Map());
   if (fk && FC.has(fk)) { planBase = FC.get(fk); FC.delete(fk); FC.set(fk, planBase); return; } // 最近用过的配色：直接取整张底图
-  const Lf = only || { ground: 1, farm: 1, bld: 1, water: 1, deck: 1, towers: 1 }; const g = F.grid, SC = 2, cv = document.createElement('canvas'); cv.width = g.W * SC; cv.height = g.H * SC; const ctx = cv.getContext('2d');
+  const Lf = only || { ground: 1, room: 1, bld: 1, water: 1, deck: 1, towers: 1 }; const g = F.grid, SC = 2, cv = document.createElement('canvas'); cv.width = g.W * SC; cv.height = g.H * SC; const ctx = cv.getContext('2d');
   const X = p => [(p[0] - g.xmin) / g.RES * SC, (g.ymax - p[1]) / g.RES * SC], mPx = SC / g.RES;
   const path = (c, P, close, fresh = true) => { if (fresh) c.beginPath(); P.forEach((p, i) => { const q = X(p); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); if (close) c.closePath(); };
   const landPath = c => { c.beginPath(); for (const pc of SNAP.pieces) { path(c, pc.outer, true, false); for (const h of pc.holes || []) if (h.length > 2) path(c, h, true, false); } };
@@ -864,9 +864,9 @@ function makePlanBase(only) { // only：演示用，只画某几层（透明底�
     const lm = mkC(), lx = lm.getContext('2d'); landPath(lx); lx.fillStyle = '#fff'; lx.fill('evenodd'); cx.globalCompositeOperation = 'destination-in'; cx.drawImage(lm, 0, 0); PB.cellM = cm;
     const sb = mkC(), sx = sb.getContext('2d'); sx.lineWidth = Math.max(0.01, 2 * (P.buildings ? P.setback : 0) * mPx); if (!P.buildings) sx.globalAlpha = 0; sx.strokeStyle = 'rgba(0,0,0,.07)'; for (const cp of F.cellPolys) { path(sx, cp.poly, true); sx.save(); sx.clip(); sx.stroke(); sx.restore(); }
     sx.globalCompositeOperation = 'destination-in'; sx.drawImage(cm, 0, 0); PB.sbM = sb; PB.sbW = P.setback; }
-  if (Lf.farm) {
+  if (Lf.room) {
   // 农田：纯色低饱和绿 + 退线带淡暗色；可选：地块渐变（离核心近亮、远暗）与顺张量场的流线肌理（ZHA / AADRL 式），都裁在室内
-  const fl = mkC(), fx = fl.getContext('2d'); fx.fillStyle = PAL.farm; fx.fillRect(0, 0, fl.width, fl.height); fx.drawImage(PB.sbM, 0, 0);
+  const fl = mkC(), fx = fl.getContext('2d'); fx.fillStyle = PAL.room; fx.fillRect(0, 0, fl.width, fl.height); fx.drawImage(PB.sbM, 0, 0);
   if (PAL.grad) { const gk = SCHEME + '|' + JSON.stringify(PAL.grad) + '|' + P.coreR; if (!PB.grad[gk]) { const q = 2, w = Math.ceil(g.W / q), h = Math.ceil(g.H / q), im = new ImageData(w, h), cs = SITE.cores, R = P.coreR * 1.6, st = PAL.grad;
       if (!F._gd || F._gd.R !== R) { const dd = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = g.xmin + (i + .5) * q * g.RES, y = g.ymax - (j + .5) * q * g.RES; let d = 1e9; for (const c of cs) d = Math.min(d, Math.hypot(x - c[0], y - c[1])); dd[j * w + i] = d; } F._gd = { R, dd }; }
       const LUT = new Uint8ClampedArray(256 * 3); for (let n = 0; n < 256; n++) { const t = n / 255; let a = st[0], b = st[st.length - 1]; for (let k = 0; k < st.length - 1; k++) if (t >= st[k][0] && t <= st[k + 1][0]) { a = st[k]; b = st[k + 1]; break; }
@@ -977,7 +977,7 @@ function writeTexts() {
   const st = F.stats, kinds = ['水滴', '梭形', '枕形'].map(k => F.cells.filter(c => c.kind === k).length), x = (1 + 1.4 * P.pull).toFixed(2);
   $('s_fib').textContent = st.strands; $('s_node').textContent = st.nodes + ' / ' + st.primE; $('s_cell').textContent = st.cells; $('s_bld').textContent = st.bld;
   $('s_cellL').textContent = L(`室 · 水滴 ${kinds[0]} / 梭形 ${kinds[1]} / 枕形 ${kinds[2]}`, `cells · teardrop ${kinds[0]} / spindle ${kinds[1]} / pillow ${kinds[2]}`);
-  $('s_len').textContent = (st.totL / 1000).toFixed(2); $('s_area').textContent = (st.farmA / 1e4).toFixed(1) + ' / ' + (st.corrA / 1e4).toFixed(1);
+  $('s_len').textContent = (st.totL / 1000).toFixed(2); $('s_area').textContent = (st.roomA / 1e4).toFixed(1) + ' / ' + (st.corrA / 1e4).toFixed(1);
   $('scaleHint').textContent = L(`从路网测得：主路间距 d1 ≈ ${st.d1.toFixed(0)} m、次路间距 d2 ≈ ${st.d2.toFixed(0)} m。按钮按 P2 的比例换算：核心间距 0.66·d2、外围间距 0.69·d1、过渡范围 1.85·d1、主线平移 0.37·d1。走廊压在道路上 ${(st.onRoad * 100).toFixed(0)}%。`, `Measured from the streets: main spacing d1 ≈ ${st.d1.toFixed(0)} m, second spacing d2 ≈ ${st.d2.toFixed(0)} m. The button scales by P2's ratios: core spacing 0.66·d2, outer 0.69·d1, falloff 1.85·d1, primary shift 0.37·d1. Corridors on streets: ${(st.onRoad * 100).toFixed(0)}%.`);
   { const H = {
     v0: [`1 · 全局拉伸：在压缩空间里布点，再沿全场一个主方向拉长 ${x} 倍。0 = 各向均匀的绳网；1 = 室被拉成顺主线的透镜 / 水滴，尖端指向节点；2 = 接近平行的长带。`, `1 · Global stretch: seeds laid in a compressed space, then the whole net stretched ×${x} along one main direction. 0 = an even net; 1 = lenses / teardrops along the primaries; 2 = near-parallel strips.`],
@@ -1077,7 +1077,7 @@ $('mode').onchange = e => { guidedRollback(e.target); P.mode = e.target.value; P
 for (const k in FMT) $(k).addEventListener('input', () => { if (DEMO.on && DEMO.guided && !DEMO.full) { guidedRollback($(k)); P[k] = +$(k).value; $('v_' + k).textContent = FMT[k](P[k]); clearTimeout(DEMO.rt); DEMO.rt = setTimeout(guidedRefresh, 220); return; } if (DEMO.on) demoExit(); P[k] = +$(k).value; $('v_' + k).textContent = FMT[k](P[k]); scheduleSolve(); });
 for (const k in FMT) if (k !== 'seed') $(k).addEventListener('input', () => { if (!CMP.list.length && !CMP.running) return; if (CMP.running) CMP.stop = true; else { CMP.stale = true; unpreview(); renderCmp(); } });
 for (const k in FMT) $(k).addEventListener('change', () => { if (DEMO.on) return; clearTimeout(fine); clearTimeout(pending); pending = setTimeout(() => solve(false), 30); });
-$('c_bld').onchange = e => { if (G.bld) G.bld.visible = e.target.checked; }; $('c_farm').onchange = e => { if (G.farm) G.farm.visible = e.target.checked; }; $('c_tower').onchange = e => { if (G.tower) G.tower.visible = e.target.checked; }; $('c_plots').onchange = e => { if (G.plots) G.plots.visible = e.target.checked; makePlanBase(); buildCards(); drawPlan(); }; $('c_ctx').onchange = e => { if (G.ctx3) G.ctx3.visible = e.target.checked; tsBase = null; if (F) { makePlanBase(); drawPlan(); } }; $('c_furn').onchange = () => drawPlan(); $('avoidWater').onchange = e => { P.avoidWater = e.target.checked; solve(true); };
+$('c_bld').onchange = e => { if (G.bld) G.bld.visible = e.target.checked; }; $('c_room').onchange = e => { if (G.room) G.room.visible = e.target.checked; }; $('c_tower').onchange = e => { if (G.tower) G.tower.visible = e.target.checked; }; $('c_plots').onchange = e => { if (G.plots) G.plots.visible = e.target.checked; makePlanBase(); buildCards(); drawPlan(); }; $('c_ctx').onchange = e => { if (G.ctx3) G.ctx3.visible = e.target.checked; tsBase = null; if (F) { makePlanBase(); drawPlan(); } }; $('c_furn').onchange = () => drawPlan(); $('avoidWater').onchange = e => { P.avoidWater = e.target.checked; solve(true); };
 $('c_shadow').onchange = applyShadow;
 $('v3d').onclick = () => setMode('3d'); $('v2d').onclick = () => setMode('2d');
 $('fitBtn').onclick = $('fitBtn2').onclick = () => { focusCell(null); if (mode === '2d') { fitPlan(); drawPlan(); } else zoomExtents(); };
@@ -1297,9 +1297,9 @@ const DST = [ // 每一步：时长（秒）、名称、说明、读数
   { d: 3, zh: '跨越', en: 'Spans', sub: () => L('走廊跨过水面、铁路和张量场街道，不在边上断开；跨路段按顶标高留出桥下净空。', 'Corridors span water, rail and the tensor-field streets instead of stopping at the edge; street spans keep a clearance set by the deck level.'),
     pr: () => [[L('跨水 / 铁路', 'Over water / rail'), DEMO.FD.nBridge, 0, L(' 段', '')], [L('跨路', 'Over streets'), DEMO.FD.nRoad || 0, 0, L(' 段', '')], [L('跨越长度', 'Span length'), (DEMO.FD.bridgeL + (DEMO.FD.roadL || 0)) / 1000, 2, ' km'], [L('柱距', 'Column spacing'), P.colStep, 0, ' m']] },
   { d: 6, zh: '室与种植塔', en: 'Cells and towers', sub: () => L('室内暂按农田上色；种植塔落在主吸引点上。住宅、办公、农业、公共开放空间下一步分配。', 'The cells are coloured as farmland for now; planting towers stand on the main attractors. Housing, offices, farming and public open space are assigned in the next feature.'),
-    pr: () => [[L('室内用地', 'Cell land'), DEMO.FD.stats.farmA / 1e4, 1, ' ha'], [L('种植塔', 'Towers'), DEMO.FD.towers.length, 0, '']] },
+    pr: () => [[L('室内用地', 'Cell land'), DEMO.FD.stats.roomA / 1e4, 1, ' ha'], [L('种植塔', 'Towers'), DEMO.FD.towers.length, 0, '']] },
   { d: 8, zh: '结构', en: 'Structure', sub: () => L('平面立成多层走道：三层在 7.2 / 11.8 / 16.4 m，走道分出、沿坡升层、并进上一层。', 'The plan rises into stacked walkways at 7.2 / 11.8 / 16.4 m; a lane splits off, ramps up and merges into the next level.'),
-    pr: () => [[L('室', 'Cells'), DEMO.FD.cellPolys.length, 0, ''], [L('走廊中心线', 'Centrelines'), DEMO.FD.stats.totL / 1000, 2, ' km'], [L('室内用地', 'Cell land'), DEMO.FD.stats.farmA / 1e4, 1, ' ha'], [L('走廊压在道路上', 'Corridors on streets'), DEMO.FD.stats.onRoad * 100, 0, '%']] },
+    pr: () => [[L('室', 'Cells'), DEMO.FD.cellPolys.length, 0, ''], [L('走廊中心线', 'Centrelines'), DEMO.FD.stats.totL / 1000, 2, ' km'], [L('室内用地', 'Cell land'), DEMO.FD.stats.roomA / 1e4, 1, ' ha'], [L('走廊压在道路上', 'Corridors on streets'), DEMO.FD.stats.onRoad * 100, 0, '%']] },
 ];
 { const FM = { dkR3: ['r3', v => v + ' m'], dkEntry: ['entrySlope', v => '1 : ' + (+v)], dkRamp: ['rampSlope', v => '1 : ' + (+v)], dkSub: ['sub', v => v] };
   for (const id in FM) { const el = $(id), [k, fmt] = FM[id]; el.value = DKP[k]; $('v_' + id).textContent = fmt(el.value); el.addEventListener('input', () => { DKP[k] = +el.value; $('v_' + id).textContent = fmt(el.value); }); el.addEventListener('change', () => deckChanged(k !== 'sub')); }
@@ -1344,7 +1344,7 @@ async function demoPrepare(v1) { const busy = $('busy'), btxt = busy.textContent
   try {
     if (!DEMO.saved) DEMO.saved = { F, mode };
     const gm = typeof v1 === 'string' ? v1 : v1 ? 'v1' : 'v0'; const FD = DEMO.reuse && F && F.trace && F.mode === gm && F.grid.RES === 2 ? F : SS.buildStructure(SITE, { ...P, mode: gm, v1: gm === 'v1' ? 1 : 0, trace: 1 }, EXCL); DEMO.reuse = false; F = FD; M = null; sceneDirty = true; DEMO.FD = FD; DEMO.spurOf = new Map(((FD.reg && FD.reg.spurs) || []).map(o => [o.ti, o])); DEMO.mode = gm; DEMO.v1 = !!(FD.trace.rows && (gm === 'v1' || gm === 'dual'));
-    DEMO.L = {}; for (const k of ['ground', 'farm', 'bld', 'water', 'deck', 'towers', 'roadsL']) DEMO.L[k] = makePlanBase({ [k]: 1 });
+    DEMO.L = {}; for (const k of ['ground', 'room', 'bld', 'water', 'deck', 'towers', 'roadsL']) DEMO.L[k] = makePlanBase({ [k]: 1 });
     DEMO.L.grad = dmLayerGrad(); DEMO.L.bridge = dmLayerBridge();
     if (FD.reg) { const g = F.grid, Lb = FD.reg.plotLab, big = new Set(FD.reg.plots.filter(p => p.ha >= 0.5).map(p => p.l)), mk = (fn) => { const im = new ImageData(g.W, g.H); for (let i = 0; i < g.W * g.H; i++) { const c = fn(Lb[i]); if (!c) continue; const o = i * 4; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = c[3]; } const cv = document.createElement('canvas'); cv.width = g.W; cv.height = g.H; cv.getContext('2d').putImageData(im, 0, 0); return cv; };
       DEMO.L.plots = mk(l => !l ? null : big.has(l) ? [[150, 140, 200], [170, 150, 190], [140, 160, 210]][l % 3].concat(170) : [120, 120, 130, 90]); } else { DEMO.L.plots = null; }
@@ -1380,7 +1380,7 @@ function demoDraw(dt) {
   if (at(2)) { const a = 0.9 * (at(11) ? 1 - E(11) : 1); if (a > 0) discs(E(2) * maxR * 0.6, () => lay(DEMO.L.grad, a));
     if (!at(5)) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); for (const c of FD.cores) { const q = X(c); ctx.beginPath(); ctx.arc(q[0], q[1], P.coreR * mpx * E(2), 0, 7); ctx.stroke(); } ctx.setLineDash([]); } }
   // 9 农田、建筑（从核心向外长）
-  if (at(11)) { discs(E(11) * maxR * 0.75, () => lay(DEMO.L.farm, 1)); discs(dmE((pg(11) - .15) / .85) * maxR * 0.75, () => lay(DEMO.L.bld, 1)); }
+  if (at(11)) { discs(E(11) * maxR * 0.75, () => lay(DEMO.L.room, 1)); discs(dmE((pg(11) - .15) / .85) * maxR * 0.75, () => lay(DEMO.L.bld, 1)); }
   // 1 水体、溪流、道路
   lay(DEMO.L.water, at(1) ? 0.35 + 0.65 * E(1) : 0.35 * E(0));
   // 道路在暗地面上是白线：渐变 / 农田从核心绽放到哪里，那一圈里只留暗刻线（白线用同样的圆圈挖掉）
@@ -1550,13 +1550,13 @@ function demoExit(keep3d) { if (!DEMO.on) return; DEMO.on = false; $('dmLeg').cl
   if (dirty) { F = DEMO.FD; M = null; sceneDirty = true; FIT3D = fit; setMode(keep3d ? '3d' : '2d'); solve(false); return; }
   if (sv) { F = sv.F; M = null; sceneDirty = true; } makePlanBase(); buildCards(); buildNextBtns(); if (typeof scoreSoon === 'function') scoreSoon(); setMode(keep3d ? '3d' : sv ? sv.mode : '2d'); if (!keep3d) { cam.az = -0.75; cam.el = 0.55; cam.ortho = false; cam.view = 'persp'; } /* 点「完成」留在三维时保持当前镜头 */ if (mode === '2d') { fitPlan(); drawPlan(); } else { ensure3D(); if (fit) { focusCell(null); fitFinal(); } } }
 // ── 方案比较（与张量场工作室统一）：5 组自动打分（各 0–100，按权重加权），按设定的数量自动试多个方案，排序比较 ──
-const SGROUPS = [['farm', '室内用地', 'Cell land', '室内可用地占场地的比例', 'usable cell land as a share of the site'], ['cells', '室', 'Cells', '大小均匀、过小与尖角的室', 'even sizes, small and sharp cells'],
+const SGROUPS = [['room', '室内用地', 'Cell land', '室内可用地占场地的比例', 'usable cell land as a share of the site'], ['cells', '室', 'Cells', '大小均匀、过小与尖角的室', 'even sizes, small and sharp cells'],
   ['prim', '主线', 'Primaries', '主线做成主线走廊的比例', 'primaries built as primary corridors'], ['span', '跨越', 'Spans', '跨街道 / 水面的长度、顺街走的段', 'length over streets / water, runs along streets'],
   ['eff', '效率', 'Efficiency', '每公顷室内用地需要的走廊面积', 'corridor area per hectare of cell land'],
   ['reg', '对位', 'Registration', '地块中心成为交点的比例（地块对位打开时才有）', 'plot centres that became junctions (only with plot registration)']];
 const MODES8 = ['v0', 'v1', 'v2', 'radial', 'dual', 'frei', 'vein', 'slime'];
 const modeName = m => { const o = $('mode').querySelector('option[value="' + m + '"]'); return o ? o.textContent : m; };
-const SW = Object.assign({}, SS.SCORE_W0); try { const s = JSON.parse(localStorage.getItem('structureStudio.scoreW') || 'null'); if (s) Object.assign(SW, s); } catch (e) {}
+const SW = Object.assign({}, SS.SCORE_W0); try { const s = JSON.parse(localStorage.getItem('structureStudio.scoreW') || 'null'); if (s) { if ('farm' in s) { if (!('room' in s)) s.room = s.farm; delete s.farm; } Object.assign(SW, s); } } catch (e) {}   // v0.9.50：旧存档里「用地」那一项的权重，旧名字搬到 room
 var CMP = { N: 1, range: 'seed', show: 'result', list: [], running: false, stop: false, preview: null, stale: false, i: 0, n: 0, n1: 0 };
 try { const s = JSON.parse(localStorage.getItem('structureStudio.cmp') || 'null'); if (s) { CMP.N = s.N || 1; CMP.range = s.range || 'seed'; CMP.show = s.show || 'result'; } } catch (e) {}
 const saveCmpSet = () => { try { localStorage.setItem('structureStudio.cmp', JSON.stringify({ N: CMP.N, range: CMP.range, show: CMP.show })); } catch (e) {} };
@@ -1578,11 +1578,11 @@ $('scoreBox').addEventListener('input', e => { const k = e.target.dataset && e.t
   try { localStorage.setItem('structureStudio.scoreW', JSON.stringify(SW)); } catch (err) {} const s = curScore(); if (s) $('scoreBox').querySelector('.pmSHead b').textContent = Math.round(totalOf(s.groups)); renderCmp(); strip(); });
 let scoreT = null; function scoreSoon() { clearTimeout(scoreT); scoreT = setTimeout(() => { renderScore(); if (CMP.list.length && !CMP.running) { const c = CMP.list.find(c => c.cur); markCur(); renderCmp(); strip(); } }, 60); }
 // 缩略图 / 预览：用方案的轻量数据（室多边形、塔）画，配色跟着当前配色
-function sketchDraw(ctx, sk, X, k, base, farmImg) { const path = Q => { ctx.beginPath(); Q.forEach((p, i) => { const q = X(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); };
+function sketchDraw(ctx, sk, X, k, base, roomImg) { const path = Q => { ctx.beginPath(); Q.forEach((p, i) => { const q = X(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); };
   ctx.save(); ctx.beginPath(); for (const Q of SITE.footPolys) Q.forEach((p, i) => { const q = X(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.clip(); // 只画红线以内
   ctx.fillStyle = PAL.deck; ctx.fillRect(-1e5, -1e5, 2e5, 2e5);
-  if (farmImg) { ctx.save(); ctx.beginPath(); for (const Q of sk.cells) Q.forEach((p, i) => { const q = X(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.clip(); ctx.drawImage(farmImg, 0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); }
-  else { ctx.fillStyle = PAL.farm; for (const Q of sk.cells) { path(Q); ctx.fill(); } } ctx.restore();
+  if (roomImg) { ctx.save(); ctx.beginPath(); for (const Q of sk.cells) Q.forEach((p, i) => { const q = X(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.clip(); ctx.drawImage(roomImg, 0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); }
+  else { ctx.fillStyle = PAL.room; for (const Q of sk.cells) { path(Q); ctx.fill(); } } ctx.restore();
   ctx.fillStyle = PAL.deck; for (const t of sk.towers) { const q = X(t); ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(1.2, (t[2] + 6) * k), 0, 7); ctx.fill(); }
   ctx.strokeStyle = '#e0412f'; ctx.lineWidth = Math.max(.6, 1.4 * k * 3); ctx.setLineDash([]); for (const Q of SITE.footPolys) { path(Q); ctx.stroke(); } }
 function thumbOf(sk, px) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, px, px);
@@ -1681,7 +1681,7 @@ function useRun(c) { if (!c) return; unpreview(); if (c.tier) { for (const k of 
   if (P.mode !== c.mode) { P.mode = c.mode; P.v1 = c.mode === 'v1' ? 1 : 0; $('mode').value = c.mode; syncWCore(); } markCur(); CMP.stale = false; savePSoon(); solve(false); renderCmp(); strip(); }
 // 后台线程：场地只准备一次；不可用时（比如直接打开本地文件）退回主线程逐个算
 let WK = null, wkSnap = null, wkSeq = 0; const wkWait = new Map();
-function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.49'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
+function worker() { if (WK === false) return null; if (!WK) { try { WK = new Worker('engine/compare-worker.js?v=0.9.50'); WK.onmessage = e => { const m = e.data, f = wkWait.get(m.type === 'ready' ? 'ready' : m.id); if (f) { wkWait.delete(m.type === 'ready' ? 'ready' : m.id); f(m); } }; WK.onerror = () => { WK = false; for (const f of wkWait.values()) f({ type: 'error' }); wkWait.clear(); }; } catch (e) { WK = false; return null; } } return WK; }
 async function runInWorker(Pr) { const w = worker(); if (!w) return runHere(Pr);
   if (wkSnap !== SNAP) { const ready = new Promise(r => wkWait.set('ready', r)); w.postMessage({ type: 'site', snap: SNAP }); const m = await ready; if (m.type === 'error') return runHere(Pr); wkSnap = SNAP; }
   const id = ++wkSeq, done = new Promise(r => wkWait.set(id, r)); w.postMessage({ type: 'run', id, P: Pr, w: SW }); const m = await done; if (m.type !== 'done') return runHere(Pr);

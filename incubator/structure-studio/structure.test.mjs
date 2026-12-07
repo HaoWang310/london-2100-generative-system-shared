@@ -188,13 +188,13 @@ test('GeoJSON export keeps curved centrelines and works without a snapshot origi
 
 // 方案打分（与张量场工作室统一：5 组 0–100、按权重加权）；后台线程脚本能解析
 test('structure score: six groups in 0–100 (registration only with plot registration), weighted total, deterministic; worker script parses', () => {
-  const s = SS.scoreStructure(F); assert.deepEqual(Object.keys(s.groups).sort(), ['cells', 'eff', 'farm', 'prim', 'reg', 'span']);
+  const s = SS.scoreStructure(F); assert.deepEqual(Object.keys(s.groups).sort(), ['cells', 'eff', 'prim', 'reg', 'room', 'span']);
   assert.ok(s.groups.reg == null || Math.abs(s.groups.reg - 100 * F.reg.aligned / F.reg.targets.length) < 1e-9, 'registration = share of plot centres that became junctions');
   assert.equal(SS.scoreStructure(SS.buildStructure(site, { ...P, reg: 0 }, new Set())).groups.reg, null, 'no registration, no registration score');
   for (const v of Object.values(s.groups)) if (v != null) assert.ok(v >= 0 && v <= 100);
   assert.ok(s.total > 40 && s.total <= 100, 'P2 default scores sensibly ' + s.total);
   assert.equal(SS.scoreStructure(SS.buildStructure(site, P, new Set())).total, s.total, 'same seed, same score');
-  const only = SS.scoreStructure(F, { farm: 0, cells: 0, prim: 1, span: 0, eff: 0 }); assert.equal(only.total, s.groups.prim, 'weights select groups');
+  const only = SS.scoreStructure(F, { room: 0, cells: 0, prim: 1, span: 0, eff: 0 }); assert.equal(only.total, s.groups.prim, 'weights select groups');
   const sk = SS.runSketch(F); assert.equal(sk.cells.length, F.cellPolys.length); assert.equal(sk.towers.length, F.towers.length);
   assert.doesNotThrow(() => new Function('importScripts', readFileSync(new URL('./engine/compare-worker.js', import.meta.url), 'utf8')));
 });
@@ -212,13 +212,13 @@ test('roads with fewer than two points in the snapshot are dropped, not a crash 
   const F2 = SS.buildStructure(s2, P, new Set()); assert.equal(F2.fibres.length, F.fibres.length, 'same structure as without them');
 });
 // v0.9.44
-test('one room count: stats.cells = cell polygons; farm patches kept separately', () => {
-  assert.equal(F.stats.cells, F.cellPolys.length); assert.equal(F.stats.farmPieces, F.cells.length); assert.ok(F.stats.farmPieces >= F.stats.cells);
+test('one room count: stats.cells = cell polygons; room-land patches kept separately', () => {
+  assert.equal(F.stats.cells, F.cellPolys.length); assert.equal(F.stats.roomPieces, F.cells.length); assert.ok(F.stats.roomPieces >= F.stats.cells);
 });
-test('no parks on screen: untouched plots are only recorded, and stay farmland', () => {
+test('no parks on screen: untouched plots are only recorded, and stay room land', () => {
   assert.ok(Array.isArray(F.reg.untouched)); assert.equal(F.reg.parks, undefined);
   assert.ok(!/公园|parks/.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'the page no longer shows parks');
-  const g = F.grid; let n = 0; for (let i = 0; i < g.W * g.H; i++) if (g.farm[i] && F.reg.untouchedSet.has(F.reg.plotLab[i])) n++; assert.ok(F.reg.untouched.length === 0 || n > 0, 'untouched plots are farmland');
+  const g = F.grid; let n = 0; for (let i = 0; i < g.W * g.H; i++) if (g.roomLand[i] && F.reg.untouchedSet.has(F.reg.plotLab[i])) n++; assert.ok(F.reg.untouched.length === 0 || n > 0, 'untouched plots are farmland');
 });
 test('pull 1 is built in one pass with the ring enlarged up front, and stays fast', () => {
   const t = Date.now(), F1 = SS.buildStructure(site, { ...P, pull: 1 }, new Set()), ms = Date.now() - t;
@@ -262,4 +262,15 @@ test('demo legend: bottom-right card lists the colours of the current stage; see
   for (const k of ['k === 4', 'k === 5', 'k === 6', 'k === 7 || k === 8', 'k === 9 || k === 10']) assert.ok(html.includes(k), 'legend rows for ' + k);
   assert.ok(/dmLegUpdate\(k\)/.test(html), 'legend follows the stage'); assert.ok(/const sgk = at\(7\)/.test(html), 'seeds fade to grey in 07');
   assert.ok(!/粉 = 靠近主线/.test(html), 'colour names moved out of the 07 caption into the legend');
+});
+
+test('v0.9.50: the engine and the page say room (室), not farm; old saved score weights move over', () => {
+  const html = readFileSync(new URL('index.html', import.meta.url), 'utf8'), eng = readFileSync(new URL('engine/structure.js', import.meta.url), 'utf8');
+  const bad = /\b(farm|farmA|farmHa|farmMesh|farmT|farmImg|farm3|farmPieces|farmShare|corrPerFarm|paintFarm3|c_farm|lgFarm)\b/;
+  const mig = "if ('farm' in s) { if (!('room' in s)) s.room = s.farm; delete s.farm; }";
+  assert.ok(html.includes(mig), 'old saved weights (farm) are moved to room');
+  for (const [name, src] of [['engine/structure.js', eng], ['index.html', html.replace(mig, '')]]) { const m = src.match(bad); assert.ok(!m, name + ' still says ' + (m && m[0])); }
+  assert.ok('room' in SS.SCORE_W0 && !('farm' in SS.SCORE_W0) && /SCORE_B = \{ room:/.test(eng));
+  assert.ok(F.grid.roomLand && !F.grid.farm && F.stats.roomA > 0 && !('farmA' in F.stats));
+  const s = { farm: 7, cells: 30 }; if ('farm' in s) { if (!('room' in s)) s.room = s.farm; delete s.farm; } assert.deepEqual(s, { cells: 30, room: 7 });
 });

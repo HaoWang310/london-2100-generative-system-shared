@@ -93,7 +93,7 @@ function fromStructure(F, site, P) {
     big.push(Math.max(a[1] - a[0], a[2] - a[1], 2 * Math.PI + a[0] - a[2]) * 180 / Math.PI); }
   const nodes = [...adj.values()].filter(ns => ns.length >= 3).length, land = site.landHa * 1e4;
   D.stats = { d1: Math.round(F.stats.d1), d2: Math.round(F.stats.d2), nodes, nodes3: big.length, Tlike: big.length ? Math.round(big.filter(x => x >= 160).length / big.length * 100) : 0,
-    cells: F.stats.cells, totKm: +(F.stats.totL / 1000).toFixed(1), corr: Math.round(F.stats.corrA / land * 100), farm: Math.round(F.stats.farmA / land * 100), towers: F.towers.length,
+    cells: F.stats.cells, totKm: +(F.stats.totL / 1000).toFixed(1), corr: Math.round(F.stats.corrA / land * 100), room: Math.round(F.stats.roomA / land * 100), towers: F.towers.length,
     al: F.reg ? F.reg.aligned : 0, tg: F.reg ? F.reg.targets.length : 0 };
   return D;
 }
