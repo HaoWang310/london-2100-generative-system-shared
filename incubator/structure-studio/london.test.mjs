@@ -64,3 +64,21 @@ test('v0.9.51: hole check fills the small closed hole next to the tower cell (Ha
   assert.equal(r.D.stats.badPlates, 0); assert.ok(r.towers.every(x => x.hang === 0));
   for (const name of LONDON) assert.equal(hangCheck(snapOf(name), { ...P0 }).D.stats.tips.holeFill, 0, name + ' default: nothing to fill');
 });
+
+// v0.9.52：Kentish Town（19 公顷，1 座塔）。3 块 0.5 公顷以上的地块能放 4 个对位中心，但全在塔周围（2.3 × 塔环半径）里，所以 0 / 0；
+// 结果不变，只记下个数，页面上说清楚原因
+test('v0.9.52: Kentish Town shows 0 / 0 because every plot centre lies in the tower ring, and the page says so', () => {
+  const site = SS.prepareSite(snapOf('kentish-town')), F = SS.buildStructure(site, { ...P0 }, new Set());
+  assert.equal(F.reg.targets.length, 0); assert.equal(F.reg.nearTower, 4); assert.ok(F.reg.towerR > 150 && F.reg.towerR < 260, 'tower ring reach ' + F.reg.towerR);
+  assert.ok(html.includes('个地块中心都在塔周围约') && html.includes("L('塔周围不对位', 'Tower ring, not registered')"), 'the page explains the 0 / 0');
+  const P2 = SS.buildStructure(SS.prepareSite(JSON.parse(readFileSync(new URL('assets/station-p2.snapshot.json', dir), 'utf8'))), { ...P0 }, new Set()); assert.ok(P2.reg.targets.length > 0 && Number.isInteger(P2.reg.nearTower));
+});
+
+// v0.9.52：塔所在的室离红线太近、中间放不下一条环形走廊时，这座塔照原来的做法跟着拉。
+// Croydon、Royal Docks 用以前那组用户参数（走廊 28 m）时，圆的室和红线之间只剩 6–8 m，走廊被红线切掉，塔座外面悬空 56 m、10 m；现在退回原来的做法，不悬空。默认参数下照样不拉
+test('v0.9.52: a tower whose round cell would leave no room for a corridor before the red line stretches as before (Croydon, Royal Docks)', () => {
+  const PU = { ...P0, nPrim: 2, coreR: 1100, sCore: 170, sOut: 160, pull: 1, wS: 21, wP: 28, blendK: 1.45, minThick: 24, colStep: 60, setback: 8 };
+  for (const name of ['croydon', 'royal-docks']) {
+    const u = hangCheck(snapOf(name), PU); assert.ok(u.F.pinned.every(v => !v), name + ' user set: falls back'); assert.ok(u.towers.every(t => t.ok && t.hang === 0), name + ' user set: ' + JSON.stringify(u.towers.map(t => t.hang)));
+    const d = hangCheck(snapOf(name), { ...P0 }); assert.ok(d.F.pinned.every(v => v), name + ' default: left out of the pull'); assert.ok(d.towers.every(t => t.ok && t.hang === 0)); }
+});

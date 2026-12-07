@@ -302,7 +302,10 @@ function buildOnce(site, P, EXCL, RX) {
      不拉的半径 = kI × 塔环半径（刚好包住塔所在的室），到 kO × 塔环半径过渡完；环上的种子直接在压缩空间里摆成正圆（见下面放环的地方） */
   const PINS = [], PINR = rings.map(() => null); if (!WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001) { const kI = 1.15, kO = 2;
     /* 两座塔在压缩空间里挨得太近（两圈环上的种子会叠在一起）时，这两座塔退回原来的做法（跟着拉、塔环放大） */
-    rings.forEach((g, i) => { const gi = AiL(g.c); if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
+    /* v0.9.52：塔所在的室（半径约 0.9 × 塔环半径）离红线太近、中间放不下一条环形走廊时，这座塔也退回原来的做法。
+       否则圆的室和红线之间剩一条窄缝，走廊被红线切掉，塔座外面没有板（Croydon、Royal Docks 用宽走廊参数时悬空 56 m、10 m） */
+    const wR = Math.max(+P.wP || 0, +P.wCore || 0) + 2;
+    rings.forEach((g, i) => { const gi = AiL(g.c); if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; if (site.bdist && site.bdist(g.c) - 0.9 * g.r < wR) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
   const sstep = (v, a, b) => { if (v <= a) return 1; if (v >= b) return 0; const t = (v - a) / (b - a); return 1 - t * t * (3 - 2 * t); };
   const pinW = q => { const ws = PINS.map(p => sstep(dist(q, p.g), p.ri, p.ro)); const s = ws.reduce((a, b) => a + b, 0); return s > 1 ? ws.map(w => w / s) : ws; };
   const pinX = q => { const ws = pinW(q); let x = dot(sub(q, ctr), t0) * aS; ws.forEach((w, j) => { if (w) x -= (aS - 1) * w * dot(sub(q, PINS[j].g), t0); }); return x; };
@@ -519,9 +522,10 @@ function buildOnce(site, P, EXCL, RX) {
   //      从最空的地方开始逐个放（确定性）；③ 反复迭代：每个点移到自己那一室的「强度重心」，同时离地块中心最近的 n 个点被推到等距，
   //      交点就落到中心上。同一场地、同一组参数，结果永远一样（种子不起作用）
   let REG = null;
-  const regTargets = PL => { const targets = [];
+  let nearTower = 0;   // v0.9.52：落在塔周围（2.3 × 塔环半径）里、所以不对位的地块中心个数（只记数，不改结果）
+  const regTargets = PL => { const targets = []; nearTower = 0;
     for (const pl of PL.plots.filter(p => p.ha >= 0.5).sort((a, b) => b.ha - a.ha)) { const sp0 = spacing(pl.pole), k = Math.max(1, Math.round(pl.ha * 1e4 / (1.8 * sp0 * sp0))), cs = subCentres(pl.pts, k, pl.pole);
-      for (const c of cs) { if (rings.some(g => dist(c, g.c) < 2.3 * g.r)) continue; const sp = spacing(c), g = Ai(c);
+      for (const c of cs) { if (rings.some(g => dist(c, g.c) < 2.3 * g.r)) { nearTower++; continue; } const sp = spacing(c), g = Ai(c);
         const n = pl.aspect >= 2.2 && cs.length === 1 ? 2 : pl.ha * 1e4 / cs.length >= 2.6 * sp * sp ? 4 : 3;
         targets.push({ c, g, n, l: pl.l, prim: primNearG(g).d < 0.45 * spG(g) }); } }
     return targets; };
@@ -831,7 +835,7 @@ function buildOnce(site, P, EXCL, RX) {
     const parks = PLs.plots.filter(pl => pl.ha >= 0.5 && !rings.some(g => dist(pl.pole, g.c) < 2.3 * g.r) && (cov.get(pl.l) || 0) / (tot.get(pl.l) || 1) < 0.03).map(pl => pl.l);
     // v0.9.44：公园先不放（留给下一个功能：建筑 + 公共开放空间）。这里只记下「结构没碰到的地块」，不显示、照常算农田
     reg = { targets, kind, untouched: parks, untouchedSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
-      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, snapOnly: !!REG.snapOnly,
+      aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, snapOnly: !!REG.snapOnly, nearTower, towerR: rings.length ? Math.round(2.3 * Math.max(...rings.map(g => g.r))) : 0,
       spurOn: +P.spur > 0, spurs: SPUR.list.map(o => ({ ti: o.ti, c: o.c, q: o.q, len: o.len, w: o.w })), spur: SPUR.list.length, onCorr: SPUR.on.size, linked: SPUR.list.length + SPUR.on.size, spurL: SPUR.list.reduce((a, o) => a + o.len, 0), spurFar: SPUR.far, spurWet: SPUR.wet, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
   return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
