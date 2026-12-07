@@ -302,7 +302,10 @@ function buildOnce(site, P, EXCL, RX) {
      不拉的半径 = kI × 塔环半径（刚好包住塔所在的室），到 kO × 塔环半径过渡完；环上的种子直接在压缩空间里摆成正圆（见下面放环的地方） */
   const PINS = [], PINR = rings.map(() => null); if (!WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001) { const kI = 1.15, kO = 2;
     /* 两座塔在压缩空间里挨得太近（两圈环上的种子会叠在一起）时，这两座塔退回原来的做法（跟着拉、塔环放大） */
-    rings.forEach((g, i) => { const gi = AiL(g.c); if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
+    /* v0.9.52：塔所在的室（半径约 0.9 × 塔环半径）离红线太近、中间放不下一条环形走廊时，这座塔也退回原来的做法。
+       否则圆的室和红线之间剩一条窄缝，走廊被红线切掉，塔座外面没有板（Croydon、Royal Docks 用宽走廊参数时悬空 56 m、10 m） */
+    const wR = Math.max(+P.wP || 0, +P.wCore || 0) + 2;
+    rings.forEach((g, i) => { const gi = AiL(g.c); if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; if (site.bdist && site.bdist(g.c) - 0.9 * g.r < wR) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
   const sstep = (v, a, b) => { if (v <= a) return 1; if (v >= b) return 0; const t = (v - a) / (b - a); return 1 - t * t * (3 - 2 * t); };
   const pinW = q => { const ws = PINS.map(p => sstep(dist(q, p.g), p.ri, p.ro)); const s = ws.reduce((a, b) => a + b, 0); return s > 1 ? ws.map(w => w / s) : ws; };
   const pinX = q => { const ws = pinW(q); let x = dot(sub(q, ctr), t0) * aS; ws.forEach((w, j) => { if (w) x -= (aS - 1) * w * dot(sub(q, PINS[j].g), t0); }); return x; };

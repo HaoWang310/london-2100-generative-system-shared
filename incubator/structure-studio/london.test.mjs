@@ -73,3 +73,12 @@ test('v0.9.52: Kentish Town shows 0 / 0 because every plot centre lies in the to
   assert.ok(html.includes('个地块中心都在塔周围约') && html.includes("L('塔周围不对位', 'Tower ring, not registered')"), 'the page explains the 0 / 0');
   const P2 = SS.buildStructure(SS.prepareSite(JSON.parse(readFileSync(new URL('assets/station-p2.snapshot.json', dir), 'utf8'))), { ...P0 }, new Set()); assert.ok(P2.reg.targets.length > 0 && Number.isInteger(P2.reg.nearTower));
 });
+
+// v0.9.52：塔所在的室离红线太近、中间放不下一条环形走廊时，这座塔照原来的做法跟着拉。
+// Croydon、Royal Docks 用以前那组用户参数（走廊 28 m）时，圆的室和红线之间只剩 6–8 m，走廊被红线切掉，塔座外面悬空 56 m、10 m；现在退回原来的做法，不悬空。默认参数下照样不拉
+test('v0.9.52: a tower whose round cell would leave no room for a corridor before the red line stretches as before (Croydon, Royal Docks)', () => {
+  const PU = { ...P0, nPrim: 2, coreR: 1100, sCore: 170, sOut: 160, pull: 1, wS: 21, wP: 28, blendK: 1.45, minThick: 24, colStep: 60, setback: 8 };
+  for (const name of ['croydon', 'royal-docks']) {
+    const u = hangCheck(snapOf(name), PU); assert.ok(u.F.pinned.every(v => !v), name + ' user set: falls back'); assert.ok(u.towers.every(t => t.ok && t.hang === 0), name + ' user set: ' + JSON.stringify(u.towers.map(t => t.hang)));
+    const d = hangCheck(snapOf(name), { ...P0 }); assert.ok(d.F.pinned.every(v => v), name + ' default: left out of the pull'); assert.ok(d.towers.every(t => t.ok && t.hang === 0)); }
+});
