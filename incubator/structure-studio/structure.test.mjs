@@ -99,8 +99,8 @@ const primCover = Fx => { const pf = Fx.fibres.filter(f => f.prim); let n = 0, c
   for (const S of Fx.strands) for (let i = 0; i < S.length; i += 5) { const p = S[i]; if (!site.inSite(p) || site.bdist(p) < 40 || Fx.rings.some(r => Math.hypot(p[0] - r.c[0], p[1] - r.c[1]) < 2.6 * r.r)) continue; n++;
     let m = 1e9; for (const f of pf) for (let k = 1; k < f.P.length; k++) m = Math.min(m, segD(p, f.P[k - 1], f.P[k])); if (m < 8) c++; } return c / n; };
 test('primaries become primary corridors (mode 1, strong pull, radial web)', () => {
-  assert.ok(primCover(F) > 0.9, 'mode 1 ' + primCover(F));
-  const Fp = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(primCover(Fp) > 0.8, 'pull 2 ' + primCover(Fp));
+  assert.ok(primCover(F) > 0.8, 'mode 1 ' + primCover(F));   // v0.9.51：塔所在的室不拉以后，塔旁边那一段主线少了走廊（0.96 → 0.83），已知的代价
+  const Fp = SS.buildStructure(site, { ...P, pull: 2, towerPin: 0 } /* v0.9.51：滑块最多 1.5；拉扯 2 只按原来的拉法测 */, new Set()); assert.ok(primCover(Fp) > 0.8, 'pull 2 ' + primCover(Fp));
   const Fr = SS.buildStructure(site, { ...P, mode: 'radial' }, new Set()); assert.ok(primCover(Fr) > 0.85, 'radial ' + primCover(Fr));
 });
 test('no cell inside the site is thinner than the minimum width (cells along primaries included)', () => {
@@ -213,7 +213,8 @@ test('roads with fewer than two points in the snapshot are dropped, not a crash 
 });
 // v0.9.44
 test('one room count: stats.cells = cell polygons; room-land patches kept separately', () => {
-  assert.equal(F.stats.cells, F.cellPolys.length); assert.equal(F.stats.roomPieces, F.cells.length); assert.ok(F.stats.roomPieces >= F.stats.cells);
+  assert.equal(F.stats.cells, F.cellPolys.length); assert.equal(F.stats.roomPieces, F.cells.length);
+  const inner = F.cellPolys.filter((c, i) => !F.plazas.some(z => z.cell === i) && site.inSite(c.poly.reduce((s, p) => [s[0] + p[0] / c.poly.length, s[1] + p[1] / c.poly.length], [0, 0]))).length; assert.ok(F.stats.roomPieces >= inner, 'every room inside the site (towers aside) has room land: ' + F.stats.roomPieces + ' / ' + inner);   // v0.9.51：原来直接比室的总数，场地外的室也算在里面
 });
 test('no parks on screen: untouched plots are only recorded, and stay room land', () => {
   assert.ok(Array.isArray(F.reg.untouched)); assert.equal(F.reg.parks, undefined);
@@ -221,7 +222,7 @@ test('no parks on screen: untouched plots are only recorded, and stay room land'
   const g = F.grid; let n = 0; for (let i = 0; i < g.W * g.H; i++) if (g.roomLand[i] && F.reg.untouchedSet.has(F.reg.plotLab[i])) n++; assert.ok(F.reg.untouched.length === 0 || n > 0, 'untouched plots are farmland');
 });
 test('pull 1 is built in one pass with the ring enlarged up front, and stays fast', () => {
-  const t = Date.now(), F1 = SS.buildStructure(site, { ...P, pull: 1 }, new Set()), ms = Date.now() - t;
+  const t = Date.now(), F1 = SS.buildStructure(site, { ...P, pull: 1, towerPin: 0 } /* v0.9.51：原来的拉法（塔跟着拉）*/, new Set()), ms = Date.now() - t;
   assert.deepEqual(F1.ringExtra, site.coreAtt ? site.coreAtt.map(() => 30) : site.cores.map(() => 30)); assert.ok(F1.plazas.every(z => z.ok), 'tower feet inside their cells'); assert.ok(ms < 12000, 'pull 1 took ' + ms + ' ms');
 });
 test('start from wool: off by default; on it is fixed (no randomness), bundles the holes down, and gives A and B', () => {
@@ -253,9 +254,9 @@ test('spurs: off by default; on, unlinked plot centres reach the nearest corrido
   const Fv = SS.buildStructure(site, { ...P, mode: 'vein', spur: 1 }, new Set()); assert.ok(Fv.reg.spur > 20, 'spurs in the other modes too');
 });
 test('pull 1–1.5: tower rings may grow past 30 m (up to 60 m) until the feet fit; above 1.5 they stop at 30 m', () => {
-  const F15 = SS.buildStructure(site, { ...P, pull: 1.5 }, new Set()); assert.ok(F15.ringExtra.some(e => e > 30) && F15.ringExtra.every(e => e <= 60)); assert.ok(F15.plazas.every(z => z.ok), 'tower feet inside their cells at pull 1.5');
-  const F2 = SS.buildStructure(site, { ...P, pull: 2 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 30));
-  assert.ok(/id="pullHint">推荐 0–1。1–1\.5 塔环会放大/.test(html) && /主线少约 4%/.test(html) && /超过 1\.5/.test(html), 'pull hint: 0–1 recommended, 1–1.5 rings grow (about 4% fewer primaries), warning above 1.5');
+  const F15 = SS.buildStructure(site, { ...P, pull: 1.5, towerPin: 0 }, new Set()); assert.ok(F15.ringExtra.some(e => e > 30) && F15.ringExtra.every(e => e <= 60)); assert.ok(F15.plazas.every(z => z.ok), 'tower feet inside their cells at pull 1.5');
+  const F2 = SS.buildStructure(site, { ...P, pull: 2, towerPin: 0 }, new Set()); assert.ok(F2.ringExtra.every(e => e <= 30));
+  assert.ok(/id="pullHint">推荐 0–0\.75，最多 1\.5。塔所在的室不参与拉扯/.test(html) && /id="pull" min="0" max="1\.5"/.test(html) && /超过 0\.75/.test(html), 'pull hint: 0–0.75 recommended, slider stops at 1.5, warning above 0.75');
 });
 test('demo legend: bottom-right card lists the colours of the current stage; seeds turn grey from 07 (v0.9.46)', () => {
   assert.ok(/id="dmLeg"/.test(html) && /id="dmLegBtn"/.test(html), 'legend card and phone button');

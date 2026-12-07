@@ -39,10 +39,28 @@ test('London hampstead-heath · the old user set (pull 1, two primaries, wider c
 
 test('London: the red-line corner plate is what closes the hole (Isle of Dogs and Thamesmead, pull 1)', () => {
   for (const name of ['isle-of-dogs', 'thamesmead']) { const r = hangCheck(snapOf(name), { ...P0, pull: 1 }); assert.ok(r.D.stats.tips.cutCorner >= 1, name + ': no red-line corner plate'); }
-  const off = SS.deck.DEF.cutCorner; SS.deck.DEF.cutCorner = false; try { const r = hangCheck(snapOf('isle-of-dogs'), { ...P0, pull: 1 }); assert.ok(r.towers.some(t => t.hang > 0), 'without the corner plate the hole should come back'); } finally { SS.deck.DEF.cutCorner = off; } });
+  const off = SS.deck.DEF.cutCorner, offH = SS.deck.DEF.holeFill; SS.deck.DEF.cutCorner = false; SS.deck.DEF.holeFill = false; /* v0.9.51：查洞补板也会把这个洞补上，两样都关才能看到 */ try { const r = hangCheck(snapOf('isle-of-dogs'), { ...P0, pull: 1 }); assert.ok(r.towers.some(t => t.hang > 0), 'without the corner plate the hole should come back'); } finally { SS.deck.DEF.cutCorner = off; SS.deck.DEF.holeFill = offH; } });
 
 test('London Stratford · pull 1: where the room runs past the red line the base and the deck are both cut flat (counted apart, not as hanging)', () => {
-  const r = hangCheck(snapOf('stratford'), { ...P0, pull: 1 }); assert.ok(r.towers.some(t => t.cut > 0), 'expected a red-line cut next to the base'); assert.ok(r.towers.every(t => t.hang === 0)); });
+  const r = hangCheck(snapOf('stratford'), { ...P0, pull: 1, towerPin: 0 } /* v0.9.51：塔所在的室不拉以后是正圆、碰不到红线；按原来的拉法看红线切平 */); assert.ok(r.towers.some(t => t.cut > 0), 'expected a red-line cut next to the base'); assert.ok(r.towers.every(t => t.hang === 0)); });
 
 test('London snapshots carry no base-map context (only what the engine needs)', () => {
   for (const name of LONDON) { const s = snapOf(name); assert.equal(s.format, 'structure-studio/snapshot@1'); assert.ok(!('context' in s), name + ' still has context'); for (const k of ['site', 'roads', 'field', 'attractors']) assert.ok(k in s, name + ' misses ' + k); } });
+
+// v0.9.51：塔所在的室不参与拉扯。离得够远的塔（车站 P2、Stratford）塔所在的室三档拉扯都是正圆、不放大塔环；
+// 沿拉扯方向挨得太近的两座（Hampstead Heath、Thamesmead、Isle of Dogs）自动退回原来的做法，结果和关掉这一项时逐项相同
+const roundness = z => { const r = z.poly.map(p => Math.hypot(p[0] - z.c[0], p[1] - z.c[1])); return Math.max(...r) / Math.min(...r); };
+test('v0.9.51: the tower cell is left out of the pull and stays round; towers too close along the pull fall back to the old way', () => {
+  for (const pull of [0.5, 1, 1.5]) { const site = SS.prepareSite(snapOf('stratford')), F = SS.buildStructure(site, { ...P0, pull }, new Set());
+    assert.deepEqual(F.pinned, [true, true]); assert.equal(F.ringExtra, null, 'no ring enlargement'); for (const z of F.plazas) { assert.ok(z.ok, 'feet in the room'); assert.ok(roundness(z) < 1.05, 'round tower cell at pull ' + pull + ': ' + roundness(z).toFixed(3)); } }
+  const site = SS.prepareSite(snapOf('isle-of-dogs')), A = SS.buildStructure(site, { ...P0, pull: 1 }, new Set()), B = SS.buildStructure(site, { ...P0, pull: 1, towerPin: 0 }, new Set());
+  assert.deepEqual(A.pinned, [false, false], 'Isle of Dogs: the two towers are too close along the pull');
+  assert.deepEqual(A.ringExtra, B.ringExtra); assert.equal(A.cellPolys.length, B.cellPolys.length); assert.deepEqual(SS.scoreStructure(A).groups, SS.scoreStructure(B).groups, 'same result as the old way');
+});
+// v0.9.51：查洞补板。Hampstead Heath 用以前那组用户参数时，路口旁边一块约 8 m² 的洞（四面都是板或室）补成三层板；默认参数下不补任何东西
+test('v0.9.51: hole check fills the small closed hole next to the tower cell (Hampstead Heath, old user set), and nothing elsewhere', () => {
+  const PU = { ...P0, nPrim: 2, coreR: 1100, sCore: 170, sOut: 160, pull: 1, wS: 21, wP: 28, blendK: 1.45, minThick: 24, colStep: 60, setback: 8 };
+  const r = hangCheck(snapOf('hampstead-heath'), PU), t = r.D.stats.tips; assert.equal(t.holeFill, 1); assert.ok(t.holes[0].area > 4 && t.holes[0].area < 20, 'about 8 m²: ' + t.holes[0].area); assert.deepEqual(t.holes[0].lvs, [1, 2, 3]);
+  assert.equal(r.D.stats.badPlates, 0); assert.ok(r.towers.every(x => x.hang === 0));
+  for (const name of LONDON) assert.equal(hangCheck(snapOf(name), { ...P0 }).D.stats.tips.holeFill, 0, name + ' default: nothing to fill');
+});
