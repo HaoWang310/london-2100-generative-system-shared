@@ -1,0 +1,43 @@
+// 结构工作室 · 伦敦真实地块回归测试（v0.9.49）：node --test incubator/structure-studio/
+// assets/london/ 里是从线上伦敦地图（google-map-live）导出的 4 块地的快照（去掉了只用来画底图的 context）。
+// 这 4 块地在 v0.9.48 的伦敦检查里拉扯 1 时出过塔座悬空：
+//   Hampstead Heath、Isle of Dogs、Thamesmead —— 走廊拐角在红线外，室尖外面缺一块三角板（v0.9.49 补上）；
+//   Stratford —— 室伸出红线，塔座和走廊都在红线处平口截断（这是规则，不算悬空，单独记）。
+// 每块地、拉扯 0.5（默认）和 1：塔脚都落在室里；塔座边外 4 m 都有同高的走廊板（红线处的平口除外）。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const dir = new URL('.', import.meta.url);
+const self = {}; for (const f of ['engine/structure.js', 'engine/deck.js', 'engine/tower.js']) new Function('self', 'module', readFileSync(new URL(f, dir), 'utf8'))(self, undefined);
+const SS = self.SS, html = readFileSync(new URL('index.html', dir), 'utf8'), P0 = Function('return ' + html.match(/const P = (\{[^}]*\});/)[1])();
+const LONDON = ['hampstead-heath', 'isle-of-dogs', 'thamesmead', 'stratford'];
+const snapOf = n => JSON.parse(readFileSync(new URL('assets/london/' + n + '.snapshot.json', dir), 'utf8'));
+
+// 悬空分两种：hang = 红线以内、边外 4 m 没有同高的板（要等于 0）；cut = 量到了红线外或离红线不到 6.5 m（塔座和走廊都在红线处平口截断，不算悬空）
+export function hangCheck(snap, P) { const site = SS.prepareSite(snap), F = SS.buildStructure(site, P, new Set()), D = SS.deck.buildDeck(F, SS.deck.DEF), dm = SS.deck.deckMesh(D, 1);
+  const G = new Map(), C = 6; for (let q = 0; q < dm.top.length; q += 9) { const xs = [dm.top[q], dm.top[q + 3], dm.top[q + 6]], ys = [dm.top[q + 1], dm.top[q + 4], dm.top[q + 7]];
+    for (let x = Math.floor(Math.min(...xs) / C); x <= Math.floor(Math.max(...xs) / C); x++) for (let y = Math.floor(Math.min(...ys) / C); y <= Math.floor(Math.max(...ys) / C); y++) { const k = x + ',' + y; if (!G.has(k)) G.set(k, []); G.get(k).push(q); } }
+  const zTop = (x, y) => { let z = -1; for (const q of (G.get(Math.floor(x / C) + ',' + Math.floor(y / C)) || [])) { const a = dm.top, d = (a[q + 4] - a[q + 7]) * (a[q] - a[q + 6]) + (a[q + 6] - a[q + 3]) * (a[q + 1] - a[q + 7]); if (!d) continue;
+    const u = ((a[q + 4] - a[q + 7]) * (x - a[q + 6]) + (a[q + 6] - a[q + 3]) * (y - a[q + 7])) / d, v = ((a[q + 7] - a[q + 1]) * (x - a[q + 6]) + (a[q] - a[q + 6]) * (y - a[q + 7])) / d, w = 1 - u - v; if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue; z = Math.max(z, u * a[q + 2] + v * a[q + 5] + w * a[q + 8]); } return z; };
+  const towers = F.plazas.map(z => { const T = SS.plazaTiers(z, site), g = T.grid; let hang = 0, cut = 0, area = 0; const at = [];
+    for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length]; area += a[0] * b[1] - b[0] * a[1]; } const sg = area > 0 ? 1 : -1;
+    for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue; const nx = sg * (b[1] - a[1]) / L, ny = -sg * (b[0] - a[0]) / L;
+      for (let s = 0; s < L; s++) { const p = [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L], o = [p[0] + nx * 4, p[1] + ny * 4], q = [p[0] - nx * 1.5, p[1] - ny * 1.5];
+        const gi = Math.floor((q[0] - g.x0) / g.res), gj = Math.floor((q[1] - g.y0) / g.res), lv = T.levels.reduce((m, L_, li) => L_.mask[gj * g.W + gi] ? li + 1 : m, 0); if (!lv) continue;
+        if (zTop(o[0], o[1]) >= [0, 7.2, 11.8, 16.4][lv] - 0.3) continue; if (!site.inSite(o) || site.bdist(p) < 6.5) cut++; else { hang++; if (at.length < 3) at.push(p.map(Math.round)); } } }
+    return { ok: z.ok, gap: z.gap, hang, cut, at }; });
+  return { F, D, towers }; }
+
+for (const name of LONDON) for (const pull of [0.5, 1]) test('London ' + name + ' · pull ' + pull + ': feet in the room, no hanging tower base inside the red line', () => {
+  const r = hangCheck(snapOf(name), { ...P0, pull }); assert.ok(r.towers.length > 0, 'no towers');
+  r.towers.forEach((t, i) => { assert.ok(t.ok, `tower ${i}: feet out of the room (gap ${t.gap.toFixed(1)} m)`); assert.equal(t.hang, 0, `tower ${i}: ${t.hang} m of tower base hang over no deck at ${JSON.stringify(t.at)}`); }); });
+
+test('London: the red-line corner plate is what closes the hole (Isle of Dogs and Thamesmead, pull 1)', () => {
+  for (const name of ['isle-of-dogs', 'thamesmead']) { const r = hangCheck(snapOf(name), { ...P0, pull: 1 }); assert.ok(r.D.stats.tips.cutCorner >= 1, name + ': no red-line corner plate'); }
+  const off = SS.deck.DEF.cutCorner; SS.deck.DEF.cutCorner = false; try { const r = hangCheck(snapOf('isle-of-dogs'), { ...P0, pull: 1 }); assert.ok(r.towers.some(t => t.hang > 0), 'without the corner plate the hole should come back'); } finally { SS.deck.DEF.cutCorner = off; } });
+
+test('London Stratford · pull 1: where the room runs past the red line the base and the deck are both cut flat (counted apart, not as hanging)', () => {
+  const r = hangCheck(snapOf('stratford'), { ...P0, pull: 1 }); assert.ok(r.towers.some(t => t.cut > 0), 'expected a red-line cut next to the base'); assert.ok(r.towers.every(t => t.hang === 0)); });
+
+test('London snapshots carry no base-map context (only what the engine needs)', () => {
+  for (const name of LONDON) { const s = snapOf(name); assert.equal(s.format, 'structure-studio/snapshot@1'); assert.ok(!('context' in s), name + ' still has context'); for (const k of ['site', 'roads', 'field', 'attractors']) assert.ok(k in s, name + ' misses ' + k); } });
