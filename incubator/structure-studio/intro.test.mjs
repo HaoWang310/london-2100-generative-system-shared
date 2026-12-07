@@ -16,7 +16,7 @@ test('scene 1–2: the ground of station P2, read from the snapshot', () => {
 });
 test('scene 3–4: the corridor net, its nodes and angles, the field', () => {
   assert.equal(B.stats.nodes3, B.stats.nodes, 'every node three-way on P2'); assert.ok(B.stats.Tlike < 30, 'few T-shaped nodes ' + B.stats.Tlike);
-  assert.equal(B.stats.d1, Math.round(F.stats.d1)); assert.ok(B.stats.farm + B.stats.corr <= 100);
+  assert.equal(B.stats.d1, Math.round(F.stats.d1)); assert.ok(B.stats.room + B.stats.corr <= 100);
   assert.ok(B.stream.length > 30, 'streamlines ' + B.stream.length); assert.equal(B.cores.length, site.cores.length); assert.equal(B.strands.length, F.strands.length);
 });
 test('scene 5: the structure of step 6', () => {

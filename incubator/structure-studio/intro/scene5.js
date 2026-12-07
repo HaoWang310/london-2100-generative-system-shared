@@ -25,7 +25,7 @@ function create(o) {
     m.customProgramCacheKey = () => 'ssi-deck' + (color ? 'c' : 'v'); disp.push(m); return m; };
   const geo = (pos, shift, ramp, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aShift', new THREE.BufferAttribute(shift, 1));
     g.setAttribute('aRamp', new THREE.BufferAttribute(ramp || new Float32Array(pos.length / 3), 1)); if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); disp.push(g); return g; };
-  // ground: one textured plane (site, farmland in the Sunset gradient, water, streets) — no thin strips to flicker
+  // ground: one textured plane (site, room land in the Sunset gradient — coloured as farmland for now, water, streets) — no thin strips to flicker
   { const tc = document.createElement('canvas'), TS = low ? 2048 : 4096, sc = TS / Math.max(D.w, D.h); tc.width = Math.ceil(D.w * sc); tc.height = Math.ceil(D.h * sc); const q = tc.getContext('2d');
     const tp = p => [p[0] * sc, (D.h - p[1]) * sc], fp = (Ls, col) => { q.beginPath(); for (const P of Ls) { if (!P || P.length < 2) continue; const a = tp(P[0]); q.moveTo(a[0], a[1]); for (let i = 1; i < P.length; i++) { const b = tp(P[i]); q.lineTo(b[0], b[1]); } q.closePath(); } q.fillStyle = col; q.fill('evenodd'); };
     const cores = D.cores || [], coreD = p => cores.length ? Math.min(...cores.map(c => Math.hypot(p[0] - c[0], p[1] - c[1]))) : 600;

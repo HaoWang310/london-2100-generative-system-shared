@@ -1,5 +1,15 @@
 # 版本记录
 
+## v0.9.50（2026-12-07）· 分支 structure/room
+
+引擎里的 farm 改名为室（room）。只改名字，所有结果一点不变（车站 P2 拉扯 0.5 / 1：五组分总分、各组分、室内用地面积、用地网格逐格相同）。下一步用途分配里「农业」会成为真正的一种用途，先把这个旧名字让出来。
+- 引擎 `engine/structure.js`：用地网格 `grid.farm` → `grid.roomLand`；`stats.farmA` → `stats.roomA`、`farmPieces` → `roomPieces`；三维网格 `farm` → `room`；五组分的「用地」组 `farm` → `room`（`SCORE_W0`、`SCORE_B`、`groups`），`raw.farmShare` → `roomShare`、`corrPerFarm` → `corrPerRoom`。
+- 页面 `index.html`：材质、图层、配色键、图例、勾选框、平面图里的同名变量一起改（`MAT.room` / `room3`、`G.room`、`PAL.room`、`paintRoom3`、`c_room`、`lgRoom`…）。
+- 旧存档：浏览器里存的评分权重（`structureStudio.scoreW`）读到旧的 `farm` 自动搬到 `room`，不用重新调。
+- 开场短片的数据 `farm` → `room`；伦敦检查脚本输出 `farmHa` → `roomHa`（旧的报告 txt 保持原样）。
+- 界面上的说明文字不变：室现在仍暂按农田上色，「暂按农田上色」这句照旧。
+- 测试：新增一条检查引擎和页面代码里不再有 farm 这些名字、旧权重会搬过来。
+
 ## v0.9.49（2026-12-07）· 分支 structure/hang
 
 拉扯 1 时塔座悬空的三种情况，逐个修好；检查分开记「悬空」和「红线平口」；伦敦 4 块真实地块进自动测试。默认参数（拉扯 0.5）在车站 P2 和 4 块伦敦地上的走廊板完全不变。

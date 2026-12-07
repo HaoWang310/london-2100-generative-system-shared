@@ -1,5 +1,5 @@
 // 结构工作室 · Structure Studio —— 生成核心（纯函数，页面与 node 测试共用）
-// 输入：张量场工作室导出的场地快照（道路、张量场、水体、吸引点）；输出：Linear Farm 种植工厂走廊网、室、两侧建筑与农田、三维网格。
+// 输入：张量场工作室导出的场地快照（道路、张量场、水体、吸引点）；输出：Linear Farm 种植工厂走廊网、室、两侧建筑与室内用地、三维网格。
 // 流程：核心 + 疏密场 → 离路主线（顺张量场）→ 压缩空间里的松弛线网（Voronoi）→ 沿主方向拉扯 → 室内缩 + 按夹角五次曲线过渡 → 防细条 / 防跨水 → 两侧。
 (function (root) {
 'use strict';
@@ -753,11 +753,11 @@ function buildOnce(site, P, EXCL, RX) {
     const dt = towers.length ? Math.min(...towers.map(t => dist(t, c))) : 400; const h = 12 + 34 * Math.exp(-dt / 230) + U(-3, 6); bh[k] = 3.6 * Math.max(2, Math.round(h / 3.6)); }
   for (let i = 0; i < NN; i++) if (bldM[i]) { hgt[i] = bh[BL.lab[i]]; bArea++; }
   const d0 = field(cen), nrm = [-d0[1], d0[0]];
-  const farm = new Uint8Array(NN), stripe = new Uint8Array(NN); let farmA = 0, corrA = 0;
+  const roomLand = new Uint8Array(NN), stripe = new Uint8Array(NN); let roomA = 0, corrA = 0;
   const pzCell = new Map(plazas.map(z => [z.cell + 1, z]));
   for (let i = 0; i < NN; i++) { const x = xmin + (i % W + .5) * RES, y = ymax - (((i / W) | 0) + .5) * RES; stripe[i] = ((((x - cen[0]) * nrm[0] + (y - cen[1]) * nrm[1]) % 9) + 9) % 9 < 6.5 ? 1 : 0;
     const pz = pzCell.get(lab[i]); if (pz && Math.hypot(x - pz.c[0], y - pz.c[1]) > pz.oc) { if (corr[i]) corrA++; continue; }   // 环台下面是道路和柱子，不算农田（天井里的地面岛仍是绿地）
-    if (cellsM[i] && dc[i] * RES >= (P.buildings ? P.setback : 3) && dNS[i] * RES >= 3 && !bldM[i]) { farm[i] = 1; farmA++; } if (corr[i]) corrA++; }
+    if (cellsM[i] && dc[i] * RES >= (P.buildings ? P.setback : 3) && dNS[i] * RES >= 3 && !bldM[i]) { roomLand[i] = 1; roomA++; } if (corr[i]) corrA++; }
 
   // 9 室信息（卡片）
   const cells = [];
@@ -816,19 +816,19 @@ function buildOnce(site, P, EXCL, RX) {
       spurOn: +P.spur > 0, spurs: SPUR.list.map(o => ({ ti: o.ti, c: o.c, q: o.q, len: o.len, w: o.w })), spur: SPUR.list.length, onCorr: SPUR.on.size, linked: SPUR.list.length + SPUR.on.size, spurL: SPUR.list.reduce((a, o) => a + o.len, 0), spurFar: SPUR.far, spurWet: SPUR.wet, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
   return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
-    grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, farm, stripe, dc },
-    cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cellPolys.length, farmPieces: cells.length, bld: nB, totL, farmA: farmA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
+    grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, roomLand, stripe, dc },
+    cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cellPolys.length, roomPieces: cells.length, bld: nB, totL, roomA: roomA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
 }
 
 
 // ---------------------------------------------------------------- 平面底图（RGBA，深色）：场地、水、农田、建筑；走廊由页面按矢量叠加
 function planImage(F, theme) {
-  const g = F.grid, { W, H, landM, cellsM, bldM, hgt, farm, stripe, sd } = g, water = F.site.waterM, site = F.site.siteM, img = new Uint8ClampedArray(W * H * 4);
+  const g = F.grid, { W, H, landM, cellsM, bldM, hgt, roomLand, stripe, sd } = g, water = F.site.waterM, site = F.site.siteM, img = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     let r = 10, gg = 10, b = 12;
     if (site[i]) { r = 24; gg = 24; b = 28; }
     if (landM[i]) { r = 34; gg = 35; b = 40; }
-    if (farm[i]) { if (stripe[i]) { r = 88; gg = 118; b = 74; } else { r = 70; gg = 96; b = 60; } }
+    if (roomLand[i]) { if (stripe[i]) { r = 88; gg = 118; b = 74; } else { r = 70; gg = 96; b = 60; } }
     if (cellsM[i] && sd[i] < 6.5) { const t = clamp(6.5 - sd[i], 0, 1) * 0.55; r = r * (1 - t) + 150 * t; gg = gg * (1 - t) + 150 * t; b = b * (1 - t) + 150 * t; }
     if (bldM[i]) { const h = clamp(hgt[i] / 60, 0, 1); r = gg = 128 + 70 * h; b = r + 4; }
     if (water[i]) { r = 22; gg = 52; b = 82; }
@@ -869,28 +869,28 @@ function meshes(F, P) {
   // 实心段在路面 / 水面边上的端墙：走廊足迹 ∩ 落地处 的轮廓侧面（否则从桥下能看进实心体里面）
   { const sm = new Float32Array(NN); for (let i = 0; i < NN; i++) sm[i] = F.site.landM[i] && !F.site.waterM[i] && !roadM[i] ? 1 : 0; const sb = blur(sm, W, H, 0.7), body = new Float32Array(NN); for (let i = 0; i < NN; i++) body[i] = g.corrF[i] * sb[i];
     const walls = ms(F, body, 2.0, (x, y) => corrZ(x, y) - 0.02, () => 0).side, cs = new Float32Array(corridor.side.length + walls.length); cs.set(corridor.side); cs.set(walls, corridor.side.length); corridor.side = cs; }
-  const fs = new Float32Array(NN); for (let i = 0; i < NN; i++) fs[i] = g.farm[i] ? 1 : 0; // 三维里农田整片铺（条纹只在平面图上）
+  const fs = new Float32Array(NN); for (let i = 0; i < NN; i++) fs[i] = g.roomLand[i] ? 1 : 0; // 三维里室内用地整片铺（暂按农田上色；条纹只在平面图上）
   for (const z of F.plazas || []) { const T = plazaTiers(z, F.site), q = T.grid, L1 = T.levels[0].mask;   // 塔座的缝底下是农田（L1 盖住的地方不是）
     for (let i = 0; i < NN; i++) { if (g.polyLab[i] !== z.cell + 1) continue; const x = xmin + (i % W + .5) * RES, y = ymax - (((i / W) | 0) + .5) * RES, a = Math.floor((x - q.x0) / q.res), b = Math.floor((y - q.y0) / q.res);
       if (a >= 0 && b >= 0 && a < q.W && b < q.H && !L1[b * q.W + a] && Math.hypot(x - z.c[0], y - z.c[1]) > z.oc + 2) fs[i] = 1; } }
-  const farm = ms(F, blur(fs, W, H, 0.6), 4.0, () => 0.25, z => z - 0.2);
+  const room = ms(F, blur(fs, W, H, 0.6), 4.0, () => 0.25, z => z - 0.2);
   const bS = new Float32Array(NN); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let m = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const xx = x + a, yy = y + b; if (xx >= 0 && yy >= 0 && xx < W && yy < H) m = Math.max(m, g.hgt[yy * W + xx]); } bS[y * W + x] = m; }
   const bf = new Float32Array(NN); for (let i = 0; i < NN; i++) bf[i] = g.bldM[i];
   const zb = (x, y) => { const i = clamp(Math.floor((x - xmin) / RES), 0, W - 1), j = clamp(Math.floor((ymax - y) / RES), 0, H - 1); return bS[j * W + i] || 7.2; };
   const bld = ms(F, blur(bf, W, H, 0.6), 2.0, zb, () => 0);
   const pm = (F.plazas || []).map(z => plazaMesh(z, F.site)), cat = (k, T) => { const n = pm.reduce((a, m) => a + m[k].length, 0), o = new T(n); let q = 0; for (const m of pm) { o.set(m[k], q); q += m[k].length; } return o; };
   const plaza = { top: cat('top', Float32Array), side: cat('side', Float32Array), bottom: cat('bottom', Float32Array), lvl: cat('lvl', Uint8Array), cols: (F.plazas || []).flatMap(z => plazaTiers(z, F.site).cols) };   // 三层塔座和它的柱子（[x, y, 柱顶, 柱脚]）
-  return { corridor, farm, bld, plaza };
+  return { corridor, room, bld, plaza };
 }
 
 // 方案打分（与张量场工作室统一：5 组各 0–100 分，按权重加权；lin = 在"差"与"好"之间线性折算，band = 落在合理区间内满分）
 // 对位（v0.9.43）：地块中心成为交点的比例，只在地块对位打开时有分；默认权重 65 ≈ 总分的 40%（其余五组共 100）
-const SCORE_W0 = { farm: 20, cells: 35, prim: 15, span: 15, eff: 15, reg: 65 };
-const SCORE_B = { farm: [0.60, 0.68, 0.80, 0.90], cv: [0.75, 0.30], small: [10, 0], acute: [0.12, 0], cov: [0.55, 0.95], span: [0.32, 0.14], along: [0.10, 0.02], eff: [0.45, 0.22] };
+const SCORE_W0 = { room: 20, cells: 35, prim: 15, span: 15, eff: 15, reg: 65 };
+const SCORE_B = { room: [0.60, 0.68, 0.80, 0.90], cv: [0.75, 0.30], small: [10, 0], acute: [0.12, 0], cov: [0.55, 0.95], span: [0.32, 0.14], along: [0.10, 0.02], eff: [0.45, 0.22] };
 function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.grid, st = F.stats, B = SCORE_B;
   const lin = (x, bad, good) => clamp((x - bad) / (good - bad), 0, 1) * 100, band = (x, z0, lo, hi, z1) => x < lo ? lin(x, z0, lo) : x > hi ? lin(x, z1, hi) : 100;
   const raw = {}, G = {};
-  raw.farmShare = st.farmA / (site.landHa * 1e4); G.farm = band(raw.farmShare, ...B.farm);
+  raw.roomShare = st.roomA / (site.landHa * 1e4); G.room = band(raw.roomShare, ...B.room);
   { const r = [], sp = F.spacingAt || (() => 1); let small = 0;
     let acute = 0; const angAt = (V, i) => { const n = V.length, a = V[(i - 1 + n) % n], b = V[i], e = V[(i + 1) % n], u = sub(a, b), v = sub(e, b); return Math.acos(clamp(dot(u, v) / ((Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1])) || 1), -1, 1)); };
     for (const cp of F.cellPolys) { const Q = cp.poly; if (Q.filter(p => site.inSite(p)).length < Q.length * 0.8) continue; const c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]), s2 = sp(c) ** 2, a = Math.abs(polyArea(Q)); r.push(a / s2); if (a < 0.25 * s2) small++;
@@ -904,7 +904,7 @@ function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.gr
   { let L = 0; for (const f of F.fibres) for (let k = 1; k < f.P.length; k++) { const a = f.P[k - 1], b = f.P[k]; if (site.inSite(mul(add(a, b), 0.5))) L += dist(a, b); }
     raw.spanShare = (F.bridgeL + (F.roadL || 0)) / (L || 1); raw.alongStreet = (F.roadSpansL || []).filter(x => x > 30).reduce((a, b) => a + b, 0) / (L || 1);
     G.span = (lin(raw.spanShare, ...B.span) + lin(raw.alongStreet, ...B.along)) / 2; }
-  raw.corrPerFarm = st.corrA / (st.farmA || 1); G.eff = lin(raw.corrPerFarm, ...B.eff);
+  raw.corrPerRoom = st.corrA / (st.roomA || 1); G.eff = lin(raw.corrPerRoom, ...B.eff);
   if (F.reg && F.reg.targets.length) { raw.regRate = (F.reg.aligned + 0.5 * (F.reg.linked || 0)) / F.reg.targets.length; raw.linked = F.reg.linked || 0; raw.untouched = F.reg.untouched.length; G.reg = 100 * raw.regRate; } else G.reg = null;
   // 问题（对应张量场的"断头路"）：白块（离任何室都超过一个主线走廊宽的走廊面）；换了窄走廊的室只提示
   { const W = g.W, H = g.H, cm = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) cm[i] = g.cellsM[i] ? 1 : 0; const d = edt(cm, W, H); let blob = 0; const lim = Math.max(F.P ? F.P.wP : 20, 20);
