@@ -193,23 +193,26 @@ function buildDeck(F, opt) {
     if (ramps.some(q => q !== r && q.pc === pc && q.side === r.side && (nearA ? Math.min(q.ka, q.ka + q.m) < foot : Math.max(q.ka, q.ka + q.m) > foot))) continue;   // 这一段这一侧还有别的坡：不动
     if (retreat2.has(pc.id + end)) continue; retreat2.set(pc.id + end, { side: r.side, kt: foot, nearA }); r.ret2 = { foot, nearA }; S2.n++; S2.at.push(pc.P[foot].map(v => +v.toFixed(1))); }
   const skip2 = (pc, k, sd) => { for (const end of ['a', 'b']) { const e = retreat2.get(pc.id + end); if (e && e.side === sd && (e.nearA ? k < e.kt : k >= e.kt)) return true; } return false; };
-  // 红线处切断的走道，贴着塔所在室的一侧，最后两段的板边按 2 m 一点重新沿室的轮廓取（v0.9.49）：原来只在 10 m 一站的站点上取，两站之间是直线，
-  // 端面平移到红线时还跳过了最后一站的板角；拐角在红线外（没有节点板）时，室的尖角外面就留下三角空洞
+  // 贴着塔所在室的一侧，板边按 2 m 一点重新沿室的轮廓取（v0.9.49）：原来只在 10 m 一站的站点上取，两站之间是直线——室被拉尖时尖角正好夹在两站之间，
+  // 直线把角切掉，室尖外面留下三角空洞（塔座三层边外就空了）。只在直线比轮廓少了 0.5 m 以上的那几段加点。
+  // 红线处切断的走道还有一处：端面平移到红线时跳过了最后一站的板角，也在这里补回
   const EXC = new Map(), exPts = (pc, k, sd) => { const key = pc.id + '_' + k + '_' + sd; if (EXC.has(key)) return EXC.get(key); let out = [];
       const hs = sd === 0 ? pc.hitL : pc.hitR, toRoom = [k, k + 1].some(q => hs[q] && plazaCell.has(hs[q].pi));   // 只管贴着塔所在室的那一侧
-      if (D.cutDense !== false && toRoom && ((pc.b < 0 && k >= pc.n - 2) || (pc.a < 0 && k <= 1))) { const a = edgeP(pc, k, sd), b = edgeP(pc, k + 1, sd), sg = sd === 0 ? 1 : -1, nr = [pc.N[0] * sg, pc.N[1] * sg], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(pc.seg / 2));
+      if (D.cutDense !== false && toRoom) { const a = edgeP(pc, k, sd), b = edgeP(pc, k + 1, sd), sg = sd === 0 ? 1 : -1, nr = [pc.N[0] * sg, pc.N[1] * sg], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(pc.seg / 2));
         const ca = edgeP(pc, k, 1), cb = edgeP(pc, k + 1, 1); let bulge = 0; const pts = [];
         for (let i = 1; i < m; i++) { const u = i / m, c = [ca[0] + (cb[0] - ca[0]) * u, ca[1] + (cb[1] - ca[1]) * u], h = OI.ray(c, nr, 1.6 * pc.w), hw = h ? Math.max(h.t, 0.25 * pc.w) : 0.5 * pc.w, q = [c[0] + nr[0] * hw, c[1] + nr[1] * hw];
-          if (!inSite(q)) continue; const ch = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d = (q[0] - ch[0]) * nr[0] + (q[1] - ch[1]) * nr[1]; bulge = Math.max(bulge, d); pts.push(q); }
+          if (!inSite(q) || !h || !plazaCell.has(h.pi)) continue; const ch = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d = (q[0] - ch[0]) * nr[0] + (q[1] - ch[1]) * nr[1]; if (d < 0.05) continue; bulge = Math.max(bulge, d); pts.push(q); }   // 只取量到室、而且在直线外面的点
         // 红线那一站原来的板角（中线 + 法向 × 半宽）：端面沿走道方向平移到红线上时，这个角被跳过了——它在场内就补回来
         const kk = pc.b < 0 && k === pc.n - 1 ? pc.n : pc.a < 0 && k === 0 ? 0 : -1;
         if (kk >= 0 && pc.EP[kk]) { const hw = sd === 0 ? pc.hl[kk] : pc.hr[kk], sc = [pc.P[kk][0] + nr[0] * hw, pc.P[kk][1] + nr[1] * hw], e = edgeP(pc, kk, sd);
           if (inSite(sc) && Math.hypot(sc[0] - e[0], sc[1] - e[1]) > 0.5) { const o = kk === 0 ? b : a, dx = e[0] - o[0], dy = e[1] - o[1], l2 = dx * dx + dy * dy || 1, t = clamp(((sc[0] - o[0]) * dx + (sc[1] - o[1]) * dy) / l2, 0, 1), d = (sc[0] - o[0] - t * dx) * nr[0] + (sc[1] - o[1] - t * dy) * nr[1];
             if (d > 0.5) { bulge = Math.max(bulge, d); const keep = pts.filter(q => { const s2 = ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / (L * L || 1), s3 = ((sc[0] - a[0]) * (b[0] - a[0]) + (sc[1] - a[1]) * (b[1] - a[1])) / (L * L || 1); return kk === 0 ? s2 > s3 : s2 < s3; });
               pts.length = 0; if (kk === 0) pts.push(sc, ...keep); else pts.push(...keep, sc); } } }
-        if (bulge > 0.5 && L > 1) out = pts; }
+        if (bulge > 0.5 && L > 1) { const Pg = [a, ...pts, b, edgeP(pc, k + 1, 1), edgeP(pc, k, 1)], n = Pg.length; let bad = false;   // 加点后这块板不能自交
+          for (let i = 0; i < n && !bad; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (segX(Pg[i], Pg[(i + 1) % n], Pg[j], Pg[(j + 1) % n])) { bad = true; break; } }
+          if (!bad) out = pts; } }
       EXC.set(key, out); return out; };
-  const sideFace = (pc, l, k, sd) => { const X = exPts(pc, k, sd).map((q, i) => vert(pc.id + '_' + l + '_x' + k + '_' + sd + '_' + i, q[0], q[1], LV[l]));
+  const exSharp = [], sideFace = (pc, l, k, sd) => { const X = exPts(pc, k, sd).map((q, i) => vert(pc.id + '_' + l + '_x' + k + '_' + sd + '_' + i, q[0], q[1], LV[l])); if (X.length) exSharp.push(...X, pv(pc, l, k, sd), pv(pc, l, k + 1, sd));
     return sd === 0 ? [pv(pc, l, k, 0), pv(pc, l, k, 1), pv(pc, l, k + 1, 1), pv(pc, l, k + 1, 0), ...X.reverse()] : [pv(pc, l, k, 1), pv(pc, l, k, 2), ...X, pv(pc, l, k + 1, 2), pv(pc, l, k + 1, 1)]; };
 
   for (const pc of PCS) { const md = mode(pc);
@@ -219,7 +222,7 @@ function buildDeck(F, opt) {
           add(sideFace(pc, l, k, sd), l); } } } }
   // ---- 红线外的拐角（v0.9.49）：两条走道在红线外相交，交点没有节点板，两条走道各自在红线处切断；塔所在的室的尖角夹在两条之间时，
   // 室尖外面补一块板：两条走道贴室一侧的板边延长到交点 X，从 X 看过去沿室的轮廓围一圈（X 看得见整段室尖，板不会自交）。这块板的角点在细分时固定（不被磨圆）
-  const cutPatch = []; if (D.cutCorner !== false && plazaCell.size) { const byNode = new Map();
+  const mouthGap = [], cutPatch = []; if (D.cutCorner !== false && plazaCell.size) { const byNode = new Map();
     for (const pc of PCS) for (const end of ['a', 'b']) { if (pc[end] >= 0) continue; const nd = FB[pc.fi][end]; if (nd == null || inSite(N[nd])) continue; const k1 = end === 'b' ? Math.max(0, pc.n - 1) : Math.min(pc.n, 1), ke = end === 'b' ? pc.n : 0;
       for (const [c, H] of [[0, pc.hitL], [2, pc.hitR]]) { const h = H[k1]; if (h && plazaCell.has(h.pi)) { if (!byNode.has(nd)) byNode.set(nd, []); byNode.get(nd).push({ pc, c, k1, ke, h }); } } }
     for (const L of byNode.values()) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i], B = L[j]; if (A.pc === B.pc || A.h.pi !== B.h.pi) continue;
@@ -297,6 +300,9 @@ function buildDeck(F, opt) {
       ring.push({ pc: x[0], k, c: fwd ? 2 : 0 }, { pc: x[0], k, c: 1 }, { pc: x[0], k, c: fwd ? 0 : 2 });
       if (lst.length < 2) continue; const hx = fwd ? x[0].hitL[k] : x[0].hitR[k], ky = endK(y), hy = y[1] === 0 ? y[0].hitR[ky] : y[0].hitL[ky];
       if (hx && hy && hx.pi === hy.pi) { const wk = walkOutline(F.cellPolys[hx.pi].poly, hx, hy, 0.8 * D.seg); if (wk.len < 6 * x[0].w + 2.5 * wide) { const pz = plazaCell.has(hx.pi); wk.pts.forEach((p, gi) => ring.push({ g: j + '_' + i + '_' + gi, p, pz })); cnt.on++; continue; } }
+      // 走道口的板角量不到室（室的尖角缩在两条走道之间、离路口还有一段）、而塔所在的室就在这两个口之间时（v0.9.49）：
+      // 原来两口之间拉直线，室尖和直线之间留一块空，贴着塔座三层。这里记下来，节点板做完后在直线和室尖之间补一块板（mouthPatch）
+      if (D.mouthRoom !== false && (!hx || !hy || hx.pi !== hy.pi) && plazaCell.size) { mouthGap.push({ j, x: x[0], kx: k, sx: fwd ? 0 : 2, fx: fwd, y: y[0], ky, sy: y[1] === 0 ? 2 : 0, fy: y[1] === 0, w: x[0].w }); }
       // 两个走道口之间取不到走廊轮廓、而这一侧张角又很大时（两条走道朝同一边伸出），板边绕节点外侧补一段圆弧，把节点包进板里
       cnt.off++; const TAU = 2 * Math.PI, pa = edgeP(x[0], k, fwd ? 0 : 2), pb = edgeP(y[0], ky, y[1] === 0 ? 2 : 0), a0 = Math.atan2(pa[1] - pj[1], pa[0] - pj[0]), sp = ((Math.atan2(pb[1] - pj[1], pb[0] - pj[0]) - a0) % TAU + TAU) % TAU;
       if (sp > 1.9 && lst.length === 2 && grp.get(j).length === 1 && !lst.some(y => (y[0].a < 0 || y[0].b < 0) && y[0].len < y[0].w)) {   /* 其中一条是在红线处切断的短头（不到一个走道宽）时不补：圆弧会和短头交叉 */ const r = 0.55 * x[0].w, m = Math.ceil(sp / 0.6); for (let q = 1; q < m; q++) { const th = a0 + sp * q / m; ring.push({ g: j + '_' + i + '_a' + q, p: [pj[0] + r * Math.cos(th), pj[1] + r * Math.sin(th)] }); } cnt.arcs++; } } return { ring, cnt }; };
@@ -386,7 +392,17 @@ function buildDeck(F, opt) {
   if (SPLIT.length) { const ek = (a, b) => a < b ? a + '_' + b : b + '_' + a, idx = new Map(); FC.forEach((f, fi) => { for (let k = 0; k < f.length; k++) { const key = ek(f[k], f[(k + 1) % f.length]); if (!idx.has(key)) idx.set(key, []); idx.get(key).push(fi); } });
     for (const [a, b, mids] of SPLIT) { if (!mids.length) continue; for (const fi of idx.get(ek(a, b)) || []) { const f = FC[fi]; if (mids.some(m => f.includes(m))) continue;
         for (let k = 0; k < f.length; k++) { const p = f[k], q = f[(k + 1) % f.length]; if (p === a && q === b) { f.splice(k + 1, 0, ...mids); break; } if (p === b && q === a) { f.splice(k + 1, 0, ...mids.slice().reverse()); break; } } } } }
-  const sharp = []; for (const pc of PCS) for (const k in pc.EP) for (let l = 1; l <= 3; l++) for (const c of [0, 2]) { const i = vid.get(pc.id + '_' + l + '_' + k + '_' + c); if (i !== undefined) sharp.push(i); } for (const cp of cutPatch) sharp.push(...cp.ids);
+  // 路口两口之间的室尖补板（v0.9.49）：两口板角 + 沿室的轮廓，单独成一块板、角点细分时不动
+  // 补的板：两口板角 → 各自走道贴室一侧的板边走到下一站（那一站要量到室）→ 沿室的轮廓连起来；和走道板共用板边，不重叠。单独成块，角点细分时不动
+  const chain = (pc, k, sd, fwd) => { const k2 = fwd ? k + 1 : k - 1; if (k2 < 0 || k2 > pc.n) return null; const ex = exPts(pc, fwd ? k : k - 1, sd); return { k2, pts: [edgeP(pc, k, sd), ...(fwd ? ex : ex.slice().reverse()), edgeP(pc, k2, sd)] }; };
+  const seenMG = new Set(); for (const m of mouthGap) { const key = m.x.id + '_' + m.kx + '|' + m.y.id + '_' + m.ky; if (seenMG.has(key)) continue; seenMG.add(key);
+    const cx = chain(m.x, m.kx, m.sx, m.fx), cy = chain(m.y, m.ky, m.sy, m.fy); if (!cx || !cy) continue;
+    const hx2 = (m.sx === 0 ? m.x.hitL : m.x.hitR)[cx.k2], hy2 = (m.sy === 0 ? m.y.hitL : m.y.hitR)[cy.k2]; if (!hx2 || !hy2 || hx2.pi !== hy2.pi || !plazaCell.has(hx2.pi)) continue;
+    const wk = walkOutline(F.cellPolys[hx2.pi].poly, hx2, hy2, 2); if (wk.len > 4 * m.w) continue;
+    const poly = [...cx.pts, ...wk.pts, ...cy.pts.slice().reverse()].filter((p, i, A) => i === 0 || Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) > 0.05), t1 = earClip(poly), P_ = t1 ? poly : poly.slice().reverse(), tri = t1 || earClip(P_); if (!tri) continue;
+    const ci = cutPatch.length; cutPatch.push({ poly, ids: [], mouth: true }); tipStat.mouthRoom = (tipStat.mouthRoom || 0) + 1;
+    for (const l of in3[m.j] ? [1, 2, 3] : [1, 2]) { const ids = P_.map((p, vi) => vert('mp' + ci + '_' + l + '_' + vi, p[0], p[1], LV[l])); cutPatch[ci].ids.push(...ids); for (const t3 of tri) add([ids[t3[0]], ids[t3[1]], ids[t3[2]]], l); } }
+  const sharp = []; for (const pc of PCS) for (const k in pc.EP) for (let l = 1; l <= 3; l++) for (const c of [0, 2]) { const i = vid.get(pc.id + '_' + l + '_' + k + '_' + c); if (i !== undefined) sharp.push(i); } for (const cp of cutPatch) sharp.push(...cp.ids); sharp.push(...exSharp);   // v0.9.49：贴室加密的那几段板边（连两头的板角）细分时不动——不然板边磨圆，和补的那块板之间裂一条缝
   tipStat.cutDense = [...EXC.values()].filter(v => v.length).length;
   const cnt = k => ramps.filter(r => r.kind[0] === k).length, edge3 = PCS.filter(pc => pc.land).length;
   const stats = { tips: tipStat, merged: [...grp.values()].filter(g => g.length > 1).length, mergedNodes: [...grp.values()].filter(g => g.length > 1).reduce((s, g) => s + g.length, 0), shortRuns: short.size, absorbed, tight, nodes: inc.size, branches: PCS.length, l3nodes: [...inc.keys()].filter(j => in3[j]).length, ringNodes, l3branches: PCS.filter(pc => mode(pc) === 'full').length, entries: cnt(0), r12: cnt(1), r23: cnt(2), edges3: edge3, steep: PCS.filter(pc => pc.steep).length, grown,

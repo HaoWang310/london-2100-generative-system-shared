@@ -2,7 +2,8 @@
 // assets/london/ 里是从线上伦敦地图（google-map-live）导出的 4 块地的快照（去掉了只用来画底图的 context）。
 // 这 4 块地在 v0.9.48 的伦敦检查里拉扯 1 时出过塔座悬空：
 //   Hampstead Heath、Isle of Dogs、Thamesmead —— 走廊拐角在红线外，室尖外面缺一块三角板（v0.9.49 补上）；
-//   Stratford —— 室伸出红线，塔座和走廊都在红线处平口截断（这是规则，不算悬空，单独记）。
+//   Stratford —— 室伸出红线，塔座和走廊都在红线处平口截断（这是规则，不算悬空，单独记）；
+//   Hampstead Heath 用以前那组用户参数时 —— 室尖缩在路口两个口之间，节点板拉直线，室尖外面空一块（v0.9.49 补上）。
 // 每块地、拉扯 0.5（默认）和 1：塔脚都落在室里；塔座边外 4 m 都有同高的走廊板（红线处的平口除外）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +32,10 @@ export function hangCheck(snap, P) { const site = SS.prepareSite(snap), F = SS.b
 for (const name of LONDON) for (const pull of [0.5, 1]) test('London ' + name + ' · pull ' + pull + ': feet in the room, no hanging tower base inside the red line', () => {
   const r = hangCheck(snapOf(name), { ...P0, pull }); assert.ok(r.towers.length > 0, 'no towers');
   r.towers.forEach((t, i) => { assert.ok(t.ok, `tower ${i}: feet out of the room (gap ${t.gap.toFixed(1)} m)`); assert.equal(t.hang, 0, `tower ${i}: ${t.hang} m of tower base hang over no deck at ${JSON.stringify(t.at)}`); }); });
+
+test('London hampstead-heath · the old user set (pull 1, two primaries, wider corridors): the room tip between two mouths is closed', () => {
+  const PU = { ...P0, nPrim: 2, coreR: 1100, sCore: 170, sOut: 160, pull: 1, wS: 21, wP: 28, blendK: 1.45, minThick: 24, colStep: 60, setback: 8 }, r = hangCheck(snapOf('hampstead-heath'), PU);
+  r.towers.forEach((t, i) => { assert.ok(t.ok, 'tower ' + i + ' feet'); assert.equal(t.hang, 0, `tower ${i}: ${t.hang} m hang at ${JSON.stringify(t.at)}`); }); });
 
 test('London: the red-line corner plate is what closes the hole (Isle of Dogs and Thamesmead, pull 1)', () => {
   for (const name of ['isle-of-dogs', 'thamesmead']) { const r = hangCheck(snapOf(name), { ...P0, pull: 1 }); assert.ok(r.D.stats.tips.cutCorner >= 1, name + ': no red-line corner plate'); }
