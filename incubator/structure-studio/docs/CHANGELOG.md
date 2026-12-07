@@ -8,6 +8,7 @@
 - 室尖附近走廊板上的空洞（不贴塔座、原来不算悬空）也小了很多：Hampstead Heath 红线拐角约 64 → 0 m²，Isle of Dogs 约 46 → 1 m²，Thamesmead 约 58 → 8 m²，车站 P2 拉扯 1.5 约 32 → 0 m²；Hampstead Heath 用户参数的路口那块还剩约 8 m²（以前约 50 m²）。
 - **环上节点的三层收回**（车站 P2，默认一条主线、拉扯 1，原来没测这一组）：几条走道在环上节点一起「退回」，三层板边的曲线挤到室边，只剩 1–2 m 宽，塔座三层边外是二层。现在：收回后的三层板边自交、或曲线离室不到 6 m 时，这个节点的三层板边不收回（和一二层同一条），退回的那几段三层板补回来（`r3Reset`）。贴室的轮廓点在接头顺滑时不动。
 - **检查分开记**：塔座边外 4 m 量到红线外、或离红线不到 6.5 m 的，是塔座和走廊都在红线处平口截断（v0.9.32 的规则），记作「红线平口」，不算悬空。`scripts/london-audit.js` 的 hangIn / hangOut 按这个分；`docs/london-audit-v0.9.48.md` 加了更正说明，新的结果见 `docs/london-audit-v0.9.49.md`。
+- **伦敦 19 块地用最终版本重跑**（`docs/london-audit-v0.9.49.md`）：默认、伸胳膊、拉扯 1、2 号、7 号 33 / 33 座塔都过；以前那组用户参数真悬空 0（Greenwich 一座塔脚出室）；拉扯 1.5 塔脚落得进 21 / 33、1 座 1 m 真悬空（保持提醒）。
 - **伦敦快照进测试**：`assets/london/` 放了 4 块地（Hampstead Heath、Isle of Dogs、Thamesmead、Stratford，去掉只用来画底图的 context，共约 520 KB）；`london.test.mjs` 每块地拉扯 0.5 和 1 查塔脚、悬空，另查补板确实起作用、Stratford 的红线平口单独记。`robust.test.mjs` 加「P2 · 拉扯 1（一条主线）」。
 
 ## v0.9.48（2026-12-06）· 分支 structure/five
