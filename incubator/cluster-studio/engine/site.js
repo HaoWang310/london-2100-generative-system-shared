@@ -26,6 +26,11 @@
   // a convex polygon cut by the half-plane to the left of a -> b
   function clip(P, a, b) { var out = [], n = P.length, dx = b[0] - a[0], dy = b[1] - a[1]; for (var i = 0; i < n; i++) { var p = P[i], q = P[(i + 1) % n], sp = dx * (p[1] - a[1]) - dy * (p[0] - a[0]), sq = dx * (q[1] - a[1]) - dy * (q[0] - a[0]);
       if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { var t = sp / (sp - sq); out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); } } return out; }
+  function straight(P) { var n = P.length, bi = -1, bj = -1, bl = 0, i, j, k;                                                // the chord across the opening may be cut into a few pieces lying on one line:
+    for (i = 0; i < n; i++) for (j = 1; j < n - 1; j++) { var a = P[i], b = P[(i + j) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ok = true; // the longest run of corners within 0.15 m of
+      for (k = 1; k < j && ok; k++) { var c = P[(i + k) % n]; ok = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / (l || 1) < 0.15; }        // the line from its first to its last corner
+      if (!ok) break; if (l > bl) { bl = l; bi = i; bj = j; } }
+    if (bj < 2) return P; var Q = []; for (k = 0; k < n; k++) { var d = (k - bi + n) % n; if (d === 0 || d >= bj) Q.push(P[k]); } return Q; }   // becomes one edge, so the whole of it bows
   function inset(P, d) { var Q = P; for (var i = 0; i < P.length && Q.length >= 3; i++) { var a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue; var nx = -(b[1] - a[1]) / l * d, ny = (b[0] - a[0]) / l * d; Q = clip(Q, [a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]); } return Q.length >= 3 ? Q : null; }
   function overlap(A, B) { var Q = A; for (var i = 0; i < B.length && Q.length >= 3; i++) Q = clip(Q, B[i], B[(i + 1) % B.length]); return Q.length >= 3 ? Math.abs(area(Q)) : 0; }
   function push(A, a, b, c) { A.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
@@ -55,7 +60,7 @@
     return { petals: j.towers.map(function (t) { var m = t.mesh || t.shell; return { id: t.id, v: b64(m.v, Int16Array), i: b64(m.i, Uint16Array) }; }) }; }
 
   // ---- the planting towers: shells, floors, planting, the three platforms ------------------------------------------------
-  function towers(SS, F, model, out, st) { var shell = out.shell = [], plate = out.plate = [], green = out.plateGreen = [], link = out.link = []; st.floors = 0; st.floorA = 0; st.links = 0; st.linkZ = [];
+  function towers(SS, F, model, out, st) { var shell = out.shell = [], plate = out.plate = [], green = out.plateGreen = [], link = out.link = []; st.floors = 0; st.floorA = 0; st.greenMin = 1; st.links = 0; st.linkZ = [];
     F.towers.forEach(function (t) { if (!t[5] || !model) return; var base = t[7] || 16.4, f = SS.tower.xf(t, -1), hulls = [];
       model.petals.forEach(function (pt) { var n = pt.v.length / 3, V = new Array(n), i, zmax = 0; for (i = 0; i < n; i++) { V[i] = f(pt.v[3 * i] / 100, pt.v[3 * i + 1] / 100, pt.v[3 * i + 2] / 100, null); if (V[i][2] > zmax) zmax = V[i][2]; }
         for (i = 0; i < pt.i.length; i += 3) push(shell, V[pt.i[i]], V[pt.i[i + 1]], V[pt.i[i + 2]]);
@@ -65,9 +70,10 @@
             for (var e = 0; e < 3; e++) { var p = E[e][0], q = E[e][1]; if ((p[2] - z) * (q[2] - z) < 0) { var s = (z - p[2]) / (q[2] - p[2]); cuts[k - 1].push([p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]); } } } }
         for (k = 1; k <= K; k++) { if (cuts[k - 1].length < 6) continue; var H = hull(cuts[k - 1]); if (H.length < 3 || Math.abs(area(H)) < 25) continue; var z1 = base + k * FLOOR, P = inset(H, PLATE_IN); if (!P) continue;
           // the open side: the hull's longest edge is the chord across the shell's opening; the plate bows out over it
+          P = straight(P);
           var bi = 0, bl = 0; for (i = 0; i < P.length; i++) { var l = Math.hypot(P[(i + 1) % P.length][0] - P[i][0], P[(i + 1) % P.length][1] - P[i][1]); if (l > bl) { bl = l; bi = i; } }
-          if (bl > 6) { var A = P[bi], B = P[(bi + 1) % P.length], nx = (B[1] - A[1]) / bl, ny = -(B[0] - A[0]) / bl, arc = []; for (i = 1; i < 16; i++) { var u = i / 16, sag = BOW * bl * 4 * u * (1 - u); arc.push([A[0] + (B[0] - A[0]) * u + nx * sag, A[1] + (B[1] - A[1]) * u + ny * sag]); } P = P.slice(0, bi + 1).concat(arc, P.slice(bi + 1)); }
-          fan(plate, P, z1); wall(plate, P, z1 - 0.5, z1); var Gp = inset(P, 0.9); if (Gp) fan(green, Gp, z1 + 0.04);
+          if (bl > 6) { var A = P[bi], B = P[(bi + 1) % P.length], nx = (B[1] - A[1]) / bl, ny = -(B[0] - A[0]) / bl, arc = []; for (i = 1; i < 16; i++) { var u = i / 16, sag = BOW * bl * 4 * u * (1 - u); arc.push([A[0] + (B[0] - A[0]) * u + nx * sag, A[1] + (B[1] - A[1]) * u + ny * sag]); } P = hull(P.slice(0, bi + 1).concat(arc, P.slice(bi + 1))); }   // kept convex: the planting is set in from every edge
+          fan(plate, P, z1); wall(plate, P, z1 - 0.5, z1); var Gp = inset(P, 0.9); if (Gp) fan(green, Gp, z1 + 0.04); var pa = Math.abs(area(P)); if (pa > 50) st.greenMin = Math.min(st.greenMin, Gp ? Math.abs(area(Gp)) / pa : 0);
           levels[k] = H; st.floors++; st.floorA += Math.abs(area(P)); }
         hulls.push(levels); });
       // three platforms where all three petals have a floor: a star with a triangular well, an arm to each petal
@@ -209,6 +215,6 @@
   function build(SS, CS, snap, F, P, opt) { opt = opt || {}; var out = {}, st = {}; structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
     var layers = {}; for (var k in out) if (out[k] && out[k].length) layers[k] = out[k] instanceof Float32Array ? out[k] : new Float32Array(out[k]); return { layers: layers, stats: st }; }
 
-  var API = { build: build, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET }, _hull: hull, _inset: inset, _overlap: overlap, _area: area };
+  var API = { build: build, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CSSite = API;
 })(typeof self !== 'undefined' ? self : this);
