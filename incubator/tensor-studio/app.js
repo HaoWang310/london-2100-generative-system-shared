@@ -470,11 +470,14 @@ function resetNet(){
    stops where it meets another: square on, a T; at a shallow angle (under 55 degrees), it merges (a Y); head on, the two
    become one street. No fixed shares of T, Y or X: they come out of the growth. */
 let MODE = 'A', TIPS = [], TIPMAP = new Map(), EVENTS = [], BUDS = [], SNAP = { A: null, B: null }, UNDER = 'zones';
-const B_IDS = ['bMem', 'bGap', 'bFork', 'mMethod'], LV0 = new Set([0]), LV1 = new Set([1]), LV01 = new Set([0, 1]), LV012 = new Set([0, 1, 2]);
+const B_IDS = ['bMem', 'bGap', 'bFork', 'mMethod', 'bMaxHa'], LV0 = new Set([0]), LV1 = new Set([1]), LV01 = new Set([0, 1]), LV012 = new Set([0, 1, 2]);
 function gridAt(a, x, y){ return a ? a[cellAt(x, y)] : 0; }
 function partAxis(Ca, Sa, x, y){ const q = sampleCS(Ca, Sa, x, y); if (!q || Math.hypot(q[0], q[1]) < 1e-9) return null; return 0.5 * Math.atan2(q[1], q[0]); }
 // of the two axes of a cross (t, t + 90 degrees), the one nearest a heading, pointing the heading's way
 function nearestAxis(t, hx, hy){ let best = null, bd = -1; for (const a of [t, t + PI / 2]){ let ux = Math.cos(a), uy = Math.sin(a), d = ux * hx + uy * hy; if (d < 0){ ux = -ux; uy = -uy; d = -d; } if (d > bd){ bd = d; best = [ux, uy]; } } return best; }
+// (v8.49) the biggest block the last step leaves uncut, ha that can be built on: the slider in Advanced, Mode B (1-3 ha,
+// 1.5 by default, the brief's largest), scaled to the site like the other areas
+function maxHa(){ const e = document.getElementById('bMaxHa'); return ((e && +e.value) || 1.5) * AREA_K; }
 let NOBLD = false;   // (v8.31) true while checking for room: building rings do not count as streets
 function nearB(x, y, d, own, ign, dir, par, levels){ const r = Math.ceil(d / HC), cx = Math.floor(x / HC), cy = Math.floor(y / HC); let best = null;
   for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++){ const bk = HASH.get((cx + i) + ',' + (cy + j)); if (!bk) continue;
@@ -874,14 +877,78 @@ function holeTrim(){ const LV12 = new Set([1, 2]); let total = 0;
   rehashAll(); netDirty = widthDirty = true; return total; }
 // (v7) two streets side by side (the v6.2 test: parallel, close, for 45 m or more): the second street of the pair goes,
 // the shorter if both are, as long as no other street ends on it (so nothing is left loose); repeated until none can go
+// (v8.49) and when another street ends on the one to go, that street is carried across to the street kept (within 60 m,
+// on land, crossing nothing); if every one can be, the street goes, else it stays as before
 function dropSide(){ let n = 0;
   for (let pass = 0; pass < 6; pass++){ rehashAll(); const runs = sideRuns(); let k = 0;
     for (const r of runs){ const A = LINES[r.a], Bq = LINES[r.b]; if (A.dead || Bq.dead) continue;
       const cand = [A, Bq].filter(l => l.level === 2 && !l.circus).sort((x, y) => plen(x.pts) - plen(y.pts));
-      for (const l of cand){ const carries = LINES.some(m => m !== l && !m.dead && m.level > 0 && [m.pts[0], m.pts[m.pts.length - 1]].some(e => l.pts.slice(1, -1).some(q => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.5)));
-        if (carries) continue; l.dead = true; k++; break; } }
+      for (const l of cand){ const keep = l === A ? Bq : A, held = endsOnto(l);
+        if (held.length && !carryAcross(held, l, keep)) continue; unhash(l, 0); l.dead = true; k++; break; } }
     n += k; if (!k) break; }
   rehashAll(); netDirty = widthDirty = true; return n; }
+// (v8.49) the streets that end on l's inside points (not at its ends): [{ m, side }], side 0 = m's last point, 1 = its first
+function endsOnto(l){ const out = [], inner = l.pts.slice(1, -1);
+  for (const m of LINES){ if (m === l || m.dead || m.level === 0 || m.pts.length < 2) continue;
+    for (const side of [0, 1]){ const e = side === 0 ? m.pts[m.pts.length - 1] : m.pts[0]; if (inner.some(q => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.5)) out.push({ m, side }); } }
+  return out; }
+// (v8.49) carry each held street's end from l across to keep: straight on to the nearest point of keep, within 60 m, on land
+// (not water, rail or a corridor) and crossing no other street; a short rung between the two (its other end on keep already)
+// goes with l. All or nothing: false, with nothing changed, if any one cannot be carried
+function carryAcross(held, l, keep){ const plan = [], drop = [];
+  for (const { m, side } of held){ if (m === keep) return false; const P = side === 0 ? m.pts : m.pts.slice().reverse(), e = P[P.length - 1];
+    const [s, d] = arcOf(keep.pts, e), T = atArc(keep.pts, s).p; if (d > 60) return false; if (d < 1){ plan.push({ m, side, T, path: [] }); continue; }
+    let back = null; for (let k = P.length - 2; k >= 0; k--) if (Math.hypot(P[k][0] - e[0], P[k][1] - e[1]) >= 8){ back = P[k]; break; }
+    const ux = (T[0] - e[0]) / d, uy = (T[1] - e[1]) / d, hx = back ? e[0] - back[0] : ux, hy = back ? e[1] - back[1] : uy, hn = Math.hypot(hx, hy) || 1;
+    if ((hx * ux + hy * uy) / hn < 0.2){   // it would turn back: a rung between the two streets, or one coming from the gap
+      const o = side === 0 ? m.pts[0] : m.pts[m.pts.length - 1];
+      if (arcOf(keep.pts, o)[1] < 2 && plen(m.pts) < 60 && !endsOnto(m).length){ drop.push(m); continue; } return false; }
+    const n = Math.max(1, Math.ceil(d / 4)), path = [];
+    for (let j = 1; j <= n; j++){ const x = e[0] + (T[0] - e[0]) * j / n, y = e[1] + (T[1] - e[1]) * j / n; path.push([x, y]);
+      if (j < n && (!inLand(x, y) || inRail(x, y) || inZone(x, y))) return false;
+      if (Math.hypot(x - e[0], y - e[1]) > 3 && Math.hypot(x - T[0], y - T[1]) > 3 && nearB(x, y, 3, -1, [m.id, l.id, keep.id], null, false, null)) return false; }
+    path[path.length - 1] = T.slice(); plan.push({ m, side, T, path }); }
+  for (const q of plan){ if (!q.path.length) continue; const P = q.m.pts;
+    if (q.side === 0){ for (const p of q.path){ P.push(p); hashPt(q.m, p, 0, 0); } q.m.ends[0] = 'T'; }
+    else { for (const p of q.path){ P.unshift(p); hashPt(q.m, p, 0, 0); } q.m.ends[1] = 'T'; }
+    insertOn(keep, q.T); }
+  for (const m of drop){ unhash(m, 0); m.dead = true; }
+  return true; }
+// (v8.49) a street lying on another (within 8 m, parallel, for 30 m or more) is one street with it: the lesser of the two (a
+// second street before a main street, the shorter of two alike) loses that stretch; what is left of it ends on the street kept
+// (as a T), and whatever ended on the stretch now ends on the street kept
+function mergeOnTop(){ let n = 0; const K = Math.max(0.45, SIZE_K), ok = L => L && !L.dead && !L.circus && !L.hole && !L.building && L.level > 0 && L.pts.length > 1;
+  for (let pass = 0; pass < 4; pass++){ rehashAll(); let k = 0;
+    for (const l of LINES){ if (!ok(l)) continue; const P = l.pts; let cur = null, best = null;
+      const flush = () => { if (cur && cur.L >= 30 * K && (!best || cur.L > best.L)) best = cur; cur = null; };
+      for (let i = 0; i < P.length; i++){ const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], sl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const c = nearB(P[i][0], P[i][1], 8, l.id, [], [(b[0] - a[0]) / sl, (b[1] - a[1]) / sl], true, null), oid = c && ok(LINES[c[3]]) ? c[3] : -1;
+        if (oid >= 0 && cur && cur.o === oid){ cur.i1 = i; cur.L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); }
+        else { flush(); if (oid >= 0) cur = { o: oid, i0: i, i1: i, L: 0 }; } }
+      flush(); if (!best) continue; const o = LINES[best.o];
+      const lose = l.level !== o.level ? (l.level > o.level ? l : o) : (plen(l.pts) <= plen(o.pts) ? l : o), keep = lose === l ? o : l;
+      // the loser's stretch on the keeper: its points within 8 m of it, the longest unbroken run
+      const Q = lose.pts; let r0 = -1, r1 = -1, s0 = -1;
+      for (let i = 0; i <= Q.length; i++){ const on = i < Q.length && arcOf(keep.pts, Q[i])[1] < 8;
+        if (on && s0 < 0) s0 = i; if (!on && s0 >= 0){ if (r0 < 0 || plen(Q.slice(s0, i)) > plen(Q.slice(r0, r1 + 1))){ r0 = s0; r1 = i - 1; } s0 = -1; } }
+      if (r0 < 0 || plen(Q.slice(r0, r1 + 1)) < 30 * K) continue;
+      if (cutStretch(lose, r0, r1, keep)) k++; }
+    n += k; if (!k) break; }
+  rehashAll(); netDirty = widthDirty = true; return n; }
+// (v8.49) take the stretch i0..i1 out of the street X (it lies on Y): the part before it and the part after it each end on Y
+// (a part under 5 m goes); the ends of other streets on the stretch, or on a part that went, move onto Y
+function cutStretch(X, i0, i1, Y){ const P = X.pts.slice(), on = p => atArc(Y.pts, arcOf(Y.pts, p)[0]).p;
+  let head = i0 > 0 ? P.slice(0, i0).concat([on(P[i0])]) : null, tail = i1 < P.length - 1 ? [on(P[i1])].concat(P.slice(i1 + 1)) : null;
+  if (head && plen(head) < 5) head = null; if (tail && plen(tail) < 5) tail = null;
+  const gone = P.filter((p, i) => (i >= i0 && i <= i1) || (!head && i < i0) || (!tail && i > i1));
+  for (const m of LINES){ if (m === X || m === Y || m.dead || m.level === 0 || m.pts.length < 2) continue;
+    for (const side of [0, 1]){ const k = side === 0 ? m.pts.length - 1 : 0, e = m.pts[k]; if (!gone.some(q => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.5)) continue;
+      const T = on(e); if (Math.hypot(T[0] - e[0], T[1] - e[1]) > 12) continue; m.pts[k] = T; m.ends[side] = 'T'; insertOn(Y, T); } }
+  const ends = X.ends.slice(); unhash(X, 0);
+  if (head){ X.pts = head; X.ends = ['T', ends[1]]; insertOn(Y, head[head.length - 1]); }
+  if (tail){ insertOn(Y, tail[0]); if (head){ const t = newLine(X.level, [], 0, 0, 'merge'); t.pts = tail; t.ends = [ends[0], 'T']; t.fam = X.fam; } else { X.pts = tail; X.ends = [ends[0], 'T']; } }
+  if (!head && !tail) X.dead = true;
+  return true; }
 // (v7) two streets meeting end to end at a sharp turn (and nothing else there) read as a hook: they are one street turning
 // a corner, so the corner is rounded into a bend, each street cut back up to 40 m and the two joined by a curve through
 // the corner, split at its middle so each keeps its own half; not where the curve would leave the land or touch another street
@@ -994,10 +1061,19 @@ const d2At = (x, y) => v('d2') * secK(x, y);
 // the blocks' area that can be built on (corridors left out), ha, by label
 function buildHa(){ const { lab, W, H, c, areas } = CELLS, out = new Float64Array(areas.length);
   for (let i = 0; i < W * H; i++){ const L_ = lab[i]; if (L_ < 0) continue; const x = (i % W + 0.5) * c, y = D.h - (((i / W) | 0) + 0.5) * c; if (!inZone(x, y)) out[L_] += c * c / 1e4; } return out; }
-// is this cut clear of streets alongside it (parallel within 22 m), away from its two ends?
-function cutClear(pts){ let acc = 0; const tot = plen(pts);
-  for (let k = 1; k < pts.length; k++){ const q = pts[k], pq = pts[k - 1], sl = Math.hypot(q[0] - pq[0], q[1] - pq[1]); acc += sl; if (acc < 25 || tot - acc < 25 || sl < 0.5) continue;
-    if (nearB(q[0], q[1], 22, -1, [], [(q[0] - pq[0]) / sl, (q[1] - pq[1]) / sl], true, new Set([1, 2]))) return false; }
+// is this cut clear of streets alongside it, away from its two ends? (v8.49) refused only where it runs beside a street,
+// parallel within 20 degrees, for 45 m or more, at sideRuns()'s distances (45 m beside a main street, 40 m beside a second
+// street): the same test the side-by-side clean-up uses, so a cut cannot make a pair it would have removed (it used to
+// look only 22 m out); a cut that passes close to a street for a few metres is still made
+function besideAt(x, y, u){ const K = Math.max(0.45, SIZE_K), R = 45 * K, r = Math.ceil(R / HC), cx = Math.floor(x / HC), cy = Math.floor(y / HC);
+  for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++){ const bk = HASH.get((cx + i) + ',' + (cy + j)); if (!bk) continue;
+    for (let k = 0; k < bk.length; k += 5){ const L = LINES[bk[k + 2]]; if (L.dead || L.circus || (L.level !== 1 && L.level !== 2)) continue;
+      if (Math.abs(bk[k + 3] * u[0] + bk[k + 4] * u[1]) < 0.94) continue;
+      if (Math.hypot(bk[k] - x, bk[k + 1] - y) <= (L.level === 1 ? 45 : 40) * K) return true; } }
+  return false; }
+function cutClear(pts){ let acc = 0, run = 0; const tot = plen(pts), K = Math.max(0.45, SIZE_K);
+  for (let k = 1; k < pts.length; k++){ const q = pts[k], pq = pts[k - 1], sl = Math.hypot(q[0] - pq[0], q[1] - pq[1]); acc += sl; if (acc < 25 || tot - acc < 25 || sl < 0.5){ run = 0; continue; }
+    run = besideAt(q[0], q[1], [(q[0] - pq[0]) / sl, (q[1] - pq[1]) / sl]) ? run + sl : 0; if (run >= 45 * K) return false; }
   return true; }
 // the waterside streets
 function shoreStreets(maxHa){ const OFF = 32; let made = 0;
@@ -1228,7 +1304,7 @@ function sideAxis(x, y, t, px, py){ if (t === null) return [px, py]; let a = nea
  * climate  the main streets along the summer wind, the main and the second streets across the winter cold (windPref)
  * terrain  little street on slopes over 5 %; the streets close to the field
  * water    little street in medium or high flood risk (EA)
- * blocks   no block over 2.5 ha that can be built on, few pocket parks (slivers left), a median block 0.3-1.5 ha
+ * blocks   no block over the biggest block + 1 ha that can be built on (2.5 ha by default), few pocket parks (slivers left), a median block 0.3 ha to the biggest block (v8.49: it follows the slider)
  * network  crossroads (15 % or more), a density of 12-16 km/km2, few sharp junctions, no main streets side by side
  * Each measure is scored on a range (bad -> good), not 'the more the better', so no measure can be run up for its own sake.
  * Open ends are not scored: they are a fault (counted in fail). */
@@ -1248,9 +1324,9 @@ function scoreRun(w){ w = w || SCORE_W0; const E = D.env, W_ = windPref(); const
   raw.steep = 100 * steep / (Lall || 1); raw.offField = offL ? off / offL * 180 / PI : 0;
   g.terrain = E && E.slope ? (lin(raw.steep, 5, 0) + lin(raw.offField, 25, 8)) / 2 : lin(raw.offField, 25, 8);
   if (FR){ raw.flood = 100 * fl / (Lall || 1); g.water = lin(raw.flood, 10, 0); } else g.water = null;
-  { if (CELLS){ const BH = buildHa(); raw.big = Array.from(BH).filter(a => a > BIG_HA).length; } else raw.big = 0;
+  { if (CELLS){ const BH = buildHa(); raw.big = Array.from(BH).filter(a => a > maxHa() + AREA_K).length; } else raw.big = 0;
     raw.pockets = PARKS ? PARKS.list.filter(q => q.pocket).length : 0; raw.med = MEAS.med || 0;
-    g.blocks = (lin(raw.big, 4, 0) + lin(raw.pockets, 30, 0) + band(raw.med, 0.3 * AREA_K, 1.5 * AREA_K, 0.05 * AREA_K, 3 * AREA_K)) / 3; }
+    g.blocks = (lin(raw.big, 4, 0) + lin(raw.pockets, 30, 0) + band(raw.med, 0.3 * AREA_K, maxHa(), 0.05 * AREA_K, 2 * maxHa())) / 3; }
   { raw.X = MEAS.X || 0; raw.dens = MEAS.dens || 0; let ac = 0, n = 0; for (const q of secEnds()){ n++; if (endAngle(q.l, q.side, q.par, q.e) < 60) ac++; } raw.acute = n ? 100 * ac / n : 0;
     let dbl = 0; for (const l of LINES){ if (l.dead || l.level !== 1 || l.circus) continue; const P = l.pts; for (let k = 1; k < P.length; k++){ const a = P[k - 1], q = P[k], L = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1, c = nearB(q[0], q[1], 22, l.id, [], [(q[0] - a[0]) / L, (q[1] - a[1]) / L], true, LV1); if (c && !LINES[c[3]].circus) dbl += L; } } raw.doubled = dbl / 2;
     g.network = (lin(raw.X, 0, 15) + band(raw.dens, 12, 16, 8, 20) + lin(raw.acute, 25, 5) + lin(raw.doubled, 200, 0)) / 4; }
@@ -1319,7 +1395,7 @@ function alignShared(){ rehashAll(); const ends = [];
     if (out.slice(1, 12).some(q => !inLand(q[0], q[1]) || nearB(q[0], q[1], 4, mover.l.id, [], null, false, new Set([1, 2])))) continue;
     unhash(mover.l, 0); mover.l.pts = mover.side === 0 ? out.reverse() : out; n++; used.add(A); used.add(B); }
   rehashAll(); netDirty = widthDirty = true; return n; }
-// (v7) no block over 1.5 ha (the brief's largest): each is cut by a second street through its middle, across its long side
+// (v7) no block over 1.5 ha (the brief's largest; v8.49: the biggest block slider, 1.5 ha by default): each is cut by a second street through its middle, across its long side
 // and along the field's nearer direction, from the street on one side to the street on the other (a T at both ends);
 // a cut that would cross water, the rail at a slant, a watercourse at a slant, or leave either half under 0.3 ha is not
 // made; the biggest blocks first, repeated until none is left that can be cut
@@ -1677,10 +1753,11 @@ function* growBranching(){
     // (v7) a main street left under 150 m long (a stub where the rest was cut or turned second) is a second street
     for (const l of LINES) if (!l.dead && l.level === 1 && !l.circus && l.born !== 'spoke' && plen(l.pts) < 150 * SIZE_K) l.level = 2;   // (a circus's spoke stays a main street, however short)
     // (v8.28) the finishing passes, a frame apart: the page keeps drawing while they run
-    PHASE = 'the blocks tidied'; holeTrim(); dropSide(); holeTrim(); alignShared(); netDirty = true; yield 1;
-    shoreStreets(1.5 * AREA_K); netDirty = true; yield 1; splitBlocks(1.5 * AREA_K); holeTrim(); netDirty = true; yield 1;   // (v8.23) the waterside streets, then the big blocks cut
+    PHASE = 'the blocks tidied'; holeTrim(); dropSide(); mergeOnTop(); holeTrim(); alignShared(); netDirty = true; yield 1;   // (v8.49) and a street lying on another is merged into it
+    shoreStreets(maxHa()); netDirty = true; yield 1; splitBlocks(maxHa()); holeTrim(); netDirty = true; yield 1;   // (v8.23) the waterside streets, then the big blocks cut (v8.49: the biggest block slider)
     dropLens(); dropSlivers(); netDirty = true; yield 1;   // (v8.25) no thin lens of a block between two streets, no sliver of a block
     crossJoin(); squareEnds(); netDirty = true; yield 1;   // (v8.23) crossroads across the main streets, and square junctions
+    dropSide(); mergeOnTop(); splitBlocks(maxHa()); holeTrim(); netDirty = true; yield 1;   // (v8.49) the side-by-side check again after the cuts and crossroads, then the big blocks cut again
     roundKinks(); smoothBends(); tidyNet();
     rehashAll();
     rehashAll(); for (const e of EVENTS) if (!nearB(e.x, e.y, 4, -1, [], null, false, null)) e.gone = true;   // (v8.25) the mark of a street taken away goes with it
@@ -2664,7 +2741,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBounding
   view.s = clamp(view.s * k, 0.05, 8); view.x = wx - (mx - VW / 2) / view.s; view.y = wy - (VH / 2 - my) / view.s; }, { passive: false });
 let tmr = null; const FIELD_IDS = ['wC', 'wWind', 'month', 'smooth', 'nMain', 'nSec', 'nEdge', 'pull', 'wSum', 'wWin', 'wG'], NET_IDS = ['d1', 'd2', 'thru', 'stag', 'wDens'];
 for (const el of document.querySelectorAll('input[type=range]')){ const o = el.nextElementSibling;
-  const up = () => { if (!o) return; if (el.id === 'month'){ o.textContent = YEAR[+el.value].name; return; } if (el.id === 'bFork'){ o.textContent = +el.value >= 0.55 ? 'off' : (+el.value).toFixed(2); return; } if (el.id === 'bGap'){ o.textContent = '× ' + (+el.value).toFixed(2); return; } if (el.id === 'bMem'){ o.textContent = el.value + ' %'; return; } o.textContent = (+el.value).toLocaleString('en-GB') + (['wC', 'wWind', 'thru', 'stag', 'wDens'].includes(el.id) ? ' %' : (el.id === 'speed' ? ' ms' : '')); };
+  const up = () => { if (!o) return; if (el.id === 'month'){ o.textContent = YEAR[+el.value].name; return; } if (el.id === 'bFork'){ o.textContent = +el.value >= 0.55 ? 'off' : (+el.value).toFixed(2); return; } if (el.id === 'bGap'){ o.textContent = '× ' + (+el.value).toFixed(2); return; } if (el.id === 'bMem'){ o.textContent = el.value + ' %'; return; } if (el.id === 'bMaxHa'){ o.textContent = (+el.value).toFixed(1) + ' ha'; return; } o.textContent = (+el.value).toLocaleString('en-GB') + (['wC', 'wWind', 'thru', 'stag', 'wDens'].includes(el.id) ? ' %' : (el.id === 'speed' ? ' ms' : '')); };
   up(); el.addEventListener('input', up); }
 $('month').addEventListener('input', () => { MONTH = +$('month').value; recycleWind(); });
 $('windOn').addEventListener('change', () => { buildTarget(); if ($('auto').checked){ GHOST = LINES.filter(l => !l.dead && l.level > 0).map(l => ({ level: l.level, pts: l.pts })); GHOSTT = 0; start(true); } });
@@ -2786,7 +2863,7 @@ document.getElementById('applyPreset').onclick=()=>{
    if(o.hand)HAND=o.hand.map(p=>({x:p[0]-D.origin[0],y:p[1]-D.origin[1],kind:'main'}));
    placeAttractors();buildTarget();settleField();if(!window.__TS_PROCESS_ON)start(false);syncTools();drawKey();
    for(const e of document.querySelectorAll('#panel input[type="range"]')){
-    if(e.id==='month')continue;const out=e.nextElementSibling;if(out?.tagName==='OUTPUT')out.textContent=e.value+(['wC','wWind','thru','stag','bMem','wDens'].includes(e.id)?' %':'');
+    if(e.id==='month')continue;const out=e.nextElementSibling;if(out?.tagName==='OUTPUT')out.textContent=e.value+(['wC','wWind','thru','stag','bMem','wDens'].includes(e.id)?' %':(e.id==='bMaxHa'?' ha':''));
    }
    status.textContent='Applied preset '+code;
   }catch(error){status.textContent='Generation failed: '+error.message;console.error(error);}
