@@ -296,3 +296,24 @@ test('v0.9.55: wider pull band beside a tower: the cells next to the tower along
   const now = longest({}), old = longest({ _kO: 2 });
   assert.ok(now.pinned && now.pinned.every(Boolean), 'both towers still left out of the pull'); assert.ok(now.mx < 560, 'longest cell beside the tower ' + Math.round(now.mx) + ' m'); assert.ok(old.mx > 650, 'old narrow band: ' + Math.round(old.mx) + ' m');
 });
+
+// v0.9.56：水面 / 泛洪区放稀。P2 没有泛洪区，这里在西北角加一块 900 × 1000 m 的假泛洪区
+const zoneSnap = (() => { const step = 10, nx = Math.ceil(snap.w / step), ny = Math.ceil(snap.h / step), z = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * step, y = (j + .5) * step; z[j * nx + i] = x > 200 && x < 1100 && y > 1500 && y < 2500 ? 1 : 0; }
+  return { ...snap, zone: { step, nx, ny, data: Buffer.from(z).toString('base64') } }; })();
+test('v0.9.56: sliders at × 1 give exactly the old structure and score (water and flood zone mapped, nothing scaled)', () => {
+  const old = { ...P }; delete old.kWater; delete old.kFlood;
+  const A = SS.buildStructure(SS.prepareSite(zoneSnap), { ...P, kWater: 1, kFlood: 1 }, new Set()), B = SS.buildStructure(SS.prepareSite(snap), old, new Set());
+  assert.equal(A.cellPolys.length, B.cellPolys.length); assert.equal(SS.scoreStructure(A).total.toFixed(6), SS.scoreStructure(B).total.toFixed(6));
+  assert.ok(A.wetRooms.flood > 0 && A.wetRooms.zone, 'flood rooms are counted even at × 1: ' + JSON.stringify(A.wetRooms));
+});
+test('v0.9.56: flood zone × 2 gives fewer, larger rooms there; main lines stay covered; score not pulled down by the bigger rooms', () => {
+  const s = SS.prepareSite(zoneSnap), A = SS.buildStructure(s, { ...P, kFlood: 1 }, new Set()), B = SS.buildStructure(SS.prepareSite(zoneSnap), { ...P, kFlood: 2 }, new Set()), a = SS.scoreStructure(A), b = SS.scoreStructure(B);
+  assert.ok(s.zone && s.inZone([600, 2000]) && !s.inZone([1500, 1000]), 'zone decoded from the snapshot');
+  assert.ok(B.wetRooms.flood < A.wetRooms.flood, 'flood rooms ' + A.wetRooms.flood + ' → ' + B.wetRooms.flood);
+  assert.ok(b.groups.prim >= a.groups.prim - 5, 'main lines stay continuous: prim ' + a.groups.prim.toFixed(0) + ' → ' + b.groups.prim.toFixed(0));
+  assert.ok(b.groups.cells >= a.groups.cells - 10, 'cells group not pulled down by the intended big rooms: ' + a.groups.cells.toFixed(0) + ' → ' + b.groups.cells.toFixed(0));
+  let full = 0, n = 0; for (let x = 250; x < 1100; x += 50) for (let y = 1550; y < 2500; y += 50) { if (B.wetKind([x, y]) !== 2) continue; n++; if (B.wetK([x, y]) === 2) { full++; assert.ok(Math.abs(B.spacingAt([x, y]) - 2 * A.spacingAt([x, y])) < 1e-6); } }
+  assert.ok(full > 0.15 * n, 'spacing × 2 over much of the zone (not right beside a main line): ' + full + ' / ' + n);
+  assert.equal(B.wetK([1500, 1000]), 1, 'outside the zone nothing changes');
+});
