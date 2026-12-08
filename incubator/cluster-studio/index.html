@@ -83,7 +83,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
     <div class="cs-sub" data-zh="结构切出的室 → 功能 → 公园 → 建筑体量 → 组团" data-en="The structure’s cells → uses → parks → masses → clusters"></div></div>
   <div class="cs-scroll" id="steps">
     <section class="cs-step" data-step="0"><button type="button"><span class="n">0</span><span class="t" data-zh="场地" data-en="Site"></span><span class="s" id="s0"></span></button>
-      <div class="cs-body"><p class="cs-note" data-zh="读入结构工作室的结果：步道网围出的室，被街道和水切成地块。种植塔所在的室不参与。" data-en="Reads Structure Studio’s result: the cells its walkways enclose, cut into parcels by the streets and the water. The cells of the planting towers are left out."></p>
+      <div class="cs-body"><p class="cs-note" data-zh="直接用结构工作室的结果：三层步道、坡道、柱子、塔座和种植塔，和它的三维视图是同一个模型。这里加上它没有的细节：塔里每 3.6 m 一层带绿化的楼板和三层连接平台；步道的护栏、板面绿化带和板下四层种植托盘；张量场道路的绿化带、斑马线和红绿灯。步道网围出的室被街道和水切成地块，种植塔所在的室不参与。" data-en="Structure Studio’s own result: its three walkway levels, ramps, columns, the towers’ terraces and the planting towers, the same model as its 3D view. Added here is what it does not hold: in the towers a planted floor every 3.6 m and three platforms joining the petals; on the walkways a parapet, a planting strip and four tiers of trays underneath; on the streets medians, crossings and signals. The cells the walkways enclose are cut into parcels by the streets and the water; the cells of the planting towers are left out."></p>
         <div class="cs-row"><label for="src" data-zh="来源" data-en="Source"></label><span></span><select id="src"></select></div>
         <div class="cs-kv" id="kv0"></div></div></section>
     <section class="cs-step" data-step="1"><button type="button"><span class="n">1</span><span class="t" data-zh="功能分区" data-en="Uses"></span><span class="s" id="s1"></span></button>
@@ -131,7 +131,10 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="../structure-studio/engine/structure.js"></script>
-<script src="engine/cluster.js?v=1"></script>
+<script src="../structure-studio/engine/deck.js"></script>
+<script src="../structure-studio/engine/tower.js"></script>
+<script src="engine/cluster.js?v=2"></script>
+<script src="engine/site.js?v=1"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -140,23 +143,31 @@ const L = (zh, en) => LANG === 'zh' ? zh : en;
 const fmt = (v, d = 0) => Number(v).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d }), pct = v => fmt(v * 100, 1) + '%', ha = v => fmt(v / 1e4, 1) + ' ha', wan = v => LANG === 'zh' ? fmt(v / 1e4, 1) + ' 万 m²' : fmt(v / 1e3, 0) + 'k m²';
 
 // ---- the key: one colour for one thing, the only colour in the interface --------------------------------------
-const COL = { office: '#00D1FF', commercial: '#FF2D8A', housing: '#F2F2F2', farm: '#C6F432', agripark: '#E6FF8F', public: '#FF4F1F', structure: '#6B6B6B', walk: '#A8A8A8', water: '#1B2A33' };
-const KEY = [['office', '办公', 'Office'], ['commercial', '商业', 'Commerce'], ['housing', '住宅', 'Housing'], ['bridge', '廊桥', 'Sky bridges'], ['farm', '农业', 'Farmland'], ['agripark', '连续生产性景观', 'Productive landscape'], ['public', '公园', 'Parks'], ['structure', '已有结构', 'The structure'], ['walk', '分叉步道与台地', 'Branches and terraces'], ['water', '水', 'Water']];
+const COL = { office: '#00D1FF', commercial: '#FF2D8A', housing: '#F2F2F2', farm: '#C6F432', agripark: '#E6FF8F', public: '#FF4F1F', structure: '#D6D9E0', plant: '#9EBD6B', road: '#545961', walk: '#A8A8A8', water: '#1B2A33' };
+const KEY = [['office', '办公', 'Office'], ['commercial', '商业', 'Commerce'], ['housing', '住宅', 'Housing'], ['bridge', '廊桥', 'Sky bridges'], ['farm', '农业', 'Farmland'], ['agripark', '连续生产性景观', 'Productive landscape'], ['public', '公园', 'Parks'], ['structure', '结构与种植塔', 'Structure and towers'], ['plant', '种植工厂', 'Planting factory'], ['road', '道路', 'Streets'], ['walk', '分叉步道与台地', 'Branches and terraces'], ['water', '水', 'Water']];
 const SHOW = {}; KEY.forEach(k => SHOW[k[0]] = true);
 // layer -> [key group, colour, first step it shows at, last step]
-const LAYER = { ground: [null, '#161616', 0, 5], water: ['water', COL.water, 0, 5], deck: ['structure', COL.structure, 0, 5], ptower: ['structure', '#8C9E4D', 0, 5],
+const LAYER = { ground: [null, '#161616', 0, 5], water: ['water', COL.water, 0, 5],
+  // step 0 · Structure Studio's own model and what engine/site.js adds to it
+  deck1: ['structure', '#B2B5BF', 0, 5], deck2: ['structure', '#D6D9E0', 0, 5], deck3: ['structure', '#FAFAFA', 0, 5], deckSide: ['structure', '#5F7486', 0, 5], deckBottom: ['structure', '#8C9199', 0, 5], column: ['structure', '#EDEFEA', 0, 5], parapet: ['structure', '#F7F7F5', 0, 5], web: ['structure', '#E6E6E2', 0, 5],
+  shell: ['structure', '#EDEFEA', 0, 5], plate: ['structure', '#F2F2EE', 0, 5], link: ['structure', '#DBDEE6', 0, 5], strip: ['plant', '#B8CC8C', 0, 5], tray: ['plant', '#9EBD6B', 0, 5], plateGreen: ['plant', '#9ECC29', 0, 5],
+  asphalt: ['road', '#545961', 0, 5], marking: ['road', '#F5F5F5', 0, 5], median: ['road', '#759E2E', 0, 5], pole: ['road', '#BFC2C7', 0, 5], signal: ['road', '#1F1F21', 0, 5], sigRed: ['road', '#FF453A', 0, 5], sigAmber: ['road', '#FFC01A', 0, 5], sigGreen: ['road', '#4CD964', 0, 5],
   office: ['office', COL.office, 3, 5], officeTop: ['office', '#9EEBFF', 3, 5], commercial: ['commercial', COL.commercial, 3, 5], commercialTop: ['commercial', '#FF9ECC', 3, 5], roof: [null, '#9ECC29', 3, 5], housing: ['housing', COL.housing, 3, 5],
   bridgeOffice: ['bridge', COL.office, 4, 5], bridgeHousing: ['bridge', COL.housing, 4, 5], walk: ['walk', COL.walk, 4, 5], terrace1: ['walk', '#CFCFCF', 4, 5], terrace2: ['walk', '#BDBDBD', 4, 5], terrace3: ['walk', '#ABABAB', 4, 5] };
 const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, housing: COL.housing, commercial: COL.commercial, office: COL.office }, DIM = { farm: '#9DC228', agripark: '#B8CC6F', public: '#CC3F19', housing: '#4C6A1E', commercial: '#262626', office: '#262626' };
 
 // ---- the model ---------------------------------------------------------------------------------------------
-let STEP = 4, SNAP = null, F = null, B = null, Z = null, K = null, M = null, A = null, CTX = null, GZ = null, GK = null, NAME = '';
+let STEP = 4, SNAP = null, F = null, B = null, Z = null, K = null, M = null, A = null, CTX = null, GZ = null, GK = null, SITE = null, NAME = '';
+const PHONE = document.documentElement.classList.contains('l2phone');
 const P = { zone: {}, parks: {}, mass: {} };
 const SRC = [{ id: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') },
              { id: 'ss', name: () => L('结构工作室正在用的场地', 'The site in use in Structure Studio') }];
 // Structure Studio's own defaults and what it keeps (read only): its P in index.html, the site in use under structureStudio.session, its inputs in IndexedDB
 let SSP = null;
 async function ssDefaults() { if (SSP) return SSP; const html = await (await fetch('../structure-studio/index.html')).text(), m = /const P = (\{[^}]*\});/.exec(html); if (!m) throw new Error(L('读不到结构工作室的默认参数', 'Structure Studio’s defaults could not be read')); return (SSP = Function('return ' + m[1])()); }
+// the planting towers' model (Structure Studio's own file) and its deck settings (what it keeps under structureStudio.deck), read only
+let TOWER = null; const towerModel = () => TOWER ? Promise.resolve(TOWER) : fetch('../structure-studio/assets/tower-model.json?v=2').then(r => r.ok ? r.json() : Promise.reject(new Error('tower model ' + r.status))).then(j => (TOWER = CSSite.decodeTower(j))).catch(e => { console.warn(e); return null; });
+const ssDeck = () => { try { return JSON.parse(localStorage.getItem('structureStudio.deck') || '{}') || {}; } catch (e) { return {}; } };
 const ssSession = () => { try { return JSON.parse(localStorage.getItem('structureStudio.session') || '{}') || {}; } catch (e) { return {}; } };
 function ssStored(id) { return new Promise((res, rej) => { let rq; try { rq = indexedDB.open('structureStudio', 1); } catch (e) { return rej(e); }
   rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains('inputs')) db.createObjectStore('inputs', { keyPath: 'id' }); if (!db.objectStoreNames.contains('snaps')) db.createObjectStore('snaps', { keyPath: 'id' }); };   // the same two stores Structure Studio makes, so a first visit here leaves its database as it expects it
@@ -175,7 +186,9 @@ let running = false, again = -1;
 async function run(from) { if (running) { again = again < 0 ? from : Math.min(again, from); return; } running = true; $('runBtn').disabled = true;
   try {
     if (from <= 0 || !B) { busy(L('读入场地并生成结构…', 'Reading the site and growing the structure…')); await tick(); const r = await readSource($('src').value); SNAP = r.snap; NAME = r.name;
-      F = SS.buildStructure(SS.prepareSite(SNAP), r.P, new Set()); busy(L('切出地块…', 'Cutting the parcels…')); await tick(); B = CS.base(SNAP, F); CTX = CS.context(B, P.mass); from = 0; fitOnce = true; }
+      F = SS.buildStructure(SS.prepareSite(SNAP), r.P, new Set()); busy(L('建三层步道、种植塔和道路…', 'Building the three walkway levels, the towers and the streets…')); await tick(); const tw = await towerModel();
+      SITE = CSSite.build(SS, CS, SNAP, F, r.P, { tower: tw, deck: ssDeck(), sub: PHONE ? 1 : undefined, cell: PHONE ? 3 : 2, noBottom: PHONE });
+      busy(L('切出地块…', 'Cutting the parcels…')); await tick(); B = CS.base(SNAP, F); CTX = CS.context(B, P.mass); from = 0; fitOnce = true; }
     if (from <= 1) { busy(L('功能分区…', 'Setting the uses…')); await tick(); Z = CS.zone(B, P.zone); GZ = CS.ground(B, Z.z); }
     if (from <= 2) { K = CS.parks(B, Z, P.parks); GK = CS.ground(B, K.z); }
     if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass); }
@@ -196,13 +209,15 @@ function mesh(arr, colour) { const n = arr.length, pos = new Float32Array(n); fo
 function buildScene() { for (const k in MESH) { scene.remove(MESH[k]); MESH[k].geometry.dispose(); MESH[k].material.dispose(); } MESH = {};
   CX = B.ox + B.W * B.G / 2; CY = B.oy + B.H * B.G / 2; cam.span = Math.max(B.W, B.H) * B.G * 1.12;
   const add = (name, arr, col) => { if (!arr || !arr.length) return; MESH[name] = mesh(arr, col); scene.add(MESH[name]); };
-  for (const k in CTX) add(k, CTX[k], LAYER[k][1]); for (const k in M.layers) if (LAYER[k]) add(k, M.layers[k], LAYER[k][1]);
+  for (const k in CTX) if (LAYER[k]) add(k, CTX[k], LAYER[k][1]);          // the site and the water; the deck and the towers come from Structure Studio's own model
+  for (const k in SITE.layers) if (LAYER[k]) add(k, SITE.layers[k], LAYER[k][1]); for (const k in M.layers) if (LAYER[k]) add(k, M.layers[k], LAYER[k][1]);
   for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff');
   if (fitOnce) { cam.t.set(0, 0, 0); cam.zoom = 1; fitOnce = false; } show(); }
 function show() { for (const k in MESH) { const m = MESH[k]; let on, col = null;
     if (k[0] === 'Z' || k[0] === 'K') { const use = k.slice(3), set = k[0]; on = set === 'Z' ? STEP <= 1 : STEP >= 2; const grp = use === 'housing' || use === 'commercial' || use === 'office' ? use : use;
       col = STEP === 0 ? '#2A2A2A' : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[grp] !== false; }
-    else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); if (k === 'roof') on = on && (SHOW.office || SHOW.commercial); }
+    else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); if (k === 'roof') on = on && (SHOW.office || SHOW.commercial);
+      if (d[0] === 'structure') { m.material.color.set(d[1]); if (STEP >= 3) m.material.color.multiplyScalar(0.7); } }   // from step 3 the structure steps back a tone, so the white housing reads against it
     m.visible = !!on; if (col) m.material.color.set(col); }
   dirty = true; }
 function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); dirty = true; } return w / Math.max(1, h); }
@@ -237,7 +252,10 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   if (!A) return; const s = K.shares, zs = Z.shares, st = M.stats, T = A.total;
   $('s0').textContent = L(`${B.parcels.length} 块地`, `${B.parcels.length} parcels`); $('s1').textContent = L(`农业 ${pct(zs.farm)}`, `farm ${pct(zs.farm)}`); $('s2').textContent = L(`${K.park.n} 座公园`, `${K.park.n} parks`);
   $('s3').textContent = L(`${st.office + st.housing} 座塔`, `${st.office + st.housing} towers`); $('s4').textContent = L(`${st.bridgeOffice + st.bridgeHousing} 条桥`, `${st.bridgeOffice + st.bridgeHousing} bridges`); $('s5').textContent = L(`${A.clusters.length} 个组团`, `${A.clusters.length} clusters`);
-  kv('kv0', [[L('场地', 'Site'), NAME], [L('场地面积', 'Site area'), ha(B.siteA)], [L('室', 'Cells'), B.rooms.length], [L('地块', 'Parcels'), `${B.parcels.length} · ${ha(B.landA)}`], [L('种植塔', 'Planting towers'), B.towers.length]]);
+  { const s0 = SITE.stats, dk = s0.deck || {}; kv('kv0', [[L('场地', 'Site'), NAME], [L('场地面积', 'Site area'), ha(B.siteA)], [L('室', 'Cells'), B.rooms.length], [L('地块', 'Parcels'), `${B.parcels.length} · ${ha(B.landA)}`],
+    [L('三层步道', 'Walkways on three levels'), `${fmt(dk.lenKm || 0, 1)} km · ${L('柱', 'columns')} ${fmt(s0.columns)}`], [L('种植塔', 'Planting towers'), `${B.towers.length} · ${fmt(s0.floors)} ${L('层楼板', 'floors')} · ${ha(s0.floorA)}`],
+    [L('塔的连接平台', 'Platforms joining the petals'), s0.linkZ.length ? s0.linkZ.map(z => fmt(z, 1)).join(' · ') + ' m' : '–'], [L('步道里的种植工厂', 'Planting factory in the walkways'), `${L('板面', 'deck')} ${ha(s0.stripA)} · ${L('托盘', 'trays')} ${ha(s0.trayA)}`],
+    [L('路口 · 斑马线', 'Junctions · crossings'), `${fmt(s0.junctions)} · ${fmt(s0.zebras)}`]]); }
   const order = ['farm', 'public', 'housing', 'commercial', 'office'], nm = { farm: L('农业', 'Farmland'), public: L('公共空间', 'Public space'), housing: L('住宅', 'Housing'), commercial: L('商业', 'Commerce'), office: L('办公', 'Office') };
   $('bar1').innerHTML = order.map(k => `<i style="width:${zs[k] * 100}%;background:${COL[k]}" title="${nm[k]}"></i>`).join('');
   kv('kv1', [[L('聚落中心', 'Settlement centres'), Z.cent.length]].concat(order.map(k => [nm[k], pct(zs[k])])));
@@ -262,11 +280,11 @@ bind('linkOn', P.parks, 'linkOn', Boolean, 2); bind('seed', P.mass, 'seed', v =>
 $('runBtn').addEventListener('click', () => run(0));
 const save = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const r1 = v => Math.round(v * 10) / 10;
-$('exJson').addEventListener('click', () => { if (!A) return; save('cluster-studio.json', new Blob([JSON.stringify({ format: 'cluster-studio/result@1', crs: 'EPSG:27700', site: NAME, made: new Date().toISOString(), params: { zone: P.zone, parks: P.parks, mass: P.mass },
+$('exJson').addEventListener('click', () => { if (!A) return; const { deck: _d, crossings: _c, ...site0 } = SITE.stats; save('cluster-studio.json', new Blob([JSON.stringify({ format: 'cluster-studio/result@1', crs: 'EPSG:27700', site: NAME, made: new Date().toISOString(), params: { zone: P.zone, parks: P.parks, mass: P.mass },
   centres: K.cent.map((c, i) => ({ id: i + 1, x: r1(c.p[0]), y: r1(c.p[1]), tower: !!c.tower })), parcels: B.parcels.map((u, k) => ({ id: k, x: r1(u.x), y: r1(u.y), area_m2: Math.round(u.a), use: K.z[k], cluster: K.own[k] + 1 })),
   office: M.office.map(t => ({ x: r1(t.x), y: r1(t.y), height_m: r1(t.h), radius_m: r1(t.r), cluster: t.cluster + 1 })), housing: M.housing.map(t => ({ x: r1(t.x), y: r1(t.y), height_m: r1(t.h), a_m: r1(t.ra), b_m: r1(t.rb), cluster: t.cluster + 1 })),
-  bridges: M.bridges.map(b => ({ use: b.use, from: b.a.map(r1), to: b.b.map(r1), top_m: r1(b.z) })), shares: K.shares, parks: K.park, stats: M.stats, clusters: A.clusters, total: A.total })], { type: 'application/json' })); });
-$('exObj').addEventListener('click', () => { if (!M) return; const parts = ['# Cluster Studio · EPSG:27700 metres, z up\n']; let n = 1; const all = Object.assign({}, CTX, GK, M.layers);
+  bridges: M.bridges.map(b => ({ use: b.use, from: b.a.map(r1), to: b.b.map(r1), top_m: r1(b.z) })), site_detail: site0, shares: K.shares, parks: K.park, stats: M.stats, clusters: A.clusters, total: A.total })], { type: 'application/json' })); });
+$('exObj').addEventListener('click', () => { if (!M) return; const parts = ['# Cluster Studio · EPSG:27700 metres, z up\n']; let n = 1; const all = Object.assign({}, { ground: CTX.ground, water: CTX.water }, SITE.layers, GK, M.layers);
   for (const k in all) { const a = all[k]; parts.push('g ' + k + '\n'); let s = ''; for (let i = 0; i < a.length; i += 3) s += 'v ' + a[i].toFixed(2) + ' ' + a[i + 1].toFixed(2) + ' ' + a[i + 2].toFixed(2) + '\n'; for (let i = 0; i < a.length / 3; i += 3) s += 'f ' + (n + i) + ' ' + (n + i + 1) + ' ' + (n + i + 2) + '\n'; n += a.length / 3; parts.push(s); }
   save('cluster-studio.obj', new Blob(parts, { type: 'text/plain' })); });
 $('exPng').addEventListener('click', () => { renderer.render(scene, place()); canvas.toBlob(b => b && save('cluster-studio.png', b)); });

@@ -12,6 +12,8 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 |---|---|
 | `index.html` | 界面：左边流程（0 场地 + 五步），右边显示（视图、图例开关、导出）。three.js r128 画体量。 |
 | `engine/cluster.js` | 引擎。无依赖，浏览器和 Node 都能跑。一张 2 m 网格上的掩膜、距离场和等高线。 |
+| `engine/site.js` | 第 0 步的细节：用结构工作室的引擎建三层步道和种植塔，再加塔的楼板、步道里的种植工厂和道路细节。 |
+| `site.test.mjs` | 第 0 步的规则检查。 |
 | `cluster.test.mjs` | 内置场地上的规则检查，以及页面从结构工作室读了什么。 |
 | `docs/RULES.md` | 规则表（定稿的和待定的）。 |
 
@@ -19,7 +21,9 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 
 组团工作室不复制结构工作室的代码或数据，直接用它的：
 
-- 引擎 `../structure-studio/engine/structure.js`：`SS.prepareSite`、`SS.buildStructure`，结果里的 `cellPolys`、`towers`、`nodeP`、`edges`。
+- 引擎 `../structure-studio/engine/structure.js`：`SS.prepareSite`、`SS.buildStructure`、`SS.meshes`，结果里的 `cellPolys`、`towers`、`nodeP`、`edges`、`columns`。
+- 引擎 `../structure-studio/engine/deck.js`（`SS.deck.buildDeck`、`deckMesh`、`columnsFit`、`LV`、`DEF`）和 `tower.js`（`SS.tower.xf`、`keepOutside`）。
+- 种植塔模型 `../structure-studio/assets/tower-model.json`；步道设置 localStorage `structureStudio.deck`。
 - 默认参数：`../structure-studio/index.html` 里的 `const P = {…};`。
 - 范例：`../structure-studio/assets/station-p2.snapshot.json`。
 - 正在用的场地：localStorage `structureStudio.session` 的 `.cur`（内置范例的参数在 `.builtinP`），
@@ -29,7 +33,8 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 
 ## 已知的限制（0.1.0）
 
-- 结构只画成 7.2 m 的一块板，是结构工作室三层步道的示意，不是它的模型。
+- 第 0 步的模型约 230 万个三角形（手机上约 100 万：步道细分降一级、细节网格放粗、不画板底），打开要多等几秒。
+- 第 3、4 步的体量和「接到结构」仍按 7.2 m 的平板算，还没有跟着真步道的三层走。
 - 轮廓来自 2 m 网格，放大看边缘有细小的台阶。
 - 住宅塔之间的日照遮挡还没有检查；办公面积偏大，岗位远多于居民（第 5 步会显示）。
 - 导出的 JSON 里地块只有中心点、面积和用途，没有轮廓多边形。
