@@ -1,0 +1,44 @@
+// Cluster Studio · the buildings drawn floor by floor (engine/build.js) on the built-in site (8 Dec 2026)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const INC = fileURLToPath(new URL('../', import.meta.url)), read = f => readFileSync(INC + f, 'utf8');
+const load = (f, name) => { const self = {}; new Function('self', 'module', read(f))(self, undefined); return self[name]; };
+const SS = load('structure-studio/engine/structure.js', 'SS'), CS = load('cluster-studio/engine/cluster.js', 'CS'), CSBuild = load('cluster-studio/engine/build.js', 'CSBuild');
+const page = read('cluster-studio/index.html'), P0 = Function('return ' + /const P = (\{[^}]*\});/.exec(read('structure-studio/index.html'))[1])();
+const snap = JSON.parse(read('structure-studio/assets/station-p2.snapshot.json'));
+const F = SS.buildStructure(SS.prepareSite(snap), P0, new Set()), B = CS.base(snap, F), Z = CS.zone(B), K = CS.parks(B, Z), M = CS.massing(B, K);
+const R = CSBuild.build(CS, B, K, M, { cell: 1.6, every: 2 }), L = R.layers, st = R.stats, count = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+test('the page draws the buildings with engine/build.js, after the massing, in white slabs and coloured glass', () => {
+  assert.ok(page.indexOf('engine/build.js') > page.indexOf('engine/cluster.js'), 'build.js is loaded after cluster.js');
+  assert.match(page, /BUILD = CSBuild\.build\(CS, B, K, M,/);
+  for (const u of ['office', 'housing', 'commercial']) { assert.match(page, new RegExp(u + "Slab: \\['" + u + "', WHITE")); assert.match(page, new RegExp(u + "Glass: \\['" + u + "', COL\\." + u)); }
+});
+
+test('every layer is whole, finite triangles; each use has slabs, glass and roofs', () => {
+  for (const u of ['office', 'housing', 'commercial']) for (const k of ['Slab', 'Glass', 'Roof']) { const a = L[u + k]; assert.ok(a && a.length > 900 && a.length % 9 === 0, u + k); for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) assert.fail(u + k + ' has a value that is not a number'); }
+});
+
+test('the massing keeps its counts: one form per settlement of offices, per parcel of housing, per parcel of commerce', () => {
+  assert.equal(count(st.officeKinds), new Set(M.office.map(t => t.cluster)).size);
+  assert.equal(count(st.housingKinds), new Set(M.housing.map(t => t.parcel)).size);
+  assert.ok(count(st.commercialKinds) > 0 && count(st.commercialKinds) <= K.z.filter(z => z === 'commercial').length);
+  for (const k of Object.keys(st.officeKinds)) assert.ok(CSBuild.KINDS.office.includes(k)); for (const k of Object.keys(st.housingKinds)) assert.ok(CSBuild.KINDS.housing.includes(k));
+});
+
+test('floors stand on their levels: housing every 3.6 m, commerce every 4.5 m; no office is higher than its massing', () => {
+  const tops = (a, f) => { for (let i = 2; i < a.length; i += 3) { const k = a[i] / f; assert.ok(Math.abs(k - Math.round(k)) < 0.2 || Math.abs(a[i] / f - Math.round(a[i] / f) + 0.05 / f) < 0.2, 'z ' + a[i]); } };
+  tops(L.housingRoof.map(v => v - 0.05), 3.6); tops(L.commercialRoof.map(v => v - 0.05), 4.5);
+  let top = 0; for (let i = 2; i < L.officeSlab.length; i += 3) if (L.officeSlab[i] > top) top = L.officeSlab[i];
+  const hi = Math.max(...M.office.map(t => M.params.deckTop + t.h)); assert.ok(top <= hi + 3.9 && top > hi - 8, 'office top ' + top + ' against ' + hi);
+});
+
+test('the lowest office terraces and the commerce come up to the structure and stop at its edge', () => {
+  const G = B.G;
+  for (const [name, a, zmax] of [['commerce', L.commercialGlass, 1e9], ['office', L.officeGlass, 7.3]]) { let on = 0, n = 0;
+    for (let i = 0; i < a.length; i += 9) { if (Math.max(a[i + 2], a[i + 5], a[i + 8]) > zmax) continue; const x = (a[i] + a[i + 3] + a[i + 6]) / 3, y = (a[i + 1] + a[i + 4] + a[i + 7]) / 3, g = Math.floor((y - B.oy) / G) * B.W + Math.floor((x - B.ox) / G); n++; let deep = true; for (const d of [-B.W - 1, -B.W, -B.W + 1, -1, 0, 1, B.W - 1, B.W, B.W + 1]) if (!B.deck[g + d]) deep = false; if (deep) on++; }   // on the deck, not merely at its edge
+    assert.ok(n > 100 && on / n < 0.01, name + ': ' + on + ' of ' + n + ' wall pieces stand well inside the deck'); }
+});

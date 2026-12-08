@@ -1,0 +1,139 @@
+/* Cluster Studio · the buildings, floor by floor.
+   CS.massing decides where the masses stand, how high they are and which towers are bridged. This file gives them their form:
+   every building is a stack of floors; each floor is one outline, found on a small grid as the zero line of a field that is
+   positive inside and about metres from the edge. A floor is drawn as a white slab edge over a band of glass set back under it;
+   what a floor leaves uncovered of the one below is a roof, planted. Shapes that come near each other melt together, because
+   their fields are joined with a soft maximum. Nothing here changes the massing's counts: positions, heights and bridges are its.
+
+     CSBuild.build(CS, base, parked, massing, { cell, every })  ->  { layers, stats }
+       layers: officeSlab / officeGlass / officeRoof, housingSlab / …, commercialSlab / … : flat [x, y, z, …] triangles
+       cell:   multiplies the grid cells (1 on a desktop, larger on a phone);  every: draw one band for this many floors
+   Offices (by settlement, in turn): D round towers with a waist · E soft squares that turn · B tapering · A straight with a set-back.
+   Housing (by parcel, in turn): A point blocks with two wings · B slabs with waving balconies · F a broad slab with a valley cut up its faces.
+   Commerce (by parcel): C pebbles with courts · I mounds with lobed floors.                                                              */
+(function (root) {
+  'use strict';
+  var FO = 3.9, FH = 3.6, FC = 4.5, TER = 5, PI = Math.PI;
+  function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function sup(u, v, a, b, e) { var r = Math.hypot(u, v); if (r < 1e-6) return Math.min(a, b); var c = Math.abs(u / r), s = Math.abs(v / r); return 1 / Math.pow(Math.pow(c / a, e) + Math.pow(s / b, e), 1 / e) - r; }
+  function rrect(u, v, hw, hd, r) { r = Math.min(r, hw, hd); var qx = Math.abs(u) - hw + r, qy = Math.abs(v) - hd + r; return -(Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r); }
+  function smax(a, b, k) { var h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; }
+  function bez(a, b, bulge, n) { var mx = (a[0] + b[0]) / 2 - bulge * (b[1] - a[1]), my = (a[1] + b[1]) / 2 + bulge * (b[0] - a[0]), P = []; for (var i = 0; i <= n; i++) { var t = i / n; P.push([(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * mx + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * my + t * t * b[1]]); } return P; }
+  function dline(x, y, P) { var best = 1e9; for (var i = 0; i + 1 < P.length; i++) { var ax = P[i][0], ay = P[i][1], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < best) best = d; } return best; }
+
+  // the zero line of F - lv, pushed up from zb to zt
+  function walls(A, F, w, h, x0, y0, g, lv, zb, zt) { var ox = [0, 1, 1, 0], oy = [0, 0, 1, 1], vv = [0, 0, 0, 0], cut = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (var j = 0; j < h - 1; j++) for (var i = 0; i < w - 1; i++) { var k0 = j * w + i; vv[0] = F[k0] - lv; vv[1] = F[k0 + 1] - lv; vv[2] = F[k0 + w + 1] - lv; vv[3] = F[k0 + w] - lv;
+      var s = (vv[0] >= 0) + (vv[1] >= 0) + (vv[2] >= 0) + (vv[3] >= 0); if (s === 0 || s === 4) continue; var nc = 0;
+      for (var k = 0; k < 4; k++) { var a = vv[k], b = vv[(k + 1) % 4]; if ((a >= 0) !== (b >= 0)) { var t = a / (a - b), ax = x0 + (i + ox[k]) * g, ay = y0 + (j + oy[k]) * g, bx = x0 + (i + ox[(k + 1) % 4]) * g, by = y0 + (j + oy[(k + 1) % 4]) * g; cut[2 * nc] = ax + t * (bx - ax); cut[2 * nc + 1] = ay + t * (by - ay); nc++; } }
+      for (k = 0; k + 1 < nc; k += 2) A.push(cut[2 * k], cut[2 * k + 1], zb, cut[2 * k + 2], cut[2 * k + 3], zb, cut[2 * k + 2], cut[2 * k + 3], zt, cut[2 * k], cut[2 * k + 1], zb, cut[2 * k + 2], cut[2 * k + 3], zt, cut[2 * k], cut[2 * k + 1], zt); } }
+
+  /* One building, or one group of buildings that melt together. fill(k, F, G) writes floor k's slab outline into F and its glass
+     outline into G, and may return { garden: true } for a floor that stands back as a sky garden. */
+  function stack(CS, out, use, gr, n, zOf, fill, o) { var N = gr.w * gr.h, buf = [0, 1, 2].map(function () { return { F: new Float32Array(N), G: new Float32Array(N), info: null, any: false }; }), T = new Float32Array(N), i;
+    var slab = out[use + 'Slab'] || (out[use + 'Slab'] = []), glass = out[use + 'Glass'] || (out[use + 'Glass'] = []), roof = out[use + 'Roof'] || (out[use + 'Roof'] = []), every = o.every || 1, area = 0;
+    function make(k, b) { b.info = fill(k, b.F, b.G) || {}; b.any = false; for (var q = 0; q < N; q++) if (b.F[q] >= 0) { b.any = true; break; } return b; }
+    var prev = null, cur = make(0, buf[0]), nxt, spare = [buf[1], buf[2]];
+    for (var k = 0; k < n; k++) { nxt = k + 1 < n ? make(k + 1, spare.pop()) : null; var z0 = zOf(k), z1 = zOf(k + 1), st = o.slab;
+      if (cur.any) {
+        if (k % every === 0) { var kt = Math.min(n, k + every), zt = zOf(kt); walls(cur.info.garden ? roof : glass, cur.G, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, z0, zt - st); walls(slab, cur.F, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, zt - st, zt); }
+        for (i = 0; i < N; i++) T[i] = nxt && nxt.any ? Math.min(cur.F[i], o.balcony ? -nxt.G[i] - 0.1 : -nxt.F[i] - 0.3) : cur.F[i];     // what the next floor leaves open: a roof, or a balcony round the glass above
+        area += CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z1, z1, use + 'Slab', null, gr.g);
+        if (!o.balcony || !nxt || !nxt.any || cur.info.garden) { for (i = 0; i < N; i++) T[i] = nxt && nxt.any ? Math.min(cur.F[i] - o.green, -nxt.F[i] - o.green * 0.5, o.balcony ? -cur.G[i] - 0.6 : 1e3) : cur.F[i] - o.green;   // and planted, set in from its edge
+          CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z1 + 0.05, z1 + 0.05, use + 'Roof', null, gr.g); }
+        if (k > 0 && o.under) { for (i = 0; i < N; i++) T[i] = prev && prev.any ? Math.min(cur.F[i], -prev.F[i] - 0.3) : cur.F[i]; CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z0, z0, use + 'Slab', null, gr.g); } }   // its underside where it reaches past the floor below (a bridge)
+      if (prev) spare.push(prev); prev = cur; cur = nxt; }
+    return area; }
+  function grid(x0, y0, x1, y1, g) { return { x0: x0, y0: y0, g: g, w: Math.ceil((x1 - x0) / g) + 2, h: Math.ceil((y1 - y0) / g) + 2 }; }
+
+  // ---- the office towers ----------------------------------------------------------------------------------------------------------
+  var TOWER = {
+    D: function (t, k, u, v) { var n = t.n, q = k / (n - 1), sc = (1 + 0.5 * Math.exp(-k / 2.4)) * (1 - 0.13 * Math.pow(Math.sin(PI * Math.min(1, q * 1.08)), 2)); if (k === n - 1) sc *= 0.9; if (k % 9 === 8 && k < n - 2) sc *= 0.86;
+      var th = Math.atan2(v, u), r = Math.hypot(u, v), a = t.r * 0.95 * sc, b = t.r * 0.84 * sc, c = Math.cos(th), s = Math.sin(th); return a * b / Math.hypot(b * c, a * s) * (1 + 0.055 * Math.cos(3 * th - k * 0.17 - t.rot)) - r; },      // a round tower with a waist; three soft lobes turn floor by floor
+    E: function (t, k, u, v) { var n = t.n, q = k / (n - 1), e = q * q * (3 - 2 * q), sc = (1 + 0.45 * Math.exp(-k / 2.2)) * (1 - 0.16 * Math.pow(Math.sin(PI * Math.min(1, q * 1.1)), 2)) * (1 + 0.05 * q); if (k === n - 1) sc *= 0.92; if (k % 9 === 8 && k < n - 2) sc *= 0.86;
+      var ro = t.rot + t.twist * e, c = Math.cos(ro), s = Math.sin(ro), x = u * c + v * s, y = -u * s + v * c, th = Math.atan2(y, x), ph = k * 0.55, r = Math.hypot(x, y); return (sup(x, y, t.r * 0.9 * sc, t.r * 0.76 * sc, 3.6) + r) * (1 + 0.045 * Math.cos(2 * th + ph) + 0.027 * Math.cos(5 * th - 1.7 * ph)) - r; },   // a soft square turning about 100 degrees; every plate's edge waves
+    B: function (t, k, u, v) { var n = t.n, q = k / (n - 1), sc = (1 + 0.9 * Math.exp(-k / 3)) * (1 + 0.06 * Math.sin(PI * q)) * (1 - 0.42 * Math.pow(q, 1.7)) * (k < n - 3 ? 1 : [0.9, 0.74, 0.5][k - (n - 3)]);
+      var ro = t.rot + 0.73 * q, c = Math.cos(ro), s = Math.sin(ro); return sup(u * c + v * s, -u * s + v * c, t.r * 1.05 * sc, t.r * 0.8 * sc, 2.5); },                                                        // flares at the foot, tapers and turns to a rounded tip
+    A: function (t, k, u, v) { var sc = k < t.n * 0.7 ? 1 : 0.8, c = Math.cos(t.rot), s = Math.sin(t.rot); return rrect(u * c + v * s, -u * s + v * c, t.r * 0.95 * sc, t.r * 0.8 * sc, 4.5 * sc); } };                     // straight, rounded corners, one set-back
+  function offices(CS, B, K, M, out, st, o) { var G = B.G, by = {}, order = [], kinds = ['D', 'E', 'B', 'A'];
+    M.office.forEach(function (t) { if (!by[t.cluster]) { by[t.cluster] = []; order.push(t.cluster); } by[t.cluster].push(t); });
+    function zOf(k) { return k < 2 ? k * 3.6 : 7.2 + (k - 2) * FO; }
+    order.forEach(function (c, ci) { var tw = by[c].map(function (t, i) { var top = M.params.deckTop + t.h; return { x: t.x, y: t.y, r: t.r, n: Math.max(8, 2 + Math.round((top - 7.2) / FO)), rot: hash(ci * 17 + i) * 6.283, twist: (hash(ci * 5 + i) > 0.5 ? 1 : -1) * 1.75, parcel: t.parcel }; }), kind = kinds[ci % kinds.length];
+      var ps = []; tw.forEach(function (t) { if (ps.indexOf(t.parcel) < 0) ps.push(t.parcel); }); var S = ps.map(function (p) { return CS._sd(B, B.parcels[p]); });
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(function (s) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x0 + s.w * G); y1 = Math.max(y1, s.y0 + s.h * G); });
+      tw.forEach(function (t) { x0 = Math.min(x0, t.x - t.r * 2.2); y0 = Math.min(y0, t.y - t.r * 2.2); x1 = Math.max(x1, t.x + t.r * 2.2); y1 = Math.max(y1, t.y + t.r * 2.2); });
+      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), i, j;
+      for (j = 0; j < gr.h; j++) for (i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, m = -50; for (var q = 0; q < S.length; q++) m = Math.max(m, CS._samp(S[q], x, y)); land[j * gr.w + i] = m - 3;
+        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; dk[j * gr.w + i] = gi < 0 ? -1 : B.deck[gi] ? -1 : B.dDeck[gi] - 1; dd[j * gr.w + i] = gi < 0 ? 99 : B.dDeck[gi]; }
+      // a wing of terraces from the tallest tower's parcel-mates out to the far corner of each parcel; bridges where the massing joined two towers
+      var tall = tw.reduce(function (a, b) { return b.n > a.n ? b : a; }), tails = [], links = [];
+      ps.forEach(function (p, pi) { var u = B.parcels[p]; if (u.a < 800) return; var far = null, fd = -1; for (var q = 0; q < u.cells.length; q += 7) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G, d = Math.hypot(cx - tall.x, cy - tall.y); if (d > fd) { fd = d; far = [cx, cy]; } }
+        var near = tw.reduce(function (a, b) { return Math.hypot(far[0] - b.x, far[1] - b.y) < Math.hypot(far[0] - a.x, far[1] - a.y) ? b : a; }); if (kind !== 'A') tails.push(bez([near.x, near.y], far, hash(ci * 3 + pi) > 0.5 ? 0.3 : -0.3, 12)); });
+      M.bridges.forEach(function (b, bi) { if (b.use !== 'office') return; var A = null, Bt = null; tw.forEach(function (t) { if (Math.hypot(t.x - b.a[0], t.y - b.a[1]) < t.r + 3) A = t; if (Math.hypot(t.x - b.b[0], t.y - b.b[1]) < t.r + 3) Bt = t; });
+        if (A && Bt && A !== Bt) links.push({ k: 2 + Math.round((b.z - 7.2) / FO), P: bez([A.x, A.y], [Bt.x, Bt.y], hash(bi) > 0.5 ? 0.16 : -0.16, 12), a: A, b: Bt }); });
+      var nmax = tw.reduce(function (a, t) { return Math.max(a, t.n); }, 0), W4 = [2.0, 4.4, 4.4, 2.4], f = TOWER[kind], ap = M.params.meet ? M.params.apron : 0;
+      st.officeA += stack(CS, out, 'office', gr, nmax, zOf, function (k, F, Gl) { var soft = k < TER ? 7 : 4.5;
+        var i0 = 0, i1 = gr.w, j0 = 0, j1 = gr.h; F.fill(-1e3); Gl.fill(-1e3);
+        if (k >= TER) { var bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; tw.forEach(function (t) { if (k < t.n) { bx0 = Math.min(bx0, t.x - t.r * 1.6); by0 = Math.min(by0, t.y - t.r * 1.6); bx1 = Math.max(bx1, t.x + t.r * 1.6); by1 = Math.max(by1, t.y + t.r * 1.6); } });
+          i0 = Math.max(0, Math.floor((bx0 - gr.x0) / gr.g) - 2); i1 = Math.min(gr.w, Math.ceil((bx1 - gr.x0) / gr.g) + 3); j0 = Math.max(0, Math.floor((by0 - gr.y0) / gr.g) - 2); j1 = Math.min(gr.h, Math.ceil((by1 - gr.y0) / gr.g) + 3); }   // towers joined by a bridge are both inside this box
+        for (var j = j0; j < j1; j++) for (var i = i0; i < i1; i++) { var q = j * gr.w + i; if (k < TER && land[q] < -ap - 4) continue; var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, v = -1e3, t, d;
+          for (var a = 0; a < tw.length; a++) { t = tw[a]; if (k >= t.n) continue; d = Math.hypot(x - t.x, y - t.y); if (d > t.r * 2.4 + (k < TER ? 30 : 0)) continue; v = smax(v, f(t, k, x - t.x, y - t.y), soft); if (k < TER) v = smax(v, t.r + 24 - 6.5 * k - d, soft); }   // terraces ringing every foot
+          if (k < TER) for (a = 0; a < tails.length; a++) v = smax(v, Math.max(2, 16 - 3.4 * k) - dline(x, y, tails[a]), soft);
+          for (a = 0; a < links.length; a++) { var l = links[a], w = W4[k - l.k + 1]; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge four floors deep, grown out of the floors
+          if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, ap - dd[q])); v = Math.min(v, dk[q]); }                                                   // inside its parcels; the lowest two reach to the structure
+          F[q] = v; Gl[q] = v - 0.7; }
+        return { garden: kind !== 'B' && kind !== 'A' && k % 9 === 8 && k >= TER }; }, { slab: 0.9, green: 2.0, every: o.every, under: true });
+      st.officeKinds[kind] = (st.officeKinds[kind] || 0) + 1; }); }
+
+  // ---- housing --------------------------------------------------------------------------------------------------------------------
+  function axisOf(B, u) { var W = B.W, m = u.cells.length, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, k, cx, cy; for (k = 0; k < m; k++) { sx += u.cells[k] % W; sy += (u.cells[k] / W) | 0; } sx /= m; sy /= m;
+    for (k = 0; k < m; k++) { cx = u.cells[k] % W - sx; cy = ((u.cells[k] / W) | 0) - sy; sxx += cx * cx; sxy += cx * cy; syy += cy * cy; } return { th: 0.5 * Math.atan2(2 * sxy, sxx - syy), x: B.ox + (sx + 0.5) * B.G, y: B.oy + (sy + 0.5) * B.G }; }
+  function housing(CS, B, K, M, out, st, o) { var by = {}, order = [], kinds = ['B', 'F', 'A'];
+    M.housing.forEach(function (t) { if (!by[t.parcel]) { by[t.parcel] = []; order.push(t.parcel); } by[t.parcel].push(t); });
+    function zOf(k) { return k * FH; }
+    function wave(th, ph, m) { return 1.2 + 0.95 * Math.sin(m * th + ph) + 0.38 * Math.sin(2.3 * m * th - 1.7 * ph); }
+    order.forEach(function (pid, pi) { var ts = by[pid], kind = kinds[pi % kinds.length], u = B.parcels[pid], S = CS._sd(B, u), hmax = ts.reduce(function (a, t) { return Math.max(a, t.h); }, 0);
+      if (kind === 'F') { var ax = axisOf(B, u), c = Math.cos(ax.th), s = Math.sin(ax.th), w = 0, d = 0, ok = false;
+        [[84, 32], [66, 28], [52, 24], [42, 21]].some(function (wd) { w = wd[0]; d = wd[1]; ok = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0]].every(function (e) { return CS._samp(S, ax.x + c * e[0] * w / 2 - s * e[1] * d / 2, ax.y + s * e[0] * w / 2 + c * e[1] * d / 2) > 1.5; }); return ok; });
+        if (!ok) kind = 'B'; else { var n = Math.max(8, Math.min(16, Math.round(hmax / FH))), hw = w / 2, hd = d / 2, R = Math.hypot(hw, hd) + 6, gr = grid(ax.x - R, ax.y - R, ax.x + R, ax.y + R, 1.25 * o.cell), ph = hash(pid) * 6.283, cuts = [[1, -0.42, 0.062], [-1, 0.4, -0.058]];
+          st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - ax.x, y = gr.y0 + j * gr.g - ax.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, hw, hd, hd * 0.72), th = Math.atan2(ly / hd, lx / hw), nt = 1e3;
+              for (var q = 0; q < 2; q++) { var uu = cuts[q][1] + cuts[q][2] * k; if (Math.abs(uu) < 0.5) nt = Math.min(nt, -sup(lx - uu * w, ly - cuts[q][0] * d * 0.42, w * 0.115, d * 0.36, 2.3)); }        // the valley: it moves sideways floor by floor, so it climbs the face on a slant
+              F[j * gr.w + i] = Math.min(b + 0.6 + 0.6 * wave(th, ph + k * 0.5, 4), nt); Gl[j * gr.w + i] = Math.min(b - 1.6, nt - 2.2); } }, { slab: 0.5, green: 1.2, balcony: true, every: o.every });
+          st.housingKinds.F = (st.housingKinds.F || 0) + 1; return; } }
+      ts.forEach(function (t, ti) { var n = Math.max(6, Math.round(t.h / FH)), c = Math.cos(t.rot), s = Math.sin(t.rot), R = 26, gr = grid(t.x - R, t.y - R, t.x + R, t.y + R, 1.2 * o.cell), ph = hash(pid * 7 + ti) * 6.283, sc = Math.max(0.8, Math.min(1.15, t.ra / 11)), gb = hash(pid + ti * 3) * 6.283;
+        st.housingA += stack(CS, out, 'housing', gr, n, zOf, kind === 'A' ? function (k, F, Gl) { var top = k >= n - 3 ? 2 : 0;                                                                              // a point block with two wings; the top three floors stand back
+          for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = (x * c + y * s) / sc, ly = (-x * s + y * c) / sc, v = Math.max(rrect(lx, ly, 11, 6.5, 2), rrect(lx + 5, ly, 4.5, 10, 2), rrect(lx - 5, ly, 4.5, 10, 2)) * sc - top; F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - 0.5; } }
+        : function (k, F, Gl) { var top = k >= n - 2, q = top ? 0.8 : 1, gard = k % 4 === 2 && !top && k > 1;                                                                                                  // a slab whose balconies wave; the wave drifts upward; here and there a balcony swells into a garden
+          for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, 15 * q * sc, 10 * q * sc, 6.4 * q), th = Math.atan2(ly / 10, lx / 15), dth = Math.atan2(Math.sin(th - gb - k), Math.cos(th - gb - k));
+            F[j * gr.w + i] = b + (top ? 0.6 : 0.2 + 0.75 * wave(th, ph + k * 0.42, 5) + (gard ? 3.2 * Math.exp(-dth * dth / 0.18) : 0)); Gl[j * gr.w + i] = b - 1; } return { garden: gard }; }, { slab: kind === 'A' ? 0.8 : 0.55, green: kind === 'A' ? 2.2 : 1.1, balcony: kind !== 'A', every: o.every }); });
+      st.housingKinds[kind] = (st.housingKinds[kind] || 0) + 1; }); }
+
+  // ---- commerce -------------------------------------------------------------------------------------------------------------------
+  function commerce(CS, B, K, M, out, st, o) { var G = B.G, ci = 0;
+    B.parcels.forEach(function (u, ui) { if (K.z[ui] !== 'commercial' || u.a < 700) return; var S = CS._sd(B, u); if (S.max < 9) return; var cen = K.cent[K.own[ui]].p, dC = Math.hypot(cen[0] - u.x, cen[1] - u.y), nmax = Math.max(4, Math.min(9, Math.round(9 - dC / 70)));
+      var kind = u.a < 1800 ? 'C' : ['C', 'I'][ci++ % 2], pb = [], want = Math.max(1, Math.min(5, Math.round(u.a / 2600))), cand = [], q;
+      for (q = 0; q < u.cells.length; q += 5) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G; cand.push([cx, cy, CS._samp(S, cx, cy)]); }
+      pb.push([S.ax, S.ay, S.max]); while (pb.length < want) { var best = null, bs = 9; cand.forEach(function (p) { var m = p[2]; pb.forEach(function (b) { m = Math.min(m, Math.hypot(p[0] - b[0], p[1] - b[1]) * 0.45); }); if (m > bs) { bs = m; best = p; } }); if (!best) break; pb.push(best); }   // pebbles where there is most room, apart from each other
+      pb = pb.map(function (p, i) { var a = Math.max(11, Math.min(46, p[2] * 1.25)), n = Math.max(3, Math.round(nmax * Math.max(0.5, Math.min(1, a / 34)))); return { x: p[0], y: p[1], a: a, b: a * (0.62 + 0.16 * hash(ui * 3 + i)), rot: hash(ui * 11 + i) * PI, n: n, dx: (hash(ui + i * 5) - 0.5) * 12, dy: (hash(ui * 2 + i * 7) - 0.5) * 12, ph: hash(ui * 13 + i) * 6.283 }; });
+      var links = []; for (var i = 0; i < pb.length; i++) for (var j = i + 1; j < pb.length; j++) if (Math.hypot(pb[i].x - pb[j].x, pb[i].y - pb[j].y) < 110) links.push({ P: bez([pb[i].x, pb[i].y], [pb[j].x, pb[j].y], hash(ui + i * 3 + j) > 0.5 ? 0.22 : -0.22, 10), k: 1 + Math.floor(hash(ui * 5 + i + j) * Math.max(1, Math.min(pb[i].n, pb[j].n) - 2)) });
+      var gr = grid(S.x0, S.y0, S.x0 + S.w * G, S.y0 + S.h * G, 1.6 * o.cell), nn = pb.reduce(function (a, p) { return Math.max(a, p.n); }, 0), lobed = kind === 'I';
+      st.commercialA += stack(CS, out, 'commercial', gr, nn, function (k) { return k * FC; }, function (k, F, Gl) { var soft = k < 2 ? 5 : 3;
+        for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, v = -1e3, hole = 1e3;
+          for (var a = 0; a < pb.length; a++) { var p = pb[a]; if (k >= p.n) continue; var t = p.n > 1 ? k / (p.n - 1) : 0, sc = lobed ? 1 - 0.62 * Math.pow(t, 1.25) : 0.8 + 0.28 * Math.pow(Math.sin(PI * Math.min(1, t * 1.05 + 0.12)), 0.8) - 0.4 * t * t * t;
+            var ro = p.rot + 0.22 * t, c = Math.cos(ro), s = Math.sin(ro), ux = x - p.x - p.dx * t, uy = y - p.y - p.dy * t, lx = ux * c + uy * s, ly = -ux * s + uy * c, f = sup(lx, ly, p.a * sc, p.b * sc, 2.3);
+            if (lobed) { var th = Math.atan2(ly, lx), r = Math.hypot(lx, ly); f = (f + r) * (1 + 0.09 * Math.cos(3 * th + p.ph + k * 0.9) + 0.06 * Math.cos(5 * th - k * 1.3)) - r; }                   // each floor its own outline
+            else if (p.a >= 26) hole = Math.min(hole, -sup(lx, ly, p.a * (0.28 + 0.14 * t), p.b * (0.28 + 0.14 * t), 2.3));                                                                              // a court, widening upward
+            v = smax(v, f, soft); }
+          for (a = 0; a < links.length; a++) if (k === links[a].k || k === 0) v = smax(v, 4.5 - dline(x, y, links[a].P), soft);
+          var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix;
+          v = Math.min(v, hole, CS._samp(S, x, y) - 4, gi < 0 || B.deck[gi] ? -1 : B.dDeck[gi] - 1); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - (lobed ? 1.5 : 0.8); } }, { slab: lobed ? 1.5 : 1.0, green: 2.0, every: 1 });
+      st.commercialKinds[kind] = (st.commercialKinds[kind] || 0) + 1; }); }
+
+  function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1 }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0 }, layers = {}, k;
+    offices(CS, B, K, M, out, st, o); housing(CS, B, K, M, out, st, o); commerce(CS, B, K, M, out, st, o);
+    for (k in out) { layers[k] = new Float32Array(out[k]); st.tris += out[k].length / 9; }
+    return { layers: layers, stats: st }; }
+  var API = { build: build, KINDS: { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A'], commercial: ['C', 'I'] }, _sup: sup, _rrect: rrect, _smax: smax, _walls: walls, _stack: stack };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.CSBuild = API;
+})(typeof self !== 'undefined' ? self : this);

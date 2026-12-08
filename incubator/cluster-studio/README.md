@@ -14,6 +14,8 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 | `engine/cluster.js` | 引擎。无依赖，浏览器和 Node 都能跑。一张 2 m 网格上的掩膜、距离场和等高线。 |
 | `engine/site.js` | 第 0 步的细节：用结构工作室的引擎建三层步道和种植塔，再加塔的楼板、步道里的种植工厂和道路细节。 |
 | `site.test.mjs` | 第 0 步的规则检查。 |
+| `engine/build.js` | 第 3、4 步的建筑形体：按规划体量给出的位置、高度和廊桥，逐层生成白色楼板和功能色玻璃。 |
+| `build.test.mjs` | 建筑形体的规则检查。 |
 | `cluster.test.mjs` | 内置场地上的规则检查，以及页面从结构工作室读了什么。 |
 | `docs/RULES.md` | 规则表（定稿的和待定的）。 |
 
