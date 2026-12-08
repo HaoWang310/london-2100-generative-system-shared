@@ -14,8 +14,8 @@
   'use strict';
   var G = 2, GRID = G, INF = 1e20;
   var DEF = {
-    zone: { spacing: 400, cutoff: 0.30, farmNear: 0.25, farm600: 0.50, farmMax: 0.70, mainD: 9, thruD: 8, waterD: 12,
-            mix: { housing: 0.44, public: 0.26, office: 0.16, commercial: 0.14 } },
+    zone: { spacing: 520, cutoff: 0.30, conc: 0.35, clump: 0.6, share: { housing: 0.22, public: 0.14, office: 0.10, commercial: 0.09 },
+            follow: { office: 'main', commercial: 'road', public: 'water', housing: 'even' } },
     parks: { gap: 16, pocket: 5000, neigh: 20000, reach: 400, link: 600, linkOn: true },
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95,
             floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true },
@@ -150,7 +150,7 @@
       return { k: k, p: p, bc: bmax ? bc[k] / bmax : 0, acc: acc, land: n ? on / n : 0 }; }).filter(Boolean);
     var siteA = 0; for (i = 0; i < N; i++) siteA += site[i]; siteA *= G * G;
     return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
-      dWater: dWater, dDeck: dDeck, siteA: siteA, landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
+      dWater: dWater, dDeck: dDeck, siteA: siteA, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
 
   // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
   function sdOf(B, p) { if (B.sd[p.id]) return B.sd[p.id]; var pad = 10, i0 = Math.max(0, p.box[0] - pad), j0 = Math.max(0, p.box[1] - pad), i1 = Math.min(B.W - 1, p.box[2] + pad), j1 = Math.min(B.H - 1, p.box[3] + pad), w = i1 - i0 + 1, h = j1 - j0 + 1, m = new Uint8Array(w * h), o = new Uint8Array(w * h), k;
@@ -162,27 +162,65 @@
     return (S.f[k] * (1 - a) + S.f[k + 1] * a) * (1 - b) + (S.f[k + S.w] * (1 - a) + S.f[k + S.w + 1] * a) * b; }
 
   // ---- step 1: uses ------------------------------------------------------------------------------------------
-  function zone(B, Zin) { var Z = merge(DEF.zone, Zin), U = B.parcels;
-    function farmAt(d) { return d <= 600 ? Z.farmNear + (Z.farm600 - Z.farmNear) * d / 600 : Math.min(Z.farmMax, Z.farm600 + (Z.farmMax - Z.farm600) * (d - 600) / 500); }
+  /* Three questions, one rule each.
+     Where: a settlement centre is a walkway node that most routes pass, near a main street, with land round it, no closer to
+       another than the spacing; the planting towers are centres too. Every parcel belongs to its nearest centre.
+     How large: the city land of settlement c is in proportion to  land_c * (0.12 + pull_c) ^ (2.2 * conc),  where pull comes from the
+       attractors the tensor field was drawn with (a main one counts in full, a secondary one seven tenths, falling with distance).
+       conc 0: every settlement equally dense; higher: the settlements near the attractors are larger.
+     What: inside a settlement the nearest parcels are taken until its city land is reached; parks, commerce and offices then choose
+       theirs, each by what it follows, a parcel beside one of its own kind first (clump); the rest is housing. What no settlement
+       takes is farmland. Last, parcels of like size swap uses where both gain neighbours of their own kind, and the shares are
+       brought to their targets by passing a use's outermost parcels to the use that is short.                                    */
+  var FOLLOW = ['centre', 'main', 'sec', 'road', 'water', 'outer', 'even'], URBAN = ['housing', 'public', 'office', 'commercial'];
+  function neighbours(B) { if (B.nb) return B.nb; var W = B.W, H = B.H, lab = B.label, nb = B.parcels.map(function () { return []; }), seen = new Set(), S = 7, off = [[S, 0], [0, S], [S, S], [S, -S]];   // parcels within 14 m of each other, across a street or a walkway
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var a = lab[y * W + x]; if (a < 0) continue; for (var k = 0; k < 4; k++) { var xx = x + off[k][0], yy = y + off[k][1]; if (xx >= W || yy >= H || yy < 0) continue; var b = lab[yy * W + xx];
+      if (b >= 0 && b !== a) { var key = a < b ? a * 65536 + b : b * 65536 + a; if (!seen.has(key)) { seen.add(key); nb[a].push(b); nb[b].push(a); } } } }
+    return (B.nb = nb); }
+  function zone(B, Zin) { var Z = merge(DEF.zone, Zin), U = B.parcels, n = U.length, i, k, c;
     var sc = B.nodes.map(function (n) { return { n: n, s: (0.3 + 0.7 * Math.sqrt(n.bc)) * (0.5 + 0.5 * n.acc) * Math.min(1, n.land / 0.45) }; }).sort(function (a, b) { return b.s - a.s; }), smax = sc.length ? sc[0].s : 0;
     var cent = B.towers.map(function (t) { return { p: t, tower: true }; });
-    for (var i = 0; i < sc.length && sc[i].s >= Z.cutoff * smax; i++) { var p = sc[i].n.p; if (cent.every(function (c) { return Math.hypot(p[0] - c.p[0], p[1] - c.p[1]) > Z.spacing; })) cent.push({ p: p, tower: false, score: sc[i].s }); }
-    var z = new Array(U.length).fill(null), own = new Int32Array(U.length), dC = new Float32Array(U.length);
+    for (i = 0; i < sc.length && sc[i].s >= Z.cutoff * smax; i++) { var p = sc[i].n.p; if (cent.every(function (c) { return Math.hypot(p[0] - c.p[0], p[1] - c.p[1]) > Z.spacing; })) cent.push({ p: p, tower: false, score: sc[i].s }); }
+    var nc = cent.length, z = new Array(n).fill('farm'), own = new Int32Array(n), dC = new Float32Array(n), nb = neighbours(B);
     U.forEach(function (u, k) { var b = 0, bd = Infinity; cent.forEach(function (c, ci) { var d = Math.hypot(u.x - c.p[0], u.y - c.p[1]); if (d < bd) { bd = d; b = ci; } }); own[k] = b;
       var c = cent[b].p, m = Infinity; for (var q = 0; q < u.cells.length; q += 3) { var id = u.cells[q], d = Math.hypot(B.ox + (id % B.W + 0.5) * G - c[0], B.oy + (((id / B.W) | 0) + 0.5) * G - c[1]); if (d < m) m = d; } dC[k] = Math.max(0, m - G); });
-    cent.forEach(function (c, ci) { var mine = []; U.forEach(function (u, k) { if (own[k] === ci) mine.push(k); });
-      var budget = mine.reduce(function (s, k) { return s + (1 - farmAt(U[k].dT)) * U[k].a; }, 0), S = [], tot = 0; c.budget = budget;
-      mine.sort(function (a, b) { return (dC[a] + farmAt(U[a].dT) * 600) - (dC[b] + farmAt(U[b].dT) * 600); });
-      for (var q = 0; q < mine.length && tot < budget; q++) { z[mine[q]] = 'housing'; S.push(mine[q]); tot += U[mine[q]].a; }
-      var quota = { office: Z.mix.office * tot, commercial: Z.mix.commercial * tot, public: Z.mix.public * tot };
-      function fill(key, list) { var acc = 0; for (var q = 0; q < list.length; q++) { var k = list[q]; if (z[k] !== 'housing') continue; if (acc >= quota[key]) break; if (acc + U[k].a > quota[key] * 1.25 + 800) continue; z[k] = key; acc += U[k].a; } return acc; }
-      quota.public -= fill('public', S.filter(function (k) { return U[k].dW <= Z.waterD; }));
-      fill('commercial', S.filter(function (k) { return U[k].dMain < Z.mainD || U[k].dThru < Z.thruD; }).sort(function (a, b) { var ma = U[a].dMain < Z.mainD ? 0 : 1, mb = U[b].dMain < Z.mainD ? 0 : 1; return ma - mb || dC[a] - dC[b]; }));
-      fill('office', S.slice().sort(function (a, b) { return dC[a] - dC[b]; }));
-      fill('public', S.slice().sort(function (a, b) { return dC[b] - dC[a]; })); });
-    for (i = 0; i < z.length; i++) if (!z[i]) z[i] = 'farm';
-    var bands = []; for (var lo = 0; lo < 1400; lo += 200) { var ta = 0, fa = 0; U.forEach(function (u, k) { if (u.dT >= lo && u.dT < lo + 200) { ta += u.a; if (z[k] === 'farm') fa += u.a; } }); if (ta > 2e4) bands.push({ d: lo + 100, farm: fa / ta, rule: farmAt(lo + 100), a: ta }); }
-    return { z: z, own: own, dC: dC, cent: cent, bands: bands, farmAt: farmAt, shares: shares(B, z) }; }
+    // the pull of the attractors, at the centres and at the parcels; a site without attractors is drawn by its towers
+    var AT = (B.attractors && B.attractors.length ? B.attractors : B.towers.map(function (t) { return { x: t[0], y: t[1], kind: 'main', reach: 230 }; }));
+    function pull(x, y, main) { var v = 0; AT.forEach(function (a) { if ((a.kind === 'main') === main) v = Math.max(v, Math.exp(-Math.hypot(x - a.x, y - a.y) / (2.2 * (a.reach || 200)))); }); return v; }
+    var cm = cent.map(function (c) { return pull(c.p[0], c.p[1], true); }), cs = cent.map(function (c) { return pull(c.p[0], c.p[1], false); }), att = cm.map(function (v, c) { return Math.max(v, 0.7 * cs[c]); });
+    var half = cent.map(function () { return 0.5; });
+    var CW = { centre: att, main: cm, sec: cs, road: half, water: half, even: half, outer: cm.map(function (v, c) { return 1 - Math.max(v, cs[c]); }) };          // how strongly a settlement draws a use
+    function keyOf(f) { var a = new Float32Array(n); U.forEach(function (u, k) { a[k] = f === 'main' ? dC[k] - 200 * pull(u.x, u.y, true) : f === 'sec' ? dC[k] - 200 * pull(u.x, u.y, false) : f === 'road' ? Math.min(u.dMain, u.dThru * 1.5) * 20 + dC[k] * 0.2 : f === 'water' ? u.dW * 20 + dC[k] * 0.2 : f === 'outer' ? -dC[k] : dC[k]; }); return a; }   // which parcel of a settlement a use takes first: the lowest
+    var fol = {}, key = {}; URBAN.forEach(function (u) { fol[u] = FOLLOW.indexOf(Z.follow[u]) >= 0 ? Z.follow[u] : 'even'; key[u] = keyOf(fol[u]); });
+    var sh = {}, sum = 0; URBAN.forEach(function (u) { sh[u] = Math.max(0, +Z.share[u] || 0); sum += sh[u]; }); if (sum > 0.9) { URBAN.forEach(function (u) { sh[u] *= 0.9 / sum; }); sum = 0.9; } sh.farm = 1 - sum;
+    var tot = B.landA, land = new Float64Array(nc); for (k = 0; k < n; k++) land[own[k]] += U[k].a;
+    var size = new Float64Array(nc), ss = 0; for (c = 0; c < nc; c++) { size[c] = land[c] * Math.pow(0.12 + att[c], Z.conc * 2.2); ss += size[c]; } for (c = 0; c < nc; c++) size[c] /= ss || 1;
+    var q = {}; URBAN.forEach(function (u) { var w = new Float64Array(nc), ws = 0; for (c = 0; c < nc; c++) { w[c] = size[c] * Math.pow(0.12 + CW[fol[u]][c], Z.conc * 2.4); ws += w[c]; } for (c = 0; c < nc; c++) w[c] = sh[u] * tot * w[c] / (ws || 1); q[u] = w; });
+    for (var it = 0; it < 4; it++) { var fit = new Float64Array(nc), room = new Float64Array(nc), rs = 0, os = 0; for (c = 0; c < nc; c++) { var t = 0; URBAN.forEach(function (u) { t += q[u][c]; }); var cap = land[c] * 0.92; fit[c] = t > cap ? cap / t : 1; room[c] = Math.max(0, cap - t); rs += room[c]; os += Math.max(0, t - cap); }
+      if (os < 1 || rs < 1) break; URBAN.forEach(function (u) { var moved = 0; for (c = 0; c < nc; c++) { moved += q[u][c] * (1 - fit[c]); q[u][c] *= fit[c]; } for (c = 0; c < nc; c++) q[u][c] += moved * room[c] / rs; }); }   // what a settlement cannot hold goes to those with room
+    function same(k, u) { var m = 0, a = nb[k]; for (var j = 0; j < a.length; j++) if (z[a[j]] === u) m++; return m; }
+    for (c = 0; c < nc; c++) { var mine = []; for (k = 0; k < n; k++) if (own[k] === c) mine.push(k); mine.sort(function (a, b) { return dC[a] - dC[b]; });
+      var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { S.push(mine[i]); z[mine[i]] = 'housing'; acc += U[mine[i]].a; } cent[c].budget = urb;
+      ['public', 'commercial', 'office'].forEach(function (u) { var ky = key[u], lo = Infinity, hi = -Infinity, got = 0; S.forEach(function (k) { if (ky[k] < lo) lo = ky[k]; if (ky[k] > hi) hi = ky[k]; }); var rg = hi - lo + 1;
+        while (got < q[u][c]) { var best = -1, bs = Infinity; for (var j = 0; j < S.length; j++) { var k = S[j]; if (z[k] !== 'housing' || got + U[k].a > q[u][c] * 1.3 + 600) continue; var s = ky[k] - (same(k, u) > 0 ? Z.clump * rg * 0.9 : 0); if (s < bs) { bs = s; best = k; } }
+          if (best < 0) break; z[best] = u; got += U[best].a; } }); }
+    // like for like: two parcels of one settlement and of like size swap uses when both end up with more neighbours of their own kind
+    var seed = 12345; function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    var byC = cent.map(function () { return []; }), rgk = {}; for (k = 0; k < n; k++) byC[own[k]].push(k);
+    URBAN.forEach(function (u) { rgk[u] = cent.map(function (_, c) { var lo = Infinity, hi = -Infinity; byC[c].forEach(function (k) { if (key[u][k] < lo) lo = key[u][k]; if (key[u][k] > hi) hi = key[u][k]; }); return hi - lo + 1; }); });
+    for (it = 0; it < Math.round(6000 * Z.clump); it++) { i = Math.floor(rnd() * n); if (z[i] === 'farm') { rnd(); continue; } var L = byC[own[i]], j = L[Math.floor(rnd() * L.length)], a = z[i], b = z[j];
+      if (b === 'farm' || b === a || Math.abs(U[i].a - U[j].a) > 0.3 * Math.max(U[i].a, U[j].a)) continue; var before = same(i, a) + same(j, b); z[i] = b; z[j] = a; var after = same(i, b) + same(j, a) - (nb[i].indexOf(j) >= 0 ? 2 : 0);
+      var loss = (key[b][i] - key[b][j]) / rgk[b][own[i]] + (key[a][j] - key[a][i]) / rgk[a][own[i]]; if (after - before < 1 || loss > 0.35) { z[i] = a; z[j] = b; } }
+    // the shares: while a use is over its target, its outermost parcel that fits goes to the use that is most short
+    var USES = URBAN.concat('farm'), ar = {}; USES.forEach(function (u) { ar[u] = 0; }); for (k = 0; k < n; k++) ar[z[k]] += U[k].a;
+    for (it = 0; it < 400; it++) { var o = null, sU = null, od = -1, sd = 1; USES.forEach(function (u) { var d = ar[u] / tot - sh[u]; if (d > od) { od = d; o = u; } if (d < sd) { sd = d; sU = u; } }); if (od < 0.004 && -sd < 0.004) break;
+      var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim) continue;
+        var s = sU === 'farm' ? dC[k] : o === 'farm' ? -dC[k] : same(k, sU) * 10 - same(k, o) * 3 - (sU === 'housing' ? 0 : key[sU][k] / rgk[sU][own[k]]); if (s > ps) { ps = s; pick = k; } }
+      if (pick < 0) break; ar[o] -= U[pick].a; ar[sU] += U[pick].a; z[pick] = sU; }
+    var bands = []; for (var lo = 0; lo < 1400; lo += 200) { var ta = 0, fa = 0; U.forEach(function (u, k) { if (u.dT >= lo && u.dT < lo + 200) { ta += u.a; if (z[k] === 'farm') fa += u.a; } }); if (ta > 2e4) bands.push({ d: lo + 100, farm: fa / ta, a: ta }); }
+    var patches = {}; URBAN.forEach(function (u) { var seen = new Uint8Array(n), m = 0; for (k = 0; k < n; k++) { if (z[k] !== u || seen[k]) continue; m++; var st = [k]; seen[k] = 1; while (st.length) { var a = st.pop(); nb[a].forEach(function (b) { if (z[b] === u && !seen[b]) { seen[b] = 1; st.push(b); } }); } } patches[u] = m; });
+    cent.forEach(function (c, ci) { c.pull = att[ci]; c.city = 0; }); for (k = 0; k < n; k++) if (z[k] !== 'farm') cent[own[k]].city += U[k].a;
+    return { z: z, own: own, dC: dC, cent: cent, bands: bands, target: sh, patches: patches, follow: fol, attractors: AT, shares: shares(B, z) }; }
   function shares(B, z) { var o = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; B.parcels.forEach(function (u, k) { o[z[k]] += u.a; }); var s = {}; for (var k in o) s[k] = o[k] / B.landA; s.area = o; return s; }
 
   // ---- step 2: parks -----------------------------------------------------------------------------------------
@@ -212,7 +250,7 @@
     var pk = groups(['public']), areas = pk.map(function (g) { return g.reduce(function (s, k) { return s + U[k].a; }, 0); }), bigPts = []; pk.forEach(function (g, gi) { if (areas[gi] >= K.pocket) bigPts = bigPts.concat(pts(g, 120)); });
     var bu = 0, cov = 0; U.forEach(function (u, k) { if (z[k] !== 'housing' && z[k] !== 'office' && z[k] !== 'commercial') return; bu += u.a; if (gap([[u.x, u.y]], bigPts) < K.reach + Math.sqrt(u.a) / 2) cov += u.a; });
     var net = groups(['public', 'agripark']).filter(function (g) { return g.some(function (k) { return z[k] === 'public'; }); }).length;
-    return { z: z, own: own, dC: dC, cent: Zn.cent, farmAt: Zn.farmAt, bands: Zn.bands, shares: shares(B, z),
+    return { z: z, own: own, dC: dC, cent: Zn.cent, bands: Zn.bands, shares: shares(B, z),
       park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh; }).length,
         biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, areas: areas } }; }
 
@@ -306,6 +344,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, parks: parks, context: context, ground: ground, massing: massing, account: account, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
