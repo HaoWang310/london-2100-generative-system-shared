@@ -303,8 +303,8 @@ function buildOnce(site, P, EXCL, RX) {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = [x0 + (i + .5) * s, y0 + (j + .5) * s], q = j * nx + i;
       if (inSite(p) && inWater(p)) { kk[q] = kW; kind[q] = 1; any = true; } else if (site.inZone && site.inZone(p)) { kk[q] = kF; kind[q] = 2; any = true; } }
     if (any && (kW > 1 || kF > 1) && strands.length) { const sm = new Uint8Array(n); for (const S of strands) for (const p of S) { const i = Math.floor((p[0] - x0) / s), j = Math.floor((p[1] - y0) / s); if (i >= 0 && j >= 0 && i < nx && j < ny) sm[j * nx + i] = 1; }
-      const dS = edt(sm, nx, ny);
-      for (let q = 0; q < n; q++) { if (kk[q] <= 1) continue; const p = [x0 + (q % nx + .5) * s, y0 + (((q / nx) | 0) + .5) * s], s0 = spacing0(p), t = clamp((dS[q] * s - 0.5 * s0) / (0.5 * s0), 0, 1); kk[q] = 1 + (kk[q] - 1) * t * t * (3 - 2 * t); } }
+      const dS = edt(sm, nx, ny), zP = P._zP || [0.5, 1];
+      for (let q = 0; q < n; q++) { if (kk[q] <= 1) continue; const p = [x0 + (q % nx + .5) * s, y0 + (((q / nx) | 0) + .5) * s], s0 = spacing0(p), t = clamp((dS[q] * s - zP[0] * s0) / ((zP[1] - zP[0]) * s0), 0, 1); kk[q] = 1 + (kk[q] - 1) * t * t * (3 - 2 * t); } }
     if (any) KZ = { x0, y0, s, nx, ny, k: kk, kind, kW, kF }; }
   // 主节点（环形广场）：中心一个种子 + 外圈一圈均匀种子 → 分格后自然形成中心广场岛、环形走廊（主线宽）和向外放射的走廊
   // 环台（P.towerBase = 'plaza'，默认）：塔立在 7.2 m 的环台上，环台 = 塔所在的那个室。室的内边（走廊环）必须让开塔脚，
