@@ -200,3 +200,17 @@ test('a duplicated corridor between the same two nodes is built once: same deck,
   const c0 = cand.find(([f]) => len(f) > SS.deck.DEF.merge * (f.w + 4) + 5)[0] /* 加宽 4 m 以后仍不算短段的那条 */, wide = Object.assign({}, c0, { w: c0.w + 4 }), D3 = SS.deck.buildDeck(Object.assign({}, F, { fibres: [...F.fibres, wide] }), {});
   assert.equal(D3.stats.dupes, 1); assert.equal(D3.stats.badPlates, 0, 'the wider of the two is the one kept');
 });
+
+// v0.9.55：塔所在的室四周那圈走廊不并板（车站 P2 拉扯 1.5：10 段 × 58 m < 60 m，以前整圈并成一块板，把室连同塔座盖住）
+const coverRoom = (F_, D_) => { const a = SS.deck.deckMesh(D_, 1).top; return F_.plazas.map(z => { const rr = Math.max(...z.poly.map(p => Math.hypot(p[0] - z.c[0], p[1] - z.c[1]))), pts = [];
+  for (let k = 0; k < 200; k++) { const r = rr * (0.42 + 0.5 * Math.sqrt((k + .5) / 200)), t = k * 2.39996; pts.push([z.c[0] + r * Math.cos(t), z.c[1] + r * Math.sin(t)]); }
+  const hit = new Uint8Array(pts.length); for (let q = 0; q < a.length; q += 9) { const x0 = a[q], y0 = a[q + 1], x1 = a[q + 3], y1 = a[q + 4], x2 = a[q + 6], y2 = a[q + 7];
+    if (Math.max(x0, x1, x2) < z.c[0] - rr || Math.min(x0, x1, x2) > z.c[0] + rr || Math.max(y0, y1, y2) < z.c[1] - rr || Math.min(y0, y1, y2) > z.c[1] + rr) continue; const d = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2); if (!d) continue;
+    pts.forEach((p, i) => { if (hit[i]) return; const u = ((y1 - y2) * (p[0] - x2) + (x2 - x1) * (p[1] - y2)) / d, v = ((y2 - y0) * (p[0] - x2) + (x0 - x2) * (p[1] - y2)) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) hit[i] = 1; }); }
+  return hit.reduce((s_, b) => s_ + b, 0) / pts.length; }); };
+test('v0.9.55: the walkway ring around a tower room is never merged into one plate that covers the room (Station P2, pull 1.5)', () => {
+  const F15 = SS.buildStructure(site, { ...P, pull: 1.5 }, new Set()), opt = { ...SS.deck.DEF, r3: 200, entrySlope: 5, rampSlope: 7, sub: 2 };
+  const D1 = SS.deck.buildDeck(F15, opt); assert.ok(D1.stats.ringKept >= 8, 'short ring runs kept apart: ' + D1.stats.ringKept); assert.equal(D1.stats.badPlates, 0);
+  for (const c of coverRoom(F15, D1)) assert.ok(c < 0.02, 'tower room open, deck covers ' + (100 * c).toFixed(0) + '%');
+  const D0 = SS.deck.buildDeck(F15, { ...opt, ringMerge: true }); assert.ok(coverRoom(F15, D0).some(c => c > 0.9), 'ringMerge: true gives the old single plate back (at least one tower)');
+});

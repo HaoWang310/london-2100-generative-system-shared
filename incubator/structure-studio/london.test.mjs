@@ -95,6 +95,7 @@ test('v0.9.53: a tower whose feet do not fit is turned instead of only enlarging
 });
 // v0.9.53：单独不拉的塔，室没能保持圆（长宽比 > 1.1）时改回原来的做法。仓库里 Royal Docks 的快照拉扯 2 时，东边那座塔的室被挤成梭形、悬空约 16 m；现在不悬空
 test('v0.9.53: a left-out tower whose cell is squashed falls back to the old way (Royal Docks, pull 2)', () => {
-  const r = hangCheck(snapOf('royal-docks'), { ...P0, pull: 2 }); assert.deepEqual(r.F.pinned, [true, false]); assert.ok(r.towers.every(t => t.ok && t.hang === 0), JSON.stringify(r.towers.map(t => t.hang)));
+  const r = hangCheck(snapOf('royal-docks'), { ...P0, pull: 2, _kO: 2 }); assert.deepEqual(r.F.pinned, [true, false]); assert.ok(r.towers.every(t => t.ok && t.hang === 0), JSON.stringify(r.towers.map(t => t.hang)));   /* v0.9.55 以前的窄过渡带：第二座塔的室被挤扁 → 改回 */
+  const w = hangCheck(snapOf('royal-docks'), { ...P0, pull: 2 }); assert.deepEqual(w.F.pinned, [true, true], 'v0.9.55 wider band: the second cell is no longer squashed, both stay round'); assert.ok(w.towers.every(t => t.ok && t.hang === 0), JSON.stringify(w.towers.map(t => t.hang)));
   const d = hangCheck(snapOf('royal-docks'), { ...P0 }); assert.deepEqual(d.F.pinned, [true, true]);
 });
