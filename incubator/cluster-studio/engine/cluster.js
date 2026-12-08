@@ -306,6 +306,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, parks: parks, context: context, ground: ground, massing: massing, account: account, _edt: edt, _raise: raise, _forest: forest };
+  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, parks: parks, context: context, ground: ground, massing: massing, account: account, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
