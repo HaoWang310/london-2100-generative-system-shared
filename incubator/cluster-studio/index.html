@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>组团工作室 · Cluster Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>(function(){var d=document.documentElement;d.classList.add("l2ui");try{var h=location.hash||"";if(!/[#&]nophone\b/.test(h)&&(/[#&]phone\b/.test(h)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d.classList.add("l2phone");}catch(e){}try{if(!d.classList.contains("l2phone")&&window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||0,screen.height||0)>=600)d.classList.add("cstablet");}catch(e){}})();</script>
+<link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2">
+<style>
+/* Cluster Studio · the same interface as the other studios: the process on the left, the display on the right.
+   Black, white and white at lower opacity; colour only in the key to the model (shared/ui/tokens.css). */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--l2-bg);color:var(--l2-ink);font-family:var(--l2-font);font-size:13px;overflow:hidden;-webkit-font-smoothing:antialiased}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.cs-panel,.cs-display{position:fixed;top:var(--l2-gap);bottom:var(--l2-gap);background:rgba(0,0,0,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--l2-bd);border-radius:var(--l2-r-panel);box-shadow:var(--l2-shadow);display:flex;flex-direction:column;overflow:hidden;z-index:20}
+.cs-panel{left:var(--l2-gap);width:var(--l2-w-left)}
+.cs-display{right:var(--l2-gap);width:var(--l2-w-right);bottom:auto;max-height:calc(100% - 2*var(--l2-gap))}
+.cs-head{padding:22px 24px 10px}
+.cs-title{font-size:21px;font-weight:600;letter-spacing:-.01em}
+.cs-sub{color:var(--l2-ink3);margin-top:4px;line-height:1.5}
+.cs-scroll{overflow:auto;padding:6px 14px 14px;flex:1;-webkit-overflow-scrolling:touch}
+.cs-step{border:1px solid transparent;border-radius:var(--l2-r);margin:4px 0}
+.cs-step.on{border-color:var(--l2-ink)}
+.cs-step>button{all:unset;display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px;cursor:pointer;box-sizing:border-box;min-height:44px}
+.cs-step .n{width:24px;height:24px;border-radius:50%;border:1px solid var(--l2-bd2);display:grid;place-items:center;font-size:11px;color:var(--l2-ink3);flex:none}
+.cs-step.on .n{background:var(--l2-ink);color:#000;border-color:var(--l2-ink)}
+.cs-step .t{font-size:14px;font-weight:500}
+.cs-step .s{color:var(--l2-ink4);font-size:11.5px;margin-left:auto;text-align:right}
+.cs-body{display:none;padding:0 12px 14px}
+.cs-step.on .cs-body{display:block}
+.cs-note{color:var(--l2-ink2);line-height:1.6;margin:0 0 10px}
+.cs-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;margin:10px 0}
+.cs-row label{color:var(--l2-ink2)}
+.cs-row output{font-variant-numeric:tabular-nums}
+.cs-row input[type=range]{grid-column:1/3;width:100%;accent-color:#fff;height:28px;margin:0}
+.cs-row select,.cs-row input[type=number]{grid-column:1/3;background:#000;color:#fff;border:1px solid var(--l2-bd);border-radius:var(--l2-r-s);padding:10px 12px;font:inherit;min-height:44px;width:100%}
+.cs-check{display:flex;align-items:center;gap:10px;margin:8px 0;min-height:36px;color:var(--l2-ink2);cursor:pointer}
+.cs-check input{width:18px;height:18px;accent-color:#fff;margin:0}
+.cs-kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--l2-line)}
+.cs-kv span{color:var(--l2-ink3)} .cs-kv b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.cs-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 6px;background:var(--l2-fill)}
+.cs-bar i{display:block;height:100%}
+.cs-foot{padding:12px 24px 20px;border-top:1px solid var(--l2-line)}
+.cs-btn{all:unset;display:block;text-align:center;background:#fff;color:#000;border-radius:var(--l2-r);padding:13px 16px;font-weight:600;cursor:pointer;min-height:18px;width:100%;box-sizing:border-box}
+.cs-btn.ghost{background:transparent;color:#fff;border:1px solid var(--l2-bd)}
+.cs-btn[disabled]{opacity:.4;pointer-events:none}
+.cs-dh{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
+.cs-dh b{font-size:14px;font-weight:600}
+#langSw{display:flex;border:1px solid var(--l2-bd);border-radius:999px;overflow:hidden}
+#langSw button{all:unset;padding:6px 12px;font-size:12px;cursor:pointer;color:var(--l2-ink3)}
+#langSw button.active{background:#fff;color:#000}
+.cs-ds{padding:4px 20px 14px;overflow:auto}
+.cs-ds h4{margin:14px 0 8px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--l2-ink3)}
+.cs-seg{display:flex;border:1px solid var(--l2-bd);border-radius:var(--l2-r-s);overflow:hidden}
+.cs-seg button{all:unset;flex:1;text-align:center;padding:10px 4px;cursor:pointer;color:var(--l2-ink2);min-height:22px}
+.cs-seg button.active{background:#fff;color:#000}
+.cs-key{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.cs-key label{display:flex;align-items:center;gap:8px;min-height:32px;color:var(--l2-ink2);cursor:pointer}
+.cs-key input{position:absolute;opacity:0;pointer-events:none}
+.cs-key i{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.25)}
+.cs-key input:not(:checked)+i{background:transparent !important}
+.cs-key input:not(:checked)~span{color:var(--l2-ink4);text-decoration:line-through}
+.cs-ex{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.cs-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
+.cs-tab th,.cs-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--l2-line);font-weight:400}
+.cs-tab th{color:var(--l2-ink3);font-size:11px} .cs-tab td:first-child,.cs-tab th:first-child{text-align:left}
+#busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(0,0,0,.86);border:1px solid var(--l2-bd);border-radius:var(--l2-r);padding:14px 20px;display:none}
+#busy.on{display:block}
+#err{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;color:var(--l2-warn);background:#000;border:1px solid var(--l2-warn);border-radius:var(--l2-r);padding:10px 16px;display:none;max-width:80vw}
+html.cstablet .cs-panel{width:300px} html.cstablet .cs-display{width:250px}
+@media (max-width:1100px){.cs-panel{width:300px}.cs-display{width:250px}}
+html.l2phone .cs-panel,html.l2phone .cs-display{border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.l2phone .cs-key{grid-template-columns:1fr 1fr 1fr} html.l2phone .cs-key label{min-height:44px}
+html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;display:grid;place-items:center}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="model"></canvas>
+
+<aside id="panel" class="cs-panel">
+  <div class="cs-head" id="csHead"><div class="cs-title" id="csTitle" data-zh="组团工作室" data-en="Cluster Studio"></div>
+    <div class="cs-sub" data-zh="结构切出的室 → 功能 → 公园 → 建筑体量 → 组团" data-en="The structure’s cells → uses → parks → masses → clusters"></div></div>
+  <div class="cs-scroll" id="steps">
+    <section class="cs-step" data-step="0"><button type="button"><span class="n">0</span><span class="t" data-zh="场地" data-en="Site"></span><span class="s" id="s0"></span></button>
+      <div class="cs-body"><p class="cs-note" data-zh="读入结构工作室的结果：步道网围出的室，被街道和水切成地块。种植塔所在的室不参与。" data-en="Reads Structure Studio’s result: the cells its walkways enclose, cut into parcels by the streets and the water. The cells of the planting towers are left out."></p>
+        <div class="cs-row"><label for="src" data-zh="来源" data-en="Source"></label><span></span><select id="src"></select></div>
+        <div class="cs-kv" id="kv0"></div></div></section>
+    <section class="cs-step" data-step="1"><button type="button"><span class="n">1</span><span class="t" data-zh="功能分区" data-en="Uses"></span><span class="s" id="s1"></span></button>
+      <div class="cs-body"><p class="cs-note" data-zh="聚落中心取步道网上经过最多、靠近主路、周围有地的节点，两两相距不小于设定间距；两座种植塔也是中心。每块地归最近的中心。离塔越远，农业越多。聚落内按 住宅 44 · 公共 26 · 办公 16 · 商业 14 分配：水边先给公共，临主路给商业，近中心给办公。" data-en="A settlement centre is a walkway node that most routes pass, near a main street, with land around it, no closer to another than the spacing; the two planting towers are centres too. Each parcel belongs to its nearest centre. The farther from the towers, the more farmland. Inside a settlement the mix is housing 44 · public 26 · office 16 · commercial 14: the waterside goes to public space first, main-street frontage to commerce, the middle to offices."></p>
+        <div class="cs-row"><label data-zh="塔边的农业占比" data-en="Farm share at the towers"></label><output id="o_farmNear"></output><input type="range" id="farmNear" min="10" max="40" step="1" value="25"></div>
+        <div class="cs-row"><label data-zh="离塔 600 m 的农业占比" data-en="Farm share 600 m out"></label><output id="o_farm600"></output><input type="range" id="farm600" min="30" max="65" step="1" value="50"></div>
+        <div class="cs-row"><label data-zh="农业占比上限" data-en="Farm share at most"></label><output id="o_farmMax"></output><input type="range" id="farmMax" min="50" max="85" step="1" value="70"></div>
+        <div class="cs-row"><label data-zh="聚落中心间距" data-en="Spacing of centres"></label><output id="o_spacing"></output><input type="range" id="spacing" min="300" max="600" step="20" value="400"></div>
+        <div class="cs-bar" id="bar1"></div><div class="cs-kv" id="kv1"></div></div></section>
+    <section class="cs-step" data-step="2"><button type="button"><span class="n">2</span><span class="t" data-zh="城市公园" data-en="Parks"></span><span class="s" id="s2"></span></button>
+      <div class="cs-body"><p class="cs-note" data-zh="每个聚落的公共用地并成一座主公园，面积不变，从水边或最大的一块长出；让出的地块改为住宅。相邻的主公园沿农田连起来，成为连续生产性景观：对公众开放，仍然是农田。不拆建筑：要穿过一块以上建成地块的连接不做。" data-en="Each settlement’s public land is gathered into one main park of the same area, grown from the waterside or from its largest parcel; the parcels given up become housing. Neighbouring main parks are joined along farmland as a continuous productive landscape: open to the public and still farmland. Nothing is demolished: a link that would cross more than one built parcel is left out."></p>
+        <label class="cs-check"><input type="checkbox" id="linkOn" checked><span data-zh="沿农田连接主公园" data-en="Join the main parks along farmland"></span></label>
+        <div class="cs-kv" id="kv2"></div></div></section>
+    <section class="cs-step" data-step="3"><button type="button"><span class="n">3</span><span class="t" data-zh="建筑体量" data-en="Masses"></span><span class="s" id="s3"></span></button>
+      <div class="cs-body"><p class="cs-note" data-zh="只做规划体量，不做立面和楼板。体量从地块轮廓长出，高度服从一张高度场：聚落中心高，向农田降低。办公是三级台地上的筒塔，塔顶朝中心斜切；住宅是花园里大小不一的椭圆塔，南低北高；商业是朝中心层层退台，顶上两层是绿化屋顶。" data-en="Planning masses only: no facades and no floors. A mass grows from the outline of its parcel, and heights follow one field: high at the settlement centres, lower toward the farmland. Offices are drums on three terraces, their tops cut on a slope toward the centre; housing is oval towers of several sizes in a garden, lower to the south; commerce steps back in terraces toward the centre, the upper two with green roofs."></p>
+        <div class="cs-row"><label for="seed" data-zh="住宅塔的随机种子" data-en="Seed of the housing towers"></label><span></span><input type="number" id="seed" min="1" max="9999" step="1" value="7"></div>
+        <div class="cs-kv" id="kv3"></div></div></section>
+    <section class="cs-step" data-step="4"><button type="button"><span class="n">4</span><span class="t" data-zh="廊桥与结构" data-en="Bridges and the structure"></span><span class="s" id="s4"></span></button>
+      <div class="cs-body"><p class="cs-note" data-zh="办公连办公，住宅连住宅，每组用最短的一套桥连成一串，全部从结构上方跨过。靠近结构的一侧，底层台地抬到步道的高度并铺到步道边；步道再分出支路绕到每座住宅塔脚下，塔脚是一圈圈落向花园的台地。" data-en="Offices are joined to offices and housing to housing, each group by the shortest set of bridges, all of them passing over the structure. On the side toward the structure the lowest terrace is raised to the walkway’s level and laid up to its edge; the walkway then branches to the foot of every housing tower, where terraces step down to the garden."></p>
+        <label class="cs-check"><input type="checkbox" id="bridges" checked><span data-zh="廊桥" data-en="Sky bridges"></span></label>
+        <label class="cs-check"><input type="checkbox" id="meet" checked><span data-zh="底层台地接到结构" data-en="Lowest terrace meets the structure"></span></label>
+        <div class="cs-row"><label data-zh="桥底净高" data-en="Clear height under a bridge"></label><output id="o_clear"></output><input type="range" id="clear" min="18" max="30" step="0.5" value="21"></div>
+        <div class="cs-kv" id="kv4"></div></div></section>
+    <section class="cs-step" data-step="5"><button type="button"><span class="n">5</span><span class="t" data-zh="组团核算" data-en="Clusters"></span><span class="s" id="s5"></span></button>
+      <div class="cs-body"><p class="cs-note" data-zh="一个聚落中心和归它的地块是一个组团。建筑面积按体量估算：住宅每层 3.6 m、办公 4.32 m、商业 4.6 m；每人 30 m² 住宅，每个岗位 12 m² 办公或 18 m² 商业。" data-en="A settlement centre and the parcels that belong to it make one cluster. Floor space is estimated from the masses: 3.6 m a floor for housing, 4.32 m for offices, 4.6 m for commerce; 30 m² of housing a resident, 12 m² of office or 18 m² of commerce a job."></p>
+        <div class="cs-kv" id="kv5"></div><table class="cs-tab" id="tab5"></table></div></section>
+  </div>
+  <div class="cs-foot"><button type="button" class="cs-btn" id="runBtn" data-zh="重新生成" data-en="Generate again"></button></div>
+</aside>
+
+<aside id="display" class="cs-display">
+  <div class="cs-dh"><b data-zh="显示" data-en="Display"></b>
+    <div id="langSw"><button type="button" data-language="zh">中文</button><button type="button" data-language="en">EN</button></div></div>
+  <div class="cs-ds">
+    <h4 data-zh="视图" data-en="View"></h4>
+    <div class="cs-seg" id="viewSeg"><button type="button" data-view="plan" data-zh="平面" data-en="Plan"></button><button type="button" data-view="axo" data-zh="轴测" data-en="Axonometric"></button><button type="button" data-view="persp" data-zh="透视" data-en="Perspective"></button></div>
+    <h4 data-zh="图例 · 点一下开关" data-en="Key · tap to switch"></h4>
+    <div class="cs-key" id="key"></div>
+    <h4 data-zh="导出" data-en="Export"></h4>
+    <div class="cs-ex"><button type="button" class="cs-btn ghost" id="exJson">JSON</button><button type="button" class="cs-btn ghost" id="exObj">OBJ</button><button type="button" class="cs-btn ghost" id="exPng">PNG</button></div>
+    <p class="cs-note" style="margin-top:10px;color:var(--l2-ink4)" data-zh="坐标：英国国家网格 EPSG:27700，单位米。" data-en="Coordinates: British National Grid, EPSG:27700, metres."></p>
+  </div>
+</aside>
+<div id="busy"></div><div id="err"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../structure-studio/engine/structure.js"></script>
+<script src="engine/cluster.js?v=1"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
+let LANG = (() => { try { const f = (navigator.languages && navigator.languages[0]) || navigator.language || 'zh'; return /^en/.test(localStorage.getItem(LANG_KEY) || localStorage.getItem('l2100.lang') || f) ? 'en' : 'zh'; } catch (e) { return 'zh'; } })();
+const L = (zh, en) => LANG === 'zh' ? zh : en;
+const fmt = (v, d = 0) => Number(v).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d }), pct = v => fmt(v * 100, 1) + '%', ha = v => fmt(v / 1e4, 1) + ' ha', wan = v => LANG === 'zh' ? fmt(v / 1e4, 1) + ' 万 m²' : fmt(v / 1e3, 0) + 'k m²';
+
+// ---- the key: one colour for one thing, the only colour in the interface --------------------------------------
+const COL = { office: '#00D1FF', commercial: '#FF2D8A', housing: '#F2F2F2', farm: '#C6F432', agripark: '#E6FF8F', public: '#FF4F1F', structure: '#6B6B6B', walk: '#A8A8A8', water: '#1B2A33' };
+const KEY = [['office', '办公', 'Office'], ['commercial', '商业', 'Commerce'], ['housing', '住宅', 'Housing'], ['bridge', '廊桥', 'Sky bridges'], ['farm', '农业', 'Farmland'], ['agripark', '连续生产性景观', 'Productive landscape'], ['public', '公园', 'Parks'], ['structure', '已有结构', 'The structure'], ['walk', '分叉步道与台地', 'Branches and terraces'], ['water', '水', 'Water']];
+const SHOW = {}; KEY.forEach(k => SHOW[k[0]] = true);
+// layer -> [key group, colour, first step it shows at, last step]
+const LAYER = { ground: [null, '#161616', 0, 5], water: ['water', COL.water, 0, 5], deck: ['structure', COL.structure, 0, 5], ptower: ['structure', '#8C9E4D', 0, 5],
+  office: ['office', COL.office, 3, 5], officeTop: ['office', '#9EEBFF', 3, 5], commercial: ['commercial', COL.commercial, 3, 5], commercialTop: ['commercial', '#FF9ECC', 3, 5], roof: [null, '#9ECC29', 3, 5], housing: ['housing', COL.housing, 3, 5],
+  bridgeOffice: ['bridge', COL.office, 4, 5], bridgeHousing: ['bridge', COL.housing, 4, 5], walk: ['walk', COL.walk, 4, 5], terrace1: ['walk', '#CFCFCF', 4, 5], terrace2: ['walk', '#BDBDBD', 4, 5], terrace3: ['walk', '#ABABAB', 4, 5] };
+const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, housing: COL.housing, commercial: COL.commercial, office: COL.office }, DIM = { farm: '#9DC228', agripark: '#B8CC6F', public: '#CC3F19', housing: '#4C6A1E', commercial: '#262626', office: '#262626' };
+
+// ---- the model ---------------------------------------------------------------------------------------------
+let STEP = 4, SNAP = null, F = null, B = null, Z = null, K = null, M = null, A = null, CTX = null, GZ = null, GK = null, NAME = '';
+const P = { zone: {}, parks: {}, mass: {} };
+const SRC = [{ id: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') },
+             { id: 'ss', name: () => L('结构工作室正在用的场地', 'The site in use in Structure Studio') }];
+// Structure Studio's own defaults and what it keeps (read only): its P in index.html, the site in use under structureStudio.session, its inputs in IndexedDB
+let SSP = null;
+async function ssDefaults() { if (SSP) return SSP; const html = await (await fetch('../structure-studio/index.html')).text(), m = /const P = (\{[^}]*\});/.exec(html); if (!m) throw new Error(L('读不到结构工作室的默认参数', 'Structure Studio’s defaults could not be read')); return (SSP = Function('return ' + m[1])()); }
+const ssSession = () => { try { return JSON.parse(localStorage.getItem('structureStudio.session') || '{}') || {}; } catch (e) { return {}; } };
+function ssStored(id) { return new Promise((res, rej) => { let rq; try { rq = indexedDB.open('structureStudio', 1); } catch (e) { return rej(e); }
+  rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains('inputs')) db.createObjectStore('inputs', { keyPath: 'id' }); if (!db.objectStoreNames.contains('snaps')) db.createObjectStore('snaps', { keyPath: 'id' }); };   // the same two stores Structure Studio makes, so a first visit here leaves its database as it expects it
+  rq.onerror = () => rej(rq.error); rq.onsuccess = () => { const db = rq.result, t = db.transaction(['inputs', 'snaps'], 'readonly'), out = {}; t.objectStore('inputs').get(id).onsuccess = e => { out.meta = e.target.result; }; t.objectStore('snaps').get(id).onsuccess = e => { out.snap = e.target.result && e.target.result.snap; }; t.oncomplete = () => { db.close(); res(out); }; t.onerror = () => { db.close(); rej(t.error); }; }; }); }
+async function readSource(id) { const P0 = await ssDefaults(), sess = ssSession(); let snap, extra = null, name;
+  if (id === 'ss') { const cur = sess.cur || 'builtin'; if (cur === 'builtin') { id = cur; extra = sess.builtinP; }
+    else { const r = await ssStored(cur); if (!r.snap) throw new Error(L('结构工作室里没有保存的场地。先在结构工作室打开一个场地。', 'Structure Studio holds no saved site. Open a site there first.')); snap = r.snap; extra = r.meta && r.meta.P; name = (r.meta && r.meta.name) || L('结构工作室的场地', 'Structure Studio’s site'); } }
+  if (!snap) { const s = SRC.find(x => x.id === id); snap = await (await fetch(s.file)).json(); name = s.name(); }
+  return { snap, name, P: Object.assign({}, P0, snap.structureParams || {}, extra || {}) }; }
+
+const busy = t => { $('busy').textContent = t || ''; $('busy').classList.toggle('on', !!t); };
+const fail = e => { busy(''); const el = $('err'); el.textContent = (e && e.message) || String(e); el.style.display = 'block'; clearTimeout(fail.t); fail.t = setTimeout(() => { el.style.display = 'none'; }, 7000); console.error(e); };
+const tick = () => new Promise(r => setTimeout(r, 30));
+let running = false, again = -1;
+// from: 0 the site, 1 uses, 2 parks, 3 masses (and bridges), 5 the accounts only
+async function run(from) { if (running) { again = again < 0 ? from : Math.min(again, from); return; } running = true; $('runBtn').disabled = true;
+  try {
+    if (from <= 0 || !B) { busy(L('读入场地并生成结构…', 'Reading the site and growing the structure…')); await tick(); const r = await readSource($('src').value); SNAP = r.snap; NAME = r.name;
+      F = SS.buildStructure(SS.prepareSite(SNAP), r.P, new Set()); busy(L('切出地块…', 'Cutting the parcels…')); await tick(); B = CS.base(SNAP, F); CTX = CS.context(B, P.mass); from = 0; fitOnce = true; }
+    if (from <= 1) { busy(L('功能分区…', 'Setting the uses…')); await tick(); Z = CS.zone(B, P.zone); GZ = CS.ground(B, Z.z); }
+    if (from <= 2) { K = CS.parks(B, Z, P.parks); GK = CS.ground(B, K.z); }
+    if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass); }
+    A = CS.account(B, K, M); buildScene(); texts(); busy('');
+  } catch (e) { fail(e); }
+  running = false; $('runBtn').disabled = false; if (again >= 0) { const f = again; again = -1; run(f); } }
+
+// ---- drawing: three.js, z up, metres from the middle of the site -------------------------------------------------
+const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+scene.add(new THREE.AmbientLight(0xffffff, 0.52)); { const d = new THREE.DirectionalLight(0xffffff, 0.62); d.position.set(-0.45, -0.7, 0.9); scene.add(d); const e = new THREE.DirectionalLight(0xffffff, 0.16); e.position.set(0.7, 0.5, 0.3); scene.add(e); }
+const camO = new THREE.OrthographicCamera(-1, 1, 1, -1, -6000, 12000), camP = new THREE.PerspectiveCamera(36, 1, 5, 20000);
+const cam = { view: 'axo', az: -115 * Math.PI / 180, el: 38 * Math.PI / 180, zoom: 1, t: new THREE.Vector3(), span: 2000 };
+let MESH = {}, CX = 0, CY = 0, dirty = true, fitOnce = true;
+function mesh(arr, colour) { const n = arr.length, pos = new Float32Array(n); for (let i = 0; i < n; i += 3) { pos[i] = arr[i] - CX; pos[i + 1] = arr[i + 1] - CY; pos[i + 2] = arr[i + 2]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: colour, side: THREE.DoubleSide })); m.frustumCulled = false; m.matrixAutoUpdate = false; return m; }
+function buildScene() { for (const k in MESH) { scene.remove(MESH[k]); MESH[k].geometry.dispose(); MESH[k].material.dispose(); } MESH = {};
+  CX = B.ox + B.W * B.G / 2; CY = B.oy + B.H * B.G / 2; cam.span = Math.max(B.W, B.H) * B.G * 1.12;
+  const add = (name, arr, col) => { if (!arr || !arr.length) return; MESH[name] = mesh(arr, col); scene.add(MESH[name]); };
+  for (const k in CTX) add(k, CTX[k], LAYER[k][1]); for (const k in M.layers) if (LAYER[k]) add(k, M.layers[k], LAYER[k][1]);
+  for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff');
+  if (fitOnce) { cam.t.set(0, 0, 0); cam.zoom = 1; fitOnce = false; } show(); }
+function show() { for (const k in MESH) { const m = MESH[k]; let on, col = null;
+    if (k[0] === 'Z' || k[0] === 'K') { const use = k.slice(3), set = k[0]; on = set === 'Z' ? STEP <= 1 : STEP >= 2; const grp = use === 'housing' || use === 'commercial' || use === 'office' ? use : use;
+      col = STEP === 0 ? '#2A2A2A' : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[grp] !== false; }
+    else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); if (k === 'roof') on = on && (SHOW.office || SHOW.commercial); }
+    m.visible = !!on; if (col) m.material.color.set(col); }
+  dirty = true; }
+function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); dirty = true; } return w / Math.max(1, h); }
+function place() { const asp = size(), plan = cam.view === 'plan', el = plan ? Math.PI / 2 - 1e-4 : cam.el, az = plan ? -Math.PI / 2 : cam.az, dir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el));
+  const c = cam.view === 'persp' ? camP : camO, hh = cam.span / cam.zoom / 2;
+  if (c === camO) { camO.left = -hh * asp; camO.right = hh * asp; camO.top = hh; camO.bottom = -hh; camO.position.copy(cam.t).addScaledVector(dir, 4000); } else { camP.aspect = asp; camP.position.copy(cam.t).addScaledVector(dir, hh / Math.tan(18 * Math.PI / 180)); }
+  c.up.set(0, plan ? 1 : 0, plan ? 0 : 1); c.lookAt(cam.t); c.updateProjectionMatrix(); return c; }
+function frame() { requestAnimationFrame(frame); if (!dirty && canvas.width === Math.round(canvas.clientWidth * renderer.getPixelRatio())) return; dirty = false; renderer.render(scene, place()); }
+requestAnimationFrame(frame); addEventListener('resize', () => { dirty = true; });
+// one finger or the left button turns (in plan: moves); two fingers, the right button or Shift move; pinch or the wheel zooms
+(function pointers() { const pts = new Map(); let last = null;
+  function pan(dx, dy) { const c = place(), k = cam.span / cam.zoom / canvas.clientHeight, r = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), u = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1); if (cam.view !== 'plan') { u.z = 0; if (u.lengthSq() < 1e-6) u.set(0, 1, 0); u.normalize().multiplyScalar(1 / Math.max(0.25, Math.sin(cam.el))); }
+    cam.t.addScaledVector(r, -dx * k).addScaledVector(u, dy * k); dirty = true; }
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = null; });
+  canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { if (cam.view === 'plan' || e.shiftKey || e.buttons === 2) pan(dx, dy); else { cam.az -= dx * 0.006; cam.el = Math.max(0.1, Math.min(1.5, cam.el + dy * 0.006)); dirty = true; } }
+    else if (pts.size === 2) { const a = [...pts.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), mx = (a[0][0] + a[1][0]) / 2, my = (a[0][1] + a[1][1]) / 2; if (last) { cam.zoom = Math.max(0.3, Math.min(40, cam.zoom * d / last[0])); pan(mx - last[1], my - last[2]); } last = [d, mx, my]; } });
+  const up = e => { pts.delete(e.pointerId); last = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(40, cam.zoom * Math.exp(-e.deltaY * 0.0012))); dirty = true; }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault()); })();
+
+// ---- words and numbers -----------------------------------------------------------------------------------------
+const kv = (id, rows) => { $(id).innerHTML = rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join(''); };
+function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en'; document.title = L('组团工作室', 'Cluster Studio');
+  document.querySelectorAll('[data-zh]').forEach(el => { el.textContent = el.getAttribute(LANG === 'zh' ? 'data-zh' : 'data-en'); });
+  document.querySelectorAll('#langSw button').forEach(b => { const on = b.dataset.language === LANG; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+  const sel = $('src'), v = sel.value || 'builtin'; sel.innerHTML = SRC.map(s => `<option value="${s.id}">${s.name()}</option>`).join(''); sel.value = v;
+  $('key').innerHTML = KEY.map(k => `<label><input type="checkbox" data-key="${k[0]}"${SHOW[k[0]] ? ' checked' : ''}><i style="background:${k[0] === 'bridge' ? '#fff' : COL[k[0]]}"></i><span>${L(k[1], k[2])}</span></label>`).join('');
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('active', b.dataset.view === cam.view));
+  document.querySelectorAll('.cs-step').forEach(s => s.classList.toggle('on', +s.dataset.step === STEP));
+  for (const id of ['farmNear', 'farm600', 'farmMax']) $('o_' + id).textContent = $(id).value + '%'; $('o_spacing').textContent = $('spacing').value + ' m'; $('o_clear').textContent = fmt($('clear').value, 1) + ' m';
+  if (!A) return; const s = K.shares, zs = Z.shares, st = M.stats, T = A.total;
+  $('s0').textContent = L(`${B.parcels.length} 块地`, `${B.parcels.length} parcels`); $('s1').textContent = L(`农业 ${pct(zs.farm)}`, `farm ${pct(zs.farm)}`); $('s2').textContent = L(`${K.park.n} 座公园`, `${K.park.n} parks`);
+  $('s3').textContent = L(`${st.office + st.housing} 座塔`, `${st.office + st.housing} towers`); $('s4').textContent = L(`${st.bridgeOffice + st.bridgeHousing} 条桥`, `${st.bridgeOffice + st.bridgeHousing} bridges`); $('s5').textContent = L(`${A.clusters.length} 个组团`, `${A.clusters.length} clusters`);
+  kv('kv0', [[L('场地', 'Site'), NAME], [L('场地面积', 'Site area'), ha(B.siteA)], [L('室', 'Cells'), B.rooms.length], [L('地块', 'Parcels'), `${B.parcels.length} · ${ha(B.landA)}`], [L('种植塔', 'Planting towers'), B.towers.length]]);
+  const order = ['farm', 'public', 'housing', 'commercial', 'office'], nm = { farm: L('农业', 'Farmland'), public: L('公共空间', 'Public space'), housing: L('住宅', 'Housing'), commercial: L('商业', 'Commerce'), office: L('办公', 'Office') };
+  $('bar1').innerHTML = order.map(k => `<i style="width:${zs[k] * 100}%;background:${COL[k]}" title="${nm[k]}"></i>`).join('');
+  kv('kv1', [[L('聚落中心', 'Settlement centres'), Z.cent.length]].concat(order.map(k => [nm[k], pct(zs[k])])));
+  kv('kv2', [[L('主公园', 'Main parks'), K.park.n], [L('社区 0.5–2 ha · 区域 > 2 ha · 口袋 < 0.5 ha', 'Neighbourhood 0.5–2 ha · regional > 2 ha · pocket < 0.5 ha'), `${K.park.neigh} · ${K.park.regional} · ${K.park.pocket}`], [L('最大的一座', 'The largest'), ha(K.park.biggest)],
+    [L('连续生产性景观', 'Productive landscape'), `${K.park.links} ${L('条', 'links')} · ${ha(s.area.agripark)}`], [L('建成地块 400 m 内有公园', 'Built land within 400 m of a park'), pct(K.park.cover)], [L('农业（含生产性景观）', 'Farmland (with the landscape)'), pct(s.farm + s.agripark)]]);
+  kv('kv3', [[L('办公塔', 'Office towers'), `${st.office} · ${L('最高', 'up to')} ${fmt(st.hOffice)} m`], [L('住宅塔', 'Housing towers'), `${st.housing} · ${fmt(st.hHousingMin)}–${fmt(st.hHousing)} m`], [L('商业体量', 'Commercial masses'), `${st.commercial} · ${L('最高', 'up to')} ${fmt(st.hShop)} m`]]);
+  kv('kv4', [[L('办公廊桥', 'Office bridges'), st.bridgeOffice], [L('住宅廊桥', 'Housing bridges'), st.bridgeHousing], [L('最低的桥底', 'Lowest underside'), fmt(st.lowBridge, 1) + ' m'], [L('结构步道最高', 'Top of the structure’s walkways'), fmt(M.params.deckTop, 1) + ' m'], [L('新增分叉步道', 'New walkway branches'), ha(st.walkA)]]);
+  kv('kv5', [[L('居民', 'Residents'), fmt(T.residents)], [L('岗位', 'Jobs'), fmt(T.jobs)], [L('岗位 / 居民', 'Jobs per resident'), fmt(T.jobsPerResident, 2)], [L('人口密度', 'Density'), fmt(T.density) + L(' 人/km²', ' /km²')], [L('住宅建筑面积', 'Housing floor space'), wan(T.housing)], [L('办公建筑面积', 'Office floor space'), wan(T.office)], [L('商业建筑面积', 'Commercial floor space'), wan(T.commercial)], [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²'], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)]]);
+  $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}</th><th>${L('农业', 'Farm')}</th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th></tr>` + A.clusters.map(c => `<tr><td>${c.id + 1}${c.tower ? L(' · 塔', ' · tower') : ''}</td><td>${ha(c.a)}</td><td>${pct(c.farm)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td></tr>`).join('');
+ }
+function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} texts(); }
+
+// ---- controls ---------------------------------------------------------------------------------------------------
+$('langSw').addEventListener('click', e => { const b = e.target.closest('button[data-language]'); if (b) setLang(b.dataset.language); });
+$('steps').addEventListener('click', e => { const h = e.target.closest('.cs-step > button'); if (!h) return; STEP = +h.parentNode.dataset.step; texts(); show(); });
+$('viewSeg').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (!b) return; cam.view = b.dataset.view; texts(); dirty = true; });
+$('key').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; SHOW[k] = e.target.checked; show(); });
+$('src').addEventListener('change', () => run(0));
+const bind = (id, obj, key, conv, from) => { const el = $(id), read = () => { obj[key] = conv(el.type === 'checkbox' ? el.checked : el.value); }; read(); el.addEventListener('input', () => { read(); texts(); }); el.addEventListener('change', () => { read(); run(from); }); };
+bind('farmNear', P.zone, 'farmNear', v => v / 100, 1); bind('farm600', P.zone, 'farm600', v => v / 100, 1); bind('farmMax', P.zone, 'farmMax', v => v / 100, 1); bind('spacing', P.zone, 'spacing', Number, 1);
+bind('linkOn', P.parks, 'linkOn', Boolean, 2); bind('seed', P.mass, 'seed', v => Math.max(1, Math.round(+v) || 7), 3); bind('bridges', P.mass, 'bridges', Boolean, 3); bind('meet', P.mass, 'meet', Boolean, 3); bind('clear', P.mass, 'clear', Number, 3);
+$('runBtn').addEventListener('click', () => run(0));
+const save = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+const r1 = v => Math.round(v * 10) / 10;
+$('exJson').addEventListener('click', () => { if (!A) return; save('cluster-studio.json', new Blob([JSON.stringify({ format: 'cluster-studio/result@1', crs: 'EPSG:27700', site: NAME, made: new Date().toISOString(), params: { zone: P.zone, parks: P.parks, mass: P.mass },
+  centres: K.cent.map((c, i) => ({ id: i + 1, x: r1(c.p[0]), y: r1(c.p[1]), tower: !!c.tower })), parcels: B.parcels.map((u, k) => ({ id: k, x: r1(u.x), y: r1(u.y), area_m2: Math.round(u.a), use: K.z[k], cluster: K.own[k] + 1 })),
+  office: M.office.map(t => ({ x: r1(t.x), y: r1(t.y), height_m: r1(t.h), radius_m: r1(t.r), cluster: t.cluster + 1 })), housing: M.housing.map(t => ({ x: r1(t.x), y: r1(t.y), height_m: r1(t.h), a_m: r1(t.ra), b_m: r1(t.rb), cluster: t.cluster + 1 })),
+  bridges: M.bridges.map(b => ({ use: b.use, from: b.a.map(r1), to: b.b.map(r1), top_m: r1(b.z) })), shares: K.shares, parks: K.park, stats: M.stats, clusters: A.clusters, total: A.total })], { type: 'application/json' })); });
+$('exObj').addEventListener('click', () => { if (!M) return; const parts = ['# Cluster Studio · EPSG:27700 metres, z up\n']; let n = 1; const all = Object.assign({}, CTX, GK, M.layers);
+  for (const k in all) { const a = all[k]; parts.push('g ' + k + '\n'); let s = ''; for (let i = 0; i < a.length; i += 3) s += 'v ' + a[i].toFixed(2) + ' ' + a[i + 1].toFixed(2) + ' ' + a[i + 2].toFixed(2) + '\n'; for (let i = 0; i < a.length / 3; i += 3) s += 'f ' + (n + i) + ' ' + (n + i + 1) + ' ' + (n + i + 2) + '\n'; n += a.length / 3; parts.push(s); }
+  save('cluster-studio.obj', new Blob(parts, { type: 'text/plain' })); });
+$('exPng').addEventListener('click', () => { renderer.render(scene, place()); canvas.toBlob(b => b && save('cluster-studio.png', b)); });
+
+texts();
+run(0);
+</script>
+<script src="../../shared/ui/phone.js?v=3"></script>
+<script>
+/* the phone: the one layout of shared/ui/phone. The process panel is the sheet along the bottom, the display panel opens from Display at the top left. */
+if (window.L2Phone && L2Phone.is && L2Phone.is()) L2Phone.init({ sheet: $('panel'), display: $('display'), lang: $('langSw'), quick: [$('runBtn')], hide: [$('csHead')],
+  zh: () => LANG === 'zh', title: () => L('组团工作室', 'Cluster Studio'), status: () => A ? L(`第 ${STEP} 步 · ${NAME}`, `Step ${STEP} · ${NAME}`) : '', onChange: () => { dirty = true; } });
+</script>
+</body>
+</html>

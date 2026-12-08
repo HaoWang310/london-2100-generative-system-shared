@@ -1,0 +1,311 @@
+/* Cluster Studio · engine (8 Dec 2026). The step after Structure Studio: the cells the structure cuts out get
+   uses, the settlements get parks, and the built parcels get planning masses (form only: no facades, no floors).
+   Everything is worked on one 2 m grid over the site (EPSG:27700 metres): masks, distance fields and their
+   contours. A mass is a contour of a distance field pushed up, so offsets, rounded corners, terraces and the
+   strip that meets the structure all come from the same thing. No dependencies; runs in a page and in Node.
+
+   CS.base(snapshot, F)      the grid: site, water, roads, deck, cells -> parcels, the walkway graph's scores
+   CS.zone(base, Z)          step 1: settlement centres, farm share by distance from the towers, the mix
+   CS.parks(base, zoned, K)  step 2: one main park a settlement, linked along farmland
+   CS.context(base) / CS.ground(base, z)   what lies under the masses: site, water, deck, towers / the parcels by use
+   CS.massing(base, parked, M)  steps 3-4: masses, sky bridges over the structure, the strip that meets it
+   CS.account(base, parked, mass)  step 5: the clusters' areas, floor space, residents and jobs                */
+(function (root) {
+  'use strict';
+  var G = 2, INF = 1e20;
+  var DEF = {
+    zone: { spacing: 400, cutoff: 0.30, farmNear: 0.25, farm600: 0.50, farmMax: 0.70, mainD: 9, thruD: 8, waterD: 12,
+            mix: { housing: 0.44, public: 0.26, office: 0.16, commercial: 0.14 } },
+    parks: { gap: 16, pocket: 5000, neigh: 20000, reach: 400, link: 600, linkOn: true },
+    mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95,
+            floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true },
+    account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 }
+  };
+  function merge(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in (b || {})) if (b[k] !== undefined) o[k] = (a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) ? merge(a[k], b[k]) : b[k]; return o; }
+  function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // ---- grid tools -------------------------------------------------------------------------------------------
+  // exact Euclidean distance (metres) from every cell to the nearest cell where on[i] is set
+  function edt(on, W, H) {
+    var n = Math.max(W, H), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1), out = new Float32Array(W * H), x, y, q, k, s;
+    function pass(len) { k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (q = 1; q < len; q++) { do { s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+      k = 0; for (q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; } }
+    for (x = 0; x < W; x++) { for (y = 0; y < H; y++) f[y] = on[y * W + x] ? 0 : INF; pass(H); for (y = 0; y < H; y++) out[y * W + x] = d[y]; }
+    for (y = 0; y < H; y++) { for (x = 0; x < W; x++) f[x] = out[y * W + x]; pass(W); for (x = 0; x < W; x++) out[y * W + x] = Math.min(1e6, Math.sqrt(d[x])) * G; }
+    return out; }
+  function blur(f, W, H, times) { var t = new Float32Array(W * H), x, y, i;
+    for (var n = 0; n < (times || 1); n++) {
+      for (y = 0; y < H; y++) for (x = 0; x < W; x++) { i = y * W + x; t[i] = (f[y * W + (x > 0 ? x - 1 : x)] + f[i] + f[y * W + (x < W - 1 ? x + 1 : x)]) / 3; }
+      for (y = 0; y < H; y++) for (x = 0; x < W; x++) { i = y * W + x; f[i] = (t[(y > 0 ? y - 1 : y) * W + x] + t[i] + t[(y < H - 1 ? y + 1 : y) * W + x]) / 3; } }
+    return f; }
+  // even-odd fill of rings (grid coordinates) into buf
+  function fillRings(buf, W, H, rings, val) { var y0 = H, y1 = 0, r, i, p;
+    for (r = 0; r < rings.length; r++) for (i = 0; i < rings[r].length; i++) { p = rings[r][i][1]; if (p < y0) y0 = p; if (p > y1) y1 = p; }
+    y0 = Math.max(0, Math.floor(y0)); y1 = Math.min(H - 1, Math.ceil(y1));
+    for (var y = y0; y <= y1; y++) { var yc = y + 0.5, xs = [];
+      for (r = 0; r < rings.length; r++) { var R = rings[r], n = R.length;
+        for (i = 0; i < n; i++) { var a = R[i], b = R[(i + 1) % n]; if ((a[1] <= yc) !== (b[1] <= yc)) xs.push(a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } }
+      xs.sort(function (u, w) { return u - w; });
+      for (i = 0; i + 1 < xs.length; i += 2) { var xa = Math.max(0, Math.ceil(xs[i] - 0.5)), xb = Math.min(W - 1, Math.ceil(xs[i + 1] - 0.5) - 1); for (var x = xa; x <= xb; x++) buf[y * W + x] = val; } } }
+  // every cell within r (grid units) of the segment a-b
+  function stampSeg(buf, W, H, a, b, r, val) { var x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + r)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + r));
+    var dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, r2 = r * r;
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = Math.max(0, Math.min(1, (px * dx + py * dy) / L2)), ex = px - t * dx, ey = py - t * dy; if (ex * ex + ey * ey <= r2) buf[y * W + x] = val; } }
+
+  /* A contour pushed up. f holds values at cell centres of a w x h window whose cell (0,0) has its centre at
+     (x0, y0); "inside" is f >= 0. Writes the top at zTop into out[cap] and, with zBot < zTop, the sides into
+     out[wall]. Whole squares of a row are joined into one strip. Returns the area of the top (m2). */
+  function raise(out, f, w, h, x0, y0, zTop, zBot, cap, wall) { var C = out[cap] || (out[cap] = []), Wl = wall ? (out[wall] || (out[wall] = [])) : null, area = 0, P = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], cut = [[0, 0], [0, 0], [0, 0], [0, 0]];
+    var ox = [0, 1, 1, 0], oy = [0, 0, 1, 1];
+    for (var j = 0; j < h - 1; j++) { var run = -1;
+      for (var i = 0; i < w; i++) { var full = false, v0, v1, v2, v3;
+        if (i < w - 1) { v0 = f[j * w + i]; v1 = f[j * w + i + 1]; v2 = f[(j + 1) * w + i + 1]; v3 = f[(j + 1) * w + i]; full = v0 >= 0 && v1 >= 0 && v2 >= 0 && v3 >= 0; }
+        if (full) { if (run < 0) run = i; continue; }
+        if (run >= 0) { var xa = x0 + run * G, xb = x0 + i * G, ya = y0 + j * G, yb = ya + G; C.push(xa, ya, zTop, xb, ya, zTop, xb, yb, zTop, xa, ya, zTop, xb, yb, zTop, xa, yb, zTop); area += (xb - xa) * G; run = -1; }
+        if (i >= w - 1) break;
+        if (!(v0 >= 0 || v1 >= 0 || v2 >= 0 || v3 >= 0)) continue;
+        var vv = [v0, v1, v2, v3], n = 0, nc = 0;
+        for (var k = 0; k < 4; k++) { var a = vv[k], b = vv[(k + 1) % 4], ax = x0 + (i + ox[k]) * G, ay = y0 + (j + oy[k]) * G;
+          if (a >= 0) { P[n][0] = ax; P[n][1] = ay; n++; }
+          if ((a >= 0) !== (b >= 0)) { var t = a / (a - b), bx = x0 + (i + ox[(k + 1) % 4]) * G, by = y0 + (j + oy[(k + 1) % 4]) * G; P[n][0] = ax + t * (bx - ax); P[n][1] = ay + t * (by - ay); cut[nc][0] = P[n][0]; cut[nc][1] = P[n][1]; nc++; n++; } }
+        for (k = 1; k < n - 1; k++) { C.push(P[0][0], P[0][1], zTop, P[k][0], P[k][1], zTop, P[k + 1][0], P[k + 1][1], zTop); area += Math.abs((P[k][0] - P[0][0]) * (P[k + 1][1] - P[0][1]) - (P[k + 1][0] - P[0][0]) * (P[k][1] - P[0][1])) / 2; }
+        if (Wl && zBot < zTop) for (k = 0; k + 1 < nc; k += 2) { var p = cut[k], q = cut[k + 1]; Wl.push(p[0], p[1], zBot, q[0], q[1], zBot, q[0], q[1], zTop, p[0], p[1], zBot, q[0], q[1], zTop, p[0], p[1], zTop); } } }
+    return area; }
+  // a drum: an ellipse lofted from z0 to h, narrowing a little, its top cut on a slope toward (tx, ty)
+  function drum(out, layer, cx, cy, ra, rb, rot, z0, h, taper, tx, ty, crown) { var A = out[layer] || (out[layer] = []), n = 36, m = 4, prev = null, c = Math.cos(rot), s = Math.sin(rot), tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    for (var k = 0; k <= m; k++) { var t = k / m, sc = 1 - (1 - taper) * Math.pow(t, 1.8), ring = [];
+      for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2, ex = Math.cos(a) * ra * sc, ey = Math.sin(a) * rb * sc, x = ex * c - ey * s, y = ex * s + ey * c, z = z0 + (h - z0) * t;
+        if (k === m) z += (x * tx + y * ty) / Math.max(ra, rb) * 0.012 * h * crown; ring.push([cx + x, cy + y, z]); }
+      if (prev) for (i = 0; i < n; i++) { var j = (i + 1) % n, p = prev[i], q = prev[j], r = ring[j], u = ring[i]; A.push(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2], p[0], p[1], p[2], r[0], r[1], r[2], u[0], u[1], u[2]); }
+      prev = ring; }
+    var zc = 0; for (i = 0; i < n; i++) zc += prev[i][2] / n;
+    for (i = 0; i < n; i++) { p = prev[i]; q = prev[(i + 1) % n]; A.push(cx, cy, zc, p[0], p[1], p[2], q[0], q[1], q[2]); } }
+  function bez(p, c1, c2, q, n) { var o = []; for (var i = 0; i < n; i++) { var t = i / (n - 1), u = 1 - t; o.push([u * u * u * p[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * q[0], u * u * u * p[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * q[1]]); } return o; }
+  /* a sky bridge: a ribbon between two towers, bowed in plan, cambered, wider and deeper where it leaves a tower;
+     its underside never comes below `clear`. Returns the lowest underside. */
+  function bridge(out, layer, p, q, zTop, w, dep, bulge, camber, clear) { var A = out[layer] || (out[layer] = []), dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy); if (L < 1) return Infinity;
+    var nx = -dy / L, ny = dx / L, pts = bez(p, [p[0] + dx * 0.33 + nx * bulge * L, p[1] + dy * 0.33 + ny * bulge * L], [p[0] + dx * 0.66 + nx * bulge * L, p[1] + dy * 0.66 + ny * bulge * L], q, 24), S = [], low = Infinity;
+    for (var i = 0; i < pts.length; i++) { var t = i / (pts.length - 1), a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = -(b[1] - a[1]) / tl, uy = (b[0] - a[0]) / tl,
+        e = Math.pow(Math.abs(2 * t - 1), 3), hw = w * (1 + 2 * e) / 2, zt = zTop + camber * Math.sin(Math.PI * t), zb = Math.max(clear, zt - dep * (1 + 1.3 * e)); if (zb < low) low = zb;
+      S.push([pts[i][0] + ux * hw, pts[i][1] + uy * hw, pts[i][0] - ux * hw, pts[i][1] - uy * hw, zt, zb]); }
+    function quad(a, b, c, d) { A.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]); }
+    for (i = 0; i + 1 < S.length; i++) { var s = S[i], u = S[i + 1];
+      quad([s[0], s[1], s[4]], [s[2], s[3], s[4]], [u[2], u[3], u[4]], [u[0], u[1], u[4]]); quad([s[0], s[1], s[5]], [s[0], s[1], s[4]], [u[0], u[1], u[4]], [u[0], u[1], u[5]]);
+      quad([s[2], s[3], s[4]], [s[2], s[3], s[5]], [u[2], u[3], u[5]], [u[2], u[3], u[4]]); quad([s[2], s[3], s[5]], [s[0], s[1], s[5]], [u[0], u[1], u[5]], [u[2], u[3], u[5]]); }
+    return low; }
+  // minimum spanning forest: edges [i, j, weight]
+  function forest(n, edges) { var par = []; for (var i = 0; i < n; i++) par.push(i); function find(a) { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }
+    return edges.slice().sort(function (a, b) { return a[2] - b[2]; }).filter(function (e) { var a = find(e[0]), b = find(e[1]); if (a === b) return false; par[a] = b; return true; }); }
+
+  // ---- the grid of a site -----------------------------------------------------------------------------------
+  function base(snap, F) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    snap.pieces.forEach(function (pc) { pc.outer.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }); });
+    var pad = 24, ox = Math.floor(x0 - pad), oy = Math.floor(y0 - pad), W = Math.ceil((x1 + pad - ox) / G), H = Math.ceil((y1 + pad - oy) / G), N = W * H;
+    function g(p) { return [(p[0] - ox) / G, (p[1] - oy) / G]; }
+    var site = new Uint8Array(N), water = new Uint8Array(N), road = new Uint8Array(N), mainL = new Uint8Array(N), thruL = new Uint8Array(N), room = new Int16Array(N).fill(-1), i, k;
+    snap.pieces.forEach(function (pc) { fillRings(site, W, H, [pc.outer.map(g)].concat((pc.holes || []).map(function (h) { return h.map(g); })), 1); });
+    (snap.water || []).forEach(function (w) { var rings = typeof w[0][0] === 'number' ? [w] : w; fillRings(water, W, H, rings.map(function (r) { return r.map(g); }), 1); });
+    (snap.roads || []).forEach(function (r) { var pts = (r.pts || []).map(g), rad = ((r.width || 6) / 2 + 1.5) / G, line = r.grade === 'main' ? mainL : r.grade === 'through' ? thruL : null;
+      for (var s = 0; s + 1 < pts.length; s++) { stampSeg(road, W, H, pts[s], pts[s + 1], rad, 1); if (line) stampSeg(line, W, H, pts[s], pts[s + 1], 0.8, 1); } });
+    var tmp = new Uint8Array(N), rooms = [];
+    F.cellPolys.forEach(function (cp, ci) { tmp.fill(0); fillRings(tmp, W, H, [cp.poly.map(g)], 1); var n = 0; for (i = 0; i < N; i++) if (tmp[i] && site[i] && room[i] < 0) n++;
+      if (n * G * G <= 600) return; var id = rooms.length; rooms.push({ cell: ci, a: n * G * G, tower: false }); for (i = 0; i < N; i++) if (tmp[i] && site[i] && room[i] < 0) room[i] = id; });
+    var deck = new Uint8Array(N); for (i = 0; i < N; i++) deck[i] = site[i] && room[i] < 0 ? 1 : 0;
+    var towers = (F.towers || []).map(function (t) { return [t[0], t[1]]; });
+    towers.forEach(function (t) { var c = g(t), r = 42 / G; for (var y = Math.max(0, Math.floor(c[1] - r)); y <= Math.min(H - 1, c[1] + r); y++) for (var x = Math.max(0, Math.floor(c[0] - r)); x <= Math.min(W - 1, c[0] + r); x++) { var id = room[y * W + x]; if (id >= 0 && Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) <= r) rooms[id].tower = true; } });
+    var dWater = edt(water, W, H), dDeck = edt(deck, W, H), dMain = edt(mainL, W, H), dThru = edt(thruL, W, H);
+    function dTower(x, y) { var d = Infinity; for (var t = 0; t < towers.length; t++) d = Math.min(d, Math.hypot(x - towers[t][0], y - towers[t][1])); return d; }
+    // parcels: what is left of a cell between the streets and the water
+    var label = new Int32Array(N).fill(-1), parcels = [], stack = new Int32Array(N);
+    for (var s0 = 0; s0 < N; s0++) { if (label[s0] !== -1 || room[s0] < 0 || road[s0] || water[s0] || rooms[room[s0]].tower) continue;
+      var rid = room[s0], id = parcels.length, cells = [], top = 0; stack[top++] = s0; label[s0] = id;
+      while (top) { var c = stack[--top]; cells.push(c); var cx = c % W, cy = (c / W) | 0, nb = [cx > 0 ? c - 1 : -1, cx < W - 1 ? c + 1 : -1, cy > 0 ? c - W : -1, cy < H - 1 ? c + W : -1];
+        for (k = 0; k < 4; k++) { var m = nb[k]; if (m >= 0 && label[m] === -1 && room[m] === rid && !road[m] && !water[m]) { label[m] = id; stack[top++] = m; } } }
+      if (cells.length * G * G <= 400) { for (k = 0; k < cells.length; k++) label[cells[k]] = -2; continue; }
+      var sx = 0, sy = 0, bx0 = W, by0 = H, bx1 = 0, by1 = 0, mw = Infinity, mm = Infinity, mt = Infinity;
+      for (k = 0; k < cells.length; k++) { c = cells[k]; cx = c % W; cy = (c / W) | 0; sx += cx; sy += cy; if (cx < bx0) bx0 = cx; if (cx > bx1) bx1 = cx; if (cy < by0) by0 = cy; if (cy > by1) by1 = cy; if (dWater[c] < mw) mw = dWater[c]; if (dMain[c] < mm) mm = dMain[c]; if (dThru[c] < mt) mt = dThru[c]; }
+      sx /= cells.length; sy /= cells.length; var best = cells[0], bd = Infinity; for (k = 0; k < cells.length; k++) { c = cells[k]; var dd = Math.hypot(c % W - sx, ((c / W) | 0) - sy); if (dd < bd) { bd = dd; best = c; } }
+      var px = ox + (best % W + 0.5) * G, py = oy + (((best / W) | 0) + 0.5) * G;
+      parcels.push({ id: id, room: rid, cells: Int32Array.from(cells), a: cells.length * G * G, x: px, y: py, dT: dTower(px, py), dW: Math.max(0, mw - G / 2), dMain: Math.max(0, mm - G / 2), dThru: Math.max(0, mt - G / 2), box: [bx0, by0, bx1, by1] }); }
+    for (i = 0; i < N; i++) if (label[i] === -2) label[i] = -1;
+    // neighbours: two parcels both within 8 m of one cell between them
+    var near = parcels.map(function () { return new Set(); }), R = 4, seen = [];
+    for (var y = R; y < H - R; y++) for (var x = R; x < W - R; x++) { i = y * W + x; if (label[i] >= 0 || !site[i]) continue; seen.length = 0;
+      for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) { var l = label[i + dy * W + dx]; if (l >= 0 && seen.indexOf(l) < 0) seen.push(l); }
+      for (var a = 0; a < seen.length; a++) for (var b = a + 1; b < seen.length; b++) { near[seen[a]].add(seen[b]); near[seen[b]].add(seen[a]); } }
+    // the walkway graph: how much passes through each node (betweenness), weighted by length
+    var P = F.nodeP.map(function (p) { return [p[0], p[1]]; }), adj = P.map(function () { return []; });
+    F.edges.forEach(function (e) { var w = Math.hypot(P[e.a][0] - P[e.b][0], P[e.a][1] - P[e.b][1]); adj[e.a].push([e.b, w]); adj[e.b].push([e.a, w]); });
+    var bc = new Float64Array(P.length);
+    for (var s = 0; s < P.length; s++) { var dist = new Float64Array(P.length).fill(Infinity), sig = new Float64Array(P.length), pred = P.map(function () { return []; }), order = [], done = new Uint8Array(P.length); dist[s] = 0; sig[s] = 1;
+      for (;;) { var u = -1, du = Infinity; for (k = 0; k < P.length; k++) if (!done[k] && dist[k] < du) { du = dist[k]; u = k; } if (u < 0) break; done[u] = 1; order.push(u);
+        adj[u].forEach(function (e) { var nd = du + e[1]; if (nd < dist[e[0]] - 1e-9) { dist[e[0]] = nd; sig[e[0]] = sig[u]; pred[e[0]] = [u]; } else if (Math.abs(nd - dist[e[0]]) <= 1e-9) { sig[e[0]] += sig[u]; pred[e[0]].push(u); } }); }
+      var del = new Float64Array(P.length); for (k = order.length - 1; k >= 0; k--) { var wn = order[k]; pred[wn].forEach(function (v) { del[v] += sig[v] / sig[wn] * (1 + del[wn]); }); if (wn !== s) bc[wn] += del[wn]; } }
+    var bmax = 0; for (k = 0; k < P.length; k++) if (bc[k] > bmax) bmax = bc[k];
+    var nodes = P.map(function (p, k) { var c = g(p), ix = Math.floor(c[0]), iy = Math.floor(c[1]); if (ix < 0 || iy < 0 || ix >= W || iy >= H || !site[iy * W + ix]) return null;
+      var acc = dMain[iy * W + ix] < 70 ? 1 : dThru[iy * W + ix] < 45 ? 0.6 : 0.25, r = 150 / G, n = 0, on = 0;
+      for (var y = Math.max(0, Math.floor(iy - r)); y <= Math.min(H - 1, iy + r); y++) for (var x = Math.max(0, Math.floor(ix - r)); x <= Math.min(W - 1, ix + r); x++) if (Math.hypot(x - ix, y - iy) <= r) { n++; if (label[y * W + x] >= 0) on++; }
+      return { k: k, p: p, bc: bmax ? bc[k] / bmax : 0, acc: acc, land: n ? on / n : 0 }; }).filter(Boolean);
+    var siteA = 0; for (i = 0; i < N; i++) siteA += site[i]; siteA *= G * G;
+    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
+      dWater: dWater, dDeck: dDeck, siteA: siteA, landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
+
+  // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
+  function sdOf(B, p) { if (B.sd[p.id]) return B.sd[p.id]; var pad = 10, i0 = Math.max(0, p.box[0] - pad), j0 = Math.max(0, p.box[1] - pad), i1 = Math.min(B.W - 1, p.box[2] + pad), j1 = Math.min(B.H - 1, p.box[3] + pad), w = i1 - i0 + 1, h = j1 - j0 + 1, m = new Uint8Array(w * h), o = new Uint8Array(w * h), k;
+    for (k = 0; k < p.cells.length; k++) { var c = p.cells[k]; m[(((c / B.W) | 0) - j0) * w + (c % B.W - i0)] = 1; } for (k = 0; k < w * h; k++) o[k] = m[k] ? 0 : 1;
+    var din = edt(o, w, h), dout = edt(m, w, h), f = new Float32Array(w * h), mx = 0, am = 0; for (k = 0; k < w * h; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, w, h, 2);
+    for (k = 0; k < w * h; k++) if (f[k] > mx) { mx = f[k]; am = k; }
+    return (B.sd[p.id] = { f: f, w: w, h: h, i0: i0, j0: j0, x0: B.ox + (i0 + 0.5) * G, y0: B.oy + (j0 + 0.5) * G, max: mx, ax: B.ox + (i0 + am % w + 0.5) * G, ay: B.oy + (j0 + ((am / w) | 0) + 0.5) * G }); }
+  function samp(S, x, y) { var u = (x - S.x0) / G, v = (y - S.y0) / G, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= S.w - 1 || j >= S.h - 1) return -50; var a = u - i, b = v - j, k = j * S.w + i;
+    return (S.f[k] * (1 - a) + S.f[k + 1] * a) * (1 - b) + (S.f[k + S.w] * (1 - a) + S.f[k + S.w + 1] * a) * b; }
+
+  // ---- step 1: uses ------------------------------------------------------------------------------------------
+  function zone(B, Zin) { var Z = merge(DEF.zone, Zin), U = B.parcels;
+    function farmAt(d) { return d <= 600 ? Z.farmNear + (Z.farm600 - Z.farmNear) * d / 600 : Math.min(Z.farmMax, Z.farm600 + (Z.farmMax - Z.farm600) * (d - 600) / 500); }
+    var sc = B.nodes.map(function (n) { return { n: n, s: (0.3 + 0.7 * Math.sqrt(n.bc)) * (0.5 + 0.5 * n.acc) * Math.min(1, n.land / 0.45) }; }).sort(function (a, b) { return b.s - a.s; }), smax = sc.length ? sc[0].s : 0;
+    var cent = B.towers.map(function (t) { return { p: t, tower: true }; });
+    for (var i = 0; i < sc.length && sc[i].s >= Z.cutoff * smax; i++) { var p = sc[i].n.p; if (cent.every(function (c) { return Math.hypot(p[0] - c.p[0], p[1] - c.p[1]) > Z.spacing; })) cent.push({ p: p, tower: false, score: sc[i].s }); }
+    var z = new Array(U.length).fill(null), own = new Int32Array(U.length), dC = new Float32Array(U.length);
+    U.forEach(function (u, k) { var b = 0, bd = Infinity; cent.forEach(function (c, ci) { var d = Math.hypot(u.x - c.p[0], u.y - c.p[1]); if (d < bd) { bd = d; b = ci; } }); own[k] = b;
+      var c = cent[b].p, m = Infinity; for (var q = 0; q < u.cells.length; q += 3) { var id = u.cells[q], d = Math.hypot(B.ox + (id % B.W + 0.5) * G - c[0], B.oy + (((id / B.W) | 0) + 0.5) * G - c[1]); if (d < m) m = d; } dC[k] = Math.max(0, m - G); });
+    cent.forEach(function (c, ci) { var mine = []; U.forEach(function (u, k) { if (own[k] === ci) mine.push(k); });
+      var budget = mine.reduce(function (s, k) { return s + (1 - farmAt(U[k].dT)) * U[k].a; }, 0), S = [], tot = 0; c.budget = budget;
+      mine.sort(function (a, b) { return (dC[a] + farmAt(U[a].dT) * 600) - (dC[b] + farmAt(U[b].dT) * 600); });
+      for (var q = 0; q < mine.length && tot < budget; q++) { z[mine[q]] = 'housing'; S.push(mine[q]); tot += U[mine[q]].a; }
+      var quota = { office: Z.mix.office * tot, commercial: Z.mix.commercial * tot, public: Z.mix.public * tot };
+      function fill(key, list) { var acc = 0; for (var q = 0; q < list.length; q++) { var k = list[q]; if (z[k] !== 'housing') continue; if (acc >= quota[key]) break; if (acc + U[k].a > quota[key] * 1.25 + 800) continue; z[k] = key; acc += U[k].a; } return acc; }
+      quota.public -= fill('public', S.filter(function (k) { return U[k].dW <= Z.waterD; }));
+      fill('commercial', S.filter(function (k) { return U[k].dMain < Z.mainD || U[k].dThru < Z.thruD; }).sort(function (a, b) { var ma = U[a].dMain < Z.mainD ? 0 : 1, mb = U[b].dMain < Z.mainD ? 0 : 1; return ma - mb || dC[a] - dC[b]; }));
+      fill('office', S.slice().sort(function (a, b) { return dC[a] - dC[b]; }));
+      fill('public', S.slice().sort(function (a, b) { return dC[b] - dC[a]; })); });
+    for (i = 0; i < z.length; i++) if (!z[i]) z[i] = 'farm';
+    var bands = []; for (var lo = 0; lo < 1400; lo += 200) { var ta = 0, fa = 0; U.forEach(function (u, k) { if (u.dT >= lo && u.dT < lo + 200) { ta += u.a; if (z[k] === 'farm') fa += u.a; } }); if (ta > 2e4) bands.push({ d: lo + 100, farm: fa / ta, rule: farmAt(lo + 100), a: ta }); }
+    return { z: z, own: own, dC: dC, cent: cent, bands: bands, farmAt: farmAt, shares: shares(B, z) }; }
+  function shares(B, z) { var o = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; B.parcels.forEach(function (u, k) { o[z[k]] += u.a; }); var s = {}; for (var k in o) s[k] = o[k] / B.landA; s.area = o; return s; }
+
+  // ---- step 2: parks -----------------------------------------------------------------------------------------
+  function parks(B, Zn, Kin) { var K = merge(DEF.parks, Kin), U = B.parcels, z = Zn.z.slice(), own = Zn.own, dC = Zn.dC, n = U.length, i;
+    function groups(keys) { var seen = new Uint8Array(n), out = []; for (var s = 0; s < n; s++) { if (seen[s] || keys.indexOf(z[s]) < 0) continue; var grp = [], st = [s]; seen[s] = 1; while (st.length) { var a = st.pop(); grp.push(a); B.near[a].forEach(function (b) { if (!seen[b] && keys.indexOf(z[b]) >= 0) { seen[b] = 1; st.push(b); } }); } out.push(grp); } return out; }
+    // one main park a settlement, the same area, grown from the waterside (or the largest) parcel
+    Zn.cent.forEach(function (c, ci) { var mine = []; for (var k = 0; k < n; k++) if (own[k] === ci) mine.push(k); var pub = mine.filter(function (k) { return z[k] === 'public'; }); if (!pub.length) return;
+      var q = pub.reduce(function (s, k) { return s + U[k].a; }, 0), seed = pub.slice().sort(function (a, b) { return ((U[a].dW >= 12) - (U[b].dW >= 12)) || U[b].a - U[a].a; })[0], was = {};
+      pub.forEach(function (k) { z[k] = 'housing'; }); z[seed] = 'public'; var park = [seed], tot = U[seed].a;
+      while (tot < q) { var cand = mine.filter(function (k) { return (z[k] === 'housing' || z[k] === 'farm') && park.some(function (p) { return B.near[p].has(k); }); }), hs = cand.filter(function (k) { return z[k] === 'housing'; }); if (hs.length) cand = hs; if (!cand.length) break;
+        var u = cand.sort(function (a, b) { return ((U[a].dW >= 12) - (U[b].dW >= 12)) || U[a].a - U[b].a; })[0]; was[u] = z[u]; z[u] = 'public'; park.push(u); tot += U[u].a; }
+      var taken = park.reduce(function (s, k) { return s + (was[k] === 'farm' ? U[k].a : 0); }, 0);   // farmland taken is given back from the far housing
+      mine.filter(function (k) { return z[k] === 'housing'; }).sort(function (a, b) { return dC[b] - dC[a]; }).forEach(function (k) { if (taken > 0) { z[k] = 'farm'; taken -= U[k].a; } }); });
+    var mains = groups(['public']), links = 0;
+    function pts(grp, cap) { var o = []; grp.forEach(function (k) { var c = U[k].cells, st = Math.max(1, Math.floor(c.length / Math.max(4, Math.floor(cap / grp.length)))); for (var q = 0; q < c.length; q += st) o.push([B.ox + (c[q] % B.W + 0.5) * G, B.oy + (((c[q] / B.W) | 0) + 0.5) * G]); }); return o; }
+    function gap(A, Bp) { var m = Infinity; for (var a = 0; a < A.length; a++) for (var b = 0; b < Bp.length; b++) { var d = Math.hypot(A[a][0] - Bp[b][0], A[a][1] - Bp[b][1]); if (d < m) m = d; } return m; }
+    if (K.linkOn && mains.length > 1) { var MP = mains.map(function (g) { return pts(g, 160); }), pairs = {};
+      mains.forEach(function (g, a) { var ds = []; mains.forEach(function (h, b) { if (b !== a) ds.push([gap(MP[a], MP[b]), b]); }); ds.sort(function (x, y) { return x[0] - y[0]; }).slice(0, 2).forEach(function (d) { if (d[0] < K.link) pairs[Math.min(a, d[1]) + '-' + Math.max(a, d[1])] = 1; }); });
+      var cost = function (k) { return z[k] === 'public' ? 0.1 : z[k] === 'farm' || z[k] === 'agripark' ? 1 : 25; }, built = function (k) { return z[k] === 'housing' || z[k] === 'office' || z[k] === 'commercial'; };
+      Object.keys(pairs).forEach(function (key) { var ab = key.split('-').map(Number), big = function (g) { return g.slice().sort(function (a, b) { return U[b].a - U[a].a; })[0]; }, s = big(mains[ab[0]]), t = big(mains[ab[1]]);
+        var dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n); dist[s] = 0;
+        for (;;) { var u = -1, du = Infinity; for (var k = 0; k < n; k++) if (!done[k] && dist[k] < du) { du = dist[k]; u = k; } if (u < 0 || u === t) break; done[u] = 1;
+          B.near[u].forEach(function (v) { var w = Math.hypot(U[u].x - U[v].x, U[u].y - U[v].y) * (cost(u) + cost(v)) / 2; if (du + w < dist[v]) { dist[v] = du + w; prev[v] = u; } }); }
+        if (!isFinite(dist[t])) return; var path = []; for (var k2 = t; k2 >= 0; k2 = prev[k2]) path.push(k2);
+        if (path.filter(built).length > 1) return;                                        // no demolition: a link that would cross more than one built parcel is left out
+        links++; path.forEach(function (k) { if (z[k] === 'farm') z[k] = 'agripark'; }); }); }
+    var pk = groups(['public']), areas = pk.map(function (g) { return g.reduce(function (s, k) { return s + U[k].a; }, 0); }), bigPts = []; pk.forEach(function (g, gi) { if (areas[gi] >= K.pocket) bigPts = bigPts.concat(pts(g, 120)); });
+    var bu = 0, cov = 0; U.forEach(function (u, k) { if (z[k] !== 'housing' && z[k] !== 'office' && z[k] !== 'commercial') return; bu += u.a; if (gap([[u.x, u.y]], bigPts) < K.reach + Math.sqrt(u.a) / 2) cov += u.a; });
+    var net = groups(['public', 'agripark']).filter(function (g) { return g.some(function (k) { return z[k] === 'public'; }); }).length;
+    return { z: z, own: own, dC: dC, cent: Zn.cent, farmAt: Zn.farmAt, bands: Zn.bands, shares: shares(B, z),
+      park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh; }).length,
+        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, areas: areas } }; }
+
+  // ---- what is drawn under the masses ----------------------------------------------------------------------------
+  // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
+  function context(B, Min) { var M = merge(DEF.mass, Min), W = B.W, H = B.H, N = W * H, out = {}, k;
+    function whole(mask, zTop, zBot, cap, wall) { var o = new Uint8Array(N), f = new Float32Array(N); for (k = 0; k < N; k++) o[k] = mask[k] ? 0 : 1; var din = edt(o, W, H), dout = edt(mask, W, H); for (k = 0; k < N; k++) f[k] = mask[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, zTop, zBot, cap, wall); }
+    var dS = edt(B.site, W, H), wat = new Uint8Array(N); for (k = 0; k < N; k++) wat[k] = B.water[k] && dS[k] < 30 ? 1 : 0;   // the water inside the site and just beyond its edge
+    whole(B.site, -0.3, -0.3, 'ground'); whole(wat, 0.05, 0.05, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
+    B.towers.forEach(function (t) { drum(out, 'ptower', t[0], t[1], 22, 22, 0, 0, 178, 0.35, 0, 1, 0); });
+    var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
+  // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
+  function ground(B, z) { var out = {}; B.parcels.forEach(function (u, ui) { var S = sdOf(B, u); raise(out, S.f, S.w, S.h, S.x0, S.y0, 0.03, 0, 'g_' + z[ui]); });
+    var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
+
+  // ---- steps 3-4: masses, bridges, meeting the structure -------------------------------------------------------
+  function massing(B, Pk, Min) { var M = merge(DEF.mass, Min), U = B.parcels, z = Pk.z, cent = Pk.cent, W = B.W, H = B.H, N = W * H, out = {}, R = rng(M.seed), i, k;
+    var st = { office: 0, housing: 0, commercial: 0, bridgeOffice: 0, bridgeHousing: 0, walkLinks: 0, hOffice: 0, hHousing: 0, hHousingMin: Infinity, hShop: 0, lowBridge: Infinity, walkA: 0 };
+    var gfa = cent.map(function () { return { office: 0, housing: 0, commercial: 0 }; }), towersO = [], towersH = [], spans = [];
+    function field(x, y) { var m = 0; for (var c = 0; c < cent.length; c++) { var d = Math.hypot(x - cent[c].p[0], y - cent[c].p[1]), v = (cent[c].tower ? 1 : 0.75) * Math.exp(-(d / M.sigma) * (d / M.sigma)); if (v > m) m = v; } return m; }
+    function gi(x, y) { var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G); return ix < 0 || iy < 0 || ix >= W || iy >= H ? -1 : iy * W + ix; }
+    var tmpF = null;
+    function win(S, fn) { if (!tmpF || tmpF.length < S.w * S.h) tmpF = new Float32Array(S.w * S.h); for (var j = 0; j < S.h; j++) for (var q = 0; q < S.w; q++) tmpF[j * S.w + q] = fn(S.x0 + q * G, S.y0 + j * G, j * S.w + q, (S.j0 + j) * W + S.i0 + q); return tmpF; }
+    function deckOut(g) { return B.deck[g] ? -1 : B.dDeck[g] - G / 2; }
+    function meet(S, v, k, g) { if (!M.meet) return v; return Math.min(Math.max(v, Math.min(M.apron + S.f[k], M.apron - B.dDeck[g])), deckOut(g)); }   // the strip toward the deck, up to its edge
+    // commercial: terraces stepping back toward the centre, green roofs on the upper two, a court in the large ones
+    U.forEach(function (u, ui) { if (z[ui] !== 'commercial') return; var S = sdOf(B, u), c = cent[Pk.own[ui]].p, dx = c[0] - u.x, dy = c[1] - u.y, dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      var wid = S.max, n = Math.max(2, Math.min(6, Math.round(2 + 4 * field(u.x, u.y) + u.a / 2500))), step = Math.max(3, Math.min(7, wid * 0.9 / n)), sh = step * 0.75, made = 0, top = 0;
+      for (var t = 0; t < n; t++) { var f = win(S, function (x, y, k, g) { var v = Math.min(samp(S, x - dx * sh * t, y - dy * sh * t) - (3 + t * step), S.f[k] - 3);
+          if (u.a > 2200 && t < Math.max(1, n - 2)) v = Math.min(v, -(samp(S, x + dx * wid * 0.25, y + dy * wid * 0.25) - wid * 0.62 + 2.5 * t));
+          return t === 0 ? meet(S, v, k, g) : v; });
+        var zt = M.deckZ + t * M.floorShop, a = raise(out, f, S.w, S.h, S.x0, S.y0, zt, t ? zt - M.floorShop : 0, t > 0 && t >= n - 2 ? 'roof' : 'commercialTop', 'commercial'); if (a < 120) break; made++; top = zt; gfa[Pk.own[ui]].commercial += a * (t ? 1 : 1.5); }
+      if (made) { st.commercial++; if (top > st.hShop) st.hShop = top; } });
+    // office: three terraces at the structure's three levels, then one to three drums, the tallest nearest the centre
+    U.forEach(function (u, ui) { if (z[ui] !== 'office') return; var S = sdOf(B, u), wid = S.max, c = cent[Pk.own[ui]].p, lv = [M.deckZ, (M.deckZ + M.deckTop) / 2, M.deckTop], offs = [0, Math.min(6, wid * 0.18), Math.min(12, wid * 0.36)], ok = 0;
+      for (var t = 0; t < 3; t++) { var f = win(S, function (x, y, k, g) { var v = S.f[k] - 4 - offs[t]; return t === 0 ? meet(S, v, k, g) : v; }), a = raise(out, f, S.w, S.h, S.x0, S.y0, lv[t], t ? lv[t - 1] : 0, t === 2 ? 'roof' : 'officeTop', 'office'); if (a < 150) break; ok++; gfa[Pk.own[ui]].office += a * (t ? 1 : 1.5); }
+      if (ok < 3 || wid < 12) return;
+      var sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, m = u.cells.length; for (k = 0; k < m; k++) { var cx = u.cells[k] % W, cy = (u.cells[k] / W) | 0; sx += cx; sy += cy; } sx /= m; sy /= m;
+      for (k = 0; k < m; k++) { cx = u.cells[k] % W - sx; cy = ((u.cells[k] / W) | 0) - sy; sxx += cx * cx; sxy += cx * cy; syy += cy * cy; }
+      var th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ax = Math.cos(th), ay = Math.sin(th), lo = Infinity, hi = -Infinity; for (k = 0; k < m; k += 5) { var pr = (u.cells[k] % W - sx) * ax + (((u.cells[k] / W) | 0) - sy) * ay; if (pr < lo) lo = pr; if (pr > hi) hi = pr; }
+      var L = (hi - lo) * G, ox = B.ox + (sx + 0.5) * G, oy = B.oy + (sy + 0.5) * G, n = u.a < 3600 ? 1 : u.a < 6000 ? 2 : 3, lay = [[[0, 0]], [[-0.24, 1], [0.24, -1]], [[-0.3, 1], [0, -1.4], [0.3, 1]]][n - 1];
+      var pos = lay.map(function (l) { return [ox + ax * L * l[0] - ay * wid * 0.12 * l[1], oy + ay * L * l[0] + ax * wid * 0.12 * l[1]]; }).sort(function (a, b) { return Math.hypot(a[0] - c[0], a[1] - c[1]) - Math.hypot(b[0] - c[0], b[1] - c[1]); });
+      pos.forEach(function (p, t) { var rr = [17, 14.5, 12.5][t], room = samp(S, p[0], p[1]) - 4; if (room < rr * 0.8) { if (t === 0) { p = [S.ax, S.ay]; room = S.max - 4; } rr = Math.min(rr, room / 0.8); } if (rr < 8) return;
+        var h = (46 + 74 * field(p[0], p[1])) * [1, 0.74, 0.58][t]; drum(out, 'office', p[0], p[1], rr, rr * 0.86, th + t * 0.44, M.deckTop - 0.1, h, 0.93, c[0] - p[0], c[1] - p[1], 5);
+        towersO.push({ x: p[0], y: p[1], h: h, r: rr, parcel: ui, cluster: Pk.own[ui] }); st.office++; if (h > st.hOffice) st.hOffice = h; gfa[Pk.own[ui]].office += Math.PI * rr * rr * 0.86 * Math.floor((h - M.deckTop) / M.floorOffice); }); });
+    // housing: oval drums of three kinds in a garden, lower to the south
+    U.forEach(function (u, ui) { if (z[ui] !== 'housing') return; var S = sdOf(B, u), cand = [], sp = 40, row = 0;
+      for (var y = S.y0; y < S.y0 + S.h * G; y += sp * 0.87, row++) for (var x = S.x0 + (row % 2 ? sp / 2 : 0); x < S.x0 + S.w * G; x += sp) if (samp(S, x, y) >= 17) cand.push([x, y]);
+      if (!cand.length && S.max >= 13) cand.push([S.ax, S.ay]); if (!cand.length) return; cand = cand.slice(0, 7);
+      var ylo = Infinity, yhi = -Infinity; cand.forEach(function (c) { if (c[1] < ylo) ylo = c[1]; if (c[1] > yhi) yhi = c[1]; });
+      cand.forEach(function (c) { var nth = yhi - ylo < 1 ? 0.5 : (c[1] - ylo) / (yhi - ylo), h = (21.6 + 36 * field(c[0], c[1])) * (0.72 + 0.5 * nth) * (0.88 + 0.24 * R()), q = R(), kind = q < 0.4 ? 0 : q < 0.75 ? 1 : 2;
+        var ra = [9 + 2 * R(), 12 + 3 * R(), 9.5 + 2 * R()][kind], rb = ra * [0.85 + 0.15 * R(), 0.6 + 0.2 * R(), 1][kind], len = kind === 2 ? 9 + 6 * R() : 0, rot = (R() - 0.5) * 1.2, room = samp(S, c[0], c[1]);
+        if (room < ra + len + 2) { ra = Math.min(10, room - 2); rb = ra * 0.9; len = 0; kind = 0; } if (ra < 6) return;
+        h = Math.max(3, Math.round(h * [1.2, 0.8, 0.95][kind] / M.floorHousing)) * M.floorHousing;
+        drum(out, 'housing', c[0], c[1], ra + len, rb, rot, 0, h, 0.97, 0.3, -1, 5);
+        towersH.push({ x: c[0], y: c[1], h: h, ra: ra + len, rb: rb, rot: rot, parcel: ui, cluster: Pk.own[ui] }); st.housing++; if (h > st.hHousing) st.hHousing = h; if (h < st.hHousingMin) st.hHousingMin = h;
+        gfa[Pk.own[ui]].housing += Math.PI * (ra + len) * rb * Math.round(h / M.floorHousing); }); });
+    // bridges: office to office, housing to housing; the shortest set that joins each group
+    if (M.bridges) { var E = []; for (i = 0; i < towersO.length; i++) for (k = i + 1; k < towersO.length; k++) { var d = Math.hypot(towersO[i].x - towersO[k].x, towersO[i].y - towersO[k].y); if (d < M.officeSpan) E.push([i, k, d]); }
+      forest(towersO.length, E).forEach(function (e, n) { var a = towersO[e[0]], b = towersO[e[1]], zt = Math.max(M.clear + 8, [0.6, 0.42, 0.5][n % 3] * Math.min(a.h, b.h) * 0.86), low = bridge(out, 'bridgeOffice', [a.x, a.y], [b.x, b.y], zt, 7, 4.3, 0.12, 2.5, M.clear);
+        st.bridgeOffice++; if (low < st.lowBridge) st.lowBridge = low; spans.push({ use: 'office', a: [a.x, a.y], b: [b.x, b.y], z: zt }); }); }
+    var E2 = []; for (i = 0; i < towersH.length; i++) for (k = i + 1; k < towersH.length; k++) { d = Math.hypot(towersH[i].x - towersH[k].x, towersH[i].y - towersH[k].y); if (d < M.housingSpan) E2.push([i, k, d * (towersH[i].parcel === towersH[k].parcel ? 1 : 1.6)]); }
+    var HF = forest(towersH.length, E2);
+    // the walkway branches out: a collar round each housing tower, a branch to the nearest edge of the deck, the towers of one parcel joined
+    var topM = new Uint8Array(N), hp = new Uint8Array(N);
+    U.forEach(function (u, ui) { if (z[ui] === 'housing') for (var q = 0; q < u.cells.length; q++) hp[u.cells[q]] = 1; });
+    function disc(x, y, r) { var cx = (x - B.ox) / G, cy = (y - B.oy) / G, rr = r / G; for (var yy = Math.max(0, Math.floor(cy - rr)); yy <= Math.min(H - 1, cy + rr); yy++) for (var xx = Math.max(0, Math.floor(cx - rr)); xx <= Math.min(W - 1, cx + rr); xx++) if (Math.hypot(xx + 0.5 - cx, yy + 0.5 - cy) <= rr) topM[yy * W + xx] = 1; }
+    function ribbon(p, q, w0, w1, bulge) { var dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy); if (L < 0.5) return; var nx = -dy / L, ny = dx / L, pts = bez(p, [p[0] + dx * 0.35 + nx * bulge * L, p[1] + dy * 0.35 + ny * bulge * L], [p[0] + dx * 0.65 + nx * bulge * L, p[1] + dy * 0.65 + ny * bulge * L], q, Math.max(8, Math.ceil(L / 3)));
+      pts.forEach(function (pt, n) { disc(pt[0], pt[1], (w0 + (w1 - w0) * n / (pts.length - 1)) / 2); }); }
+    towersH.forEach(function (t, n) { var c = Math.cos(t.rot), s = Math.sin(t.rot); for (var a = -1; a <= 1; a += 0.5) disc(t.x + c * (t.ra - t.rb) * a, t.y + s * (t.ra - t.rb) * a, t.rb + 5);
+      var g0 = gi(t.x, t.y), best = -1, bd = 90 / G, cx = g0 % W, cy = (g0 / W) | 0, rr = Math.ceil(bd); if (g0 < 0) return;
+      for (var yy = Math.max(0, cy - rr); yy <= Math.min(H - 1, cy + rr); yy++) for (var xx = Math.max(0, cx - rr); xx <= Math.min(W - 1, cx + rr); xx++) if (B.deck[yy * W + xx]) { var dd = Math.hypot(xx - cx, yy - cy); if (dd < bd) { bd = dd; best = yy * W + xx; } }
+      if (best >= 0 && bd * G > 1) { var qx = B.ox + (best % W + 0.5) * G, qy = B.oy + (((best / W) | 0) + 0.5) * G, vl = Math.hypot(qx - t.x, qy - t.y) || 1; ribbon([t.x, t.y], [qx + (qx - t.x) / vl * 5, qy + (qy - t.y) / vl * 5], 7, 13, 0.16 * (n % 2 ? 1 : -1)); } });
+    HF.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]]; if (a.parcel === b.parcel) { ribbon([a.x, a.y], [b.x, b.y], 6, 6, 0.18); st.walkLinks++; }
+      if (!M.bridges) return; var zt = Math.max(M.clear + 3.6, Math.round(0.62 * Math.min(a.h, b.h) / M.floorHousing) * M.floorHousing); if (Math.min(a.h, b.h) < zt + 3.6) return;
+      var low = bridge(out, 'bridgeHousing', [a.x, a.y], [b.x, b.y], zt, 5.5, 3.2, -0.14, 2, M.clear); st.bridgeHousing++; if (low < st.lowBridge) st.lowBridge = low; spans.push({ use: 'housing', a: [a.x, a.y], b: [b.x, b.y], z: zt }); });
+    if (towersH.length) { var d0 = edt(topM, W, H), dHP = edt(hp, W, H), dRoad = edt(B.road, W, H), f = new Float32Array(N);
+      if (M.meet) { for (k = 0; k < N; k++) if (!B.deck[k] && dHP[k] < M.apron && B.dDeck[k] < M.apron && d0[k] < 26) topM[k] = 1; d0 = edt(topM, W, H); }
+      blur(d0, W, H, 2);
+      for (k = 0; k < N; k++) f[k] = Math.min(1.2 - d0[k], deckOut(k)); st.walkA = raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, M.deckZ, M.deckZ - 1, 'walk', 'walk');
+      [[5.4, 5], [3.6, 11], [1.8, 18]].forEach(function (tz, n) { for (k = 0; k < N; k++) f[k] = Math.min(tz[1] - d0[k], deckOut(k), B.road[k] ? -1 : dRoad[k] - G / 2, 3 - dHP[k]); raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, tz[0], 0, 'terrace' + (n + 1), 'terrace' + (n + 1)); }); }
+    if (!isFinite(st.hHousingMin)) st.hHousingMin = 0; if (!isFinite(st.lowBridge)) st.lowBridge = 0;
+    var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]);
+    return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, params: M }; }
+
+  // ---- step 5: the clusters ----------------------------------------------------------------------------------
+  function account(B, Pk, Ms, Ain) { var A = merge(DEF.account, Ain), U = B.parcels, rows = Pk.cent.map(function (c, ci) { return { id: ci, tower: !!c.tower, p: c.p, land: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }, a: 0 }; });
+    U.forEach(function (u, k) { var r = rows[Pk.own[k]]; r.land[Pk.z[k]] += u.a; r.a += u.a; });
+    rows.forEach(function (r, ci) { var g = Ms.gfa[ci]; r.gfa = g; r.residents = Math.round(g.housing / A.m2Resident); r.jobs = Math.round(g.office / A.m2JobOffice + g.commercial / A.m2JobShop); r.farm = r.a ? (r.land.farm + r.land.agripark) / r.a : 0; r.parkPer = r.residents ? r.land.public / r.residents : 0; });
+    var T = { residents: 0, jobs: 0, office: 0, housing: 0, commercial: 0 }; rows.forEach(function (r) { T.residents += r.residents; T.jobs += r.jobs; T.office += r.gfa.office; T.housing += r.gfa.housing; T.commercial += r.gfa.commercial; });
+    T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
+    return { clusters: rows, total: T, params: A }; }
+
+  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, parks: parks, context: context, ground: ground, massing: massing, account: account, _edt: edt, _raise: raise, _forest: forest };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
+})(typeof self !== 'undefined' ? self : this);

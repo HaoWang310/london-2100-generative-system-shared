@@ -578,6 +578,132 @@
       }
     },
     {
+      "id": "cluster-studio",
+      "href": "incubator/cluster-studio/",
+      "cover": {
+        "zh": "assets/catalogue/cluster-studio-zh.webp",
+        "en": "assets/catalogue/cluster-studio.webp"
+      },
+      "status": "incubating",
+      "title": {
+        "zh": "组团工作室 · 功能、公园与体量",
+        "en": "Cluster Studio · uses, parks and masses"
+      },
+      "short": {
+        "zh": "组团工作室",
+        "en": "Cluster Studio"
+      },
+      "desc": {
+        "zh": "结构工作室之后：步道网围出的室被街道和水切成地块，按离种植塔的远近分给农业、公共空间、住宅、商业和办公；每个聚落并出一座主公园，再沿农田连成连续生产性景观；建成地块长出规划体量（只做形态，不做立面和楼板），办公与办公、住宅与住宅之间用廊桥从结构上方跨过，底层台地接到步道边。导出 JSON（英国国家网格）与 OBJ。",
+        "en": "After Structure Studio: the cells its walkways enclose are cut into parcels by the streets and the water and given to farmland, public space, housing, commerce and offices by their distance from the planting towers; each settlement gathers one main park, and the parks are joined along farmland as a continuous productive landscape; the built parcels grow planning masses (form only: no facades, no floors), offices joined to offices and housing to housing by sky bridges that pass over the structure, the lowest terraces laid up to the walkway’s edge. Exported as JSON (British National Grid) and OBJ."
+      },
+      "detail": {
+        "subtitle": "Loop City · after Structure Studio · Cluster Studio · Uses, Parks and Planning Masses",
+        "sections": [
+          {
+            "h": {
+              "zh": "研究定位",
+              "en": "Research position"
+            },
+            "lead": {
+              "zh": "结构切出的室里放什么",
+              "en": "What goes into the cells the structure cuts out"
+            },
+            "body": [
+              {
+                "p": {
+                  "zh": "结构工作室给出一张抬高的步道网和两座种植塔，网眼是一间间「室」。这一步回答室里放什么：一座以农业为主的城市，聚落长在步道网上最容易到达的节点周围，离塔越远农田越多。所有形态都在同一张 2 m 网格上用距离场算出来：内收、圆角、退台和接到结构的那一圈，是同一件事的不同等高线。",
+                  "en": "Structure Studio gives a raised net of walkways and two planting towers; the meshes of the net are cells. This step answers what goes into them: a city that is mostly farmland, its settlements growing round the nodes of the net that are easiest to reach, with more farmland the farther one goes from the towers. Every form is worked out on one 2 m grid from distance fields: an inset, a rounded corner, a terrace and the strip that meets the structure are contours of the same thing."
+                }
+              }
+            ]
+          },
+          {
+            "h": {
+              "zh": "五步",
+              "en": "Five steps"
+            },
+            "lead": {
+              "zh": "功能 → 公园 → 体量 → 廊桥 → 核算",
+              "en": "Uses → parks → masses → bridges → accounts"
+            },
+            "body": [
+              {
+                "list": [
+                  {
+                    "zh": "**功能分区**：聚落中心取经过最多、靠近主路、周围有地的节点；塔边农业 25%，600 m 处 50%，最高 70%；聚落内 住宅 44 · 公共 26 · 办公 16 · 商业 14",
+                    "en": "**Uses**: a centre is a node most routes pass, near a main street, with land round it; farmland is 25% at the towers, 50% at 600 m and 70% at most; inside a settlement housing 44 · public 26 · office 16 · commercial 14"
+                  },
+                  {
+                    "zh": "**城市公园**：每个聚落一座主公园，沿农田相连成连续生产性景观；不拆建筑",
+                    "en": "**Parks**: one main park a settlement, joined along farmland as a continuous productive landscape; nothing is demolished"
+                  },
+                  {
+                    "zh": "**建筑体量**：办公是三级台地上的筒塔，住宅是花园里的椭圆塔，商业层层退台，高度服从一张高度场",
+                    "en": "**Masses**: offices are drums on three terraces, housing is oval towers in a garden, commerce steps back in terraces; heights follow one field"
+                  },
+                  {
+                    "zh": "**廊桥与结构**：办公连办公、住宅连住宅，桥底不低于 21 m，从结构上方跨过；底层台地抬到 7.2 m 接到步道边",
+                    "en": "**Bridges and the structure**: offices to offices, housing to housing, never lower than 21 m underneath, over the structure; the lowest terrace is raised to 7.2 m and meets the walkway’s edge"
+                  },
+                  {
+                    "zh": "**组团核算**：每个组团的用地、建筑面积、居民和岗位",
+                    "en": "**Clusters**: each cluster’s land, floor space, residents and jobs"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "h": {
+              "zh": "输入与输出",
+              "en": "Inputs and outputs"
+            },
+            "lead": {
+              "zh": "读结构工作室的场地，不改它",
+              "en": "Reads Structure Studio’s site and leaves it as it is"
+            },
+            "body": [
+              {
+                "list": [
+                  {
+                    "zh": "**输入**：内置的车站 P2 范例，或结构工作室正在用的场地（只读）",
+                    "en": "**Inputs**: the built-in Station P2 example, or the site in use in Structure Studio (read only)"
+                  },
+                  {
+                    "zh": "**输出**：JSON（中心、地块用途、塔、廊桥、组团核算，EPSG:27700）、OBJ 体量模型、PNG",
+                    "en": "**Outputs**: JSON (centres, the use of each parcel, towers, bridges, the clusters’ accounts; EPSG:27700), the masses as OBJ, PNG"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "embed": {
+        "langStorageKey": "clusterStudio.uiLanguage",
+        "langButton": "#langSw button[data-language=\"{lang}\"]",
+        "hide": [
+          "#langSw"
+        ]
+      },
+      "tags": [
+        {
+          "zh": "功能分区",
+          "en": "Zoning"
+        },
+        {
+          "zh": "规划体量",
+          "en": "Planning masses"
+        },
+        {
+          "zh": "三维",
+          "en": "3D"
+        }
+      ],
+      "owner": "HaoWang310"
+    },
+    {
       "id": "special-parcel-test",
       "href": "incubator/special-parcel-test/",
       "cover": {
