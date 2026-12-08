@@ -275,3 +275,15 @@ test('v0.9.50: the engine and the page say room (室), not farm; old saved score
   assert.ok(F.grid.roomLand && !F.grid.farm && F.stats.roomA > 0 && !('farmA' in F.stats));
   const s = { farm: 7, cells: 30 }; if ('farm' in s) { if (!('room' in s)) s.room = s.farm; delete s.farm; } assert.deepEqual(s, { cells: 30, room: 7 });
 });
+
+test('v0.9.54: rebuilding the 3D view frees the old meshes on the graphics card (no leak)', () => {
+  const src = html.match(/function freeObj\(o\) \{.*\n/)[0], freeObj = new Function(src + 'return freeObj;')();
+  let geo = 0, inst = 0; const kid = (isInst) => ({ geometry: { dispose: () => geo++ }, isInstancedMesh: isInst, dispose: () => inst++ });
+  const grp = { isObject3D: true, kids: [kid(false), kid(false), kid(true)], traverse(f) { f(this); this.kids.forEach(f); } };
+  freeObj(grp); assert.equal(geo, 3, 'every geometry disposed'); assert.equal(inst, 1, 'instanced meshes disposed');
+  freeObj(null); freeObj([1, 2]); freeObj({});   /* G also holds a canvas and plain arrays: skipped */
+  const bs = html.slice(html.indexOf('function buildScene() {'), html.indexOf('G.site = new THREE.Group();'));
+  assert.ok(/scene\.remove\(G\[k\]\); freeObj\(G\[k\]\);/.test(bs), 'old groups are freed, not only removed');
+  assert.ok(/G\.roadTex\.dispose\(\)/.test(bs), 'old road texture freed');
+  assert.ok(/scene\.remove\(G\.hi\); freeObj\(G\.hi\);/.test(html), 'old highlight freed');
+});
