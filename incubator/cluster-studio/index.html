@@ -134,7 +134,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
 <script src="engine/cluster.js?v=2"></script>
-<script src="engine/site.js?v=1"></script>
+<script src="engine/site.js?v=2"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -254,7 +254,7 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   $('s3').textContent = L(`${st.office + st.housing} 座塔`, `${st.office + st.housing} towers`); $('s4').textContent = L(`${st.bridgeOffice + st.bridgeHousing} 条桥`, `${st.bridgeOffice + st.bridgeHousing} bridges`); $('s5').textContent = L(`${A.clusters.length} 个组团`, `${A.clusters.length} clusters`);
   { const s0 = SITE.stats, dk = s0.deck || {}; kv('kv0', [[L('场地', 'Site'), NAME], [L('场地面积', 'Site area'), ha(B.siteA)], [L('室', 'Cells'), B.rooms.length], [L('地块', 'Parcels'), `${B.parcels.length} · ${ha(B.landA)}`],
     [L('三层步道', 'Walkways on three levels'), `${fmt(dk.lenKm || 0, 1)} km · ${L('柱', 'columns')} ${fmt(s0.columns)}`], [L('种植塔', 'Planting towers'), `${B.towers.length} · ${fmt(s0.floors)} ${L('层楼板', 'floors')} · ${ha(s0.floorA)}`],
-    [L('塔的连接平台', 'Platforms joining the petals'), s0.linkZ.length ? s0.linkZ.map(z => fmt(z, 1)).join(' · ') + ' m' : '–'], [L('步道里的种植工厂', 'Planting factory in the walkways'), `${L('板面', 'deck')} ${ha(s0.stripA)} · ${L('托盘', 'trays')} ${ha(s0.trayA)}`],
+    [L('塔的连接平台', 'Platforms joining the petals'), s0.linkZ.length ? s0.linkZ.map(z => fmt(z, 1)).join(' · ') + ' m' : '–'], [L('步道里的种植工厂', 'Planting factory in the walkways'), `${L('板面', 'deck')} ${ha(s0.stripA)} · ${L('托盘', 'trays')} ${ha(s0.trayA)} · ${L('竖板', 'web')} ${fmt(s0.webKm, 1)} km`],
     [L('路口 · 斑马线', 'Junctions · crossings'), `${fmt(s0.junctions)} · ${fmt(s0.zebras)}`]]); }
   const order = ['farm', 'public', 'housing', 'commercial', 'office'], nm = { farm: L('农业', 'Farmland'), public: L('公共空间', 'Public space'), housing: L('住宅', 'Housing'), commercial: L('商业', 'Commerce'), office: L('办公', 'Office') };
   $('bar1').innerHTML = order.map(k => `<i style="width:${zs[k] * 100}%;background:${COL[k]}" title="${nm[k]}"></i>`).join('');

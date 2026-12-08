@@ -47,4 +47,7 @@ test('the planting factory: a strip on each deck level, trays under the flat run
   const LV = SS.deck.LV; assert.ok(st.stripA > 1e4 && st.trayA > 1e4);
   for (const z of zs(L.strip)) assert.ok(LV.slice(1).some(l => Math.abs(z - l - 0.06) < 0.01), 'a strip lies on a level: ' + z);
   for (const z of zs(L.tray)) assert.ok(LV.slice(1).some(l => z < l - 1 && z > l - 1 - 3.6), 'a tray hangs in the clear height under a level: ' + z);
+  assert.ok(st.webKm > 3 && L.web.length > 0, 'the web runs along the mid-lines');
+  const zw = zs(L.web); for (const z of zw) assert.ok(LV.slice(1).some(l => Math.abs(z - (l - 1)) < 0.01 || Math.abs(z - (l - 1 - 3.2)) < 0.01), 'the web hangs 3.2 m under a level: ' + z);
+  assert.ok(st.trayA / 8 / (st.webKm * 1000) > 3.2 && st.trayA / 8 / (st.webKm * 1000) < 3.4, 'a tray is 3.3 m wide on each side of the web, over the same length');
 });
