@@ -287,3 +287,12 @@ test('v0.9.54: rebuilding the 3D view frees the old meshes on the graphics card 
   assert.ok(/G\.roadTex\.dispose\(\)/.test(bs), 'old road texture freed');
   assert.ok(/scene\.remove\(G\.hi\); freeObj\(G\.hi\);/.test(html), 'old highlight freed');
 });
+
+test('v0.9.55: wider pull band beside a tower: the cells next to the tower along the pull are no longer over-stretched (Station P2, pull 1.5)', () => {
+  const longest = Pp => { const F_ = SS.buildStructure(site, { ...P, pull: 1.5, ...Pp }, new Set()), C = F_.towers[1], t0 = [F_.nrm[1], -F_.nrm[0]], n0 = F_.nrm; let mx = 0;
+    for (const q of F_.cellPolys) { const Q = q.poly, c = Q.reduce((s, p) => [s[0] + p[0] / Q.length, s[1] + p[1] / Q.length], [0, 0]), u = (c[0] - C[0]) * t0[0] + (c[1] - C[1]) * t0[1], v = (c[0] - C[0]) * n0[0] + (c[1] - C[1]) * n0[1];
+      if (Math.abs(u) > 120 && Math.abs(u) < 700 && Math.abs(v) < 220) { const pr = Q.map(p => p[0] * t0[0] + p[1] * t0[1]); mx = Math.max(mx, Math.max(...pr) - Math.min(...pr)); } }
+    return { mx, pinned: F_.pinned }; };
+  const now = longest({}), old = longest({ _kO: 2 });
+  assert.ok(now.pinned && now.pinned.every(Boolean), 'both towers still left out of the pull'); assert.ok(now.mx < 560, 'longest cell beside the tower ' + Math.round(now.mx) + ' m'); assert.ok(old.mx > 650, 'old narrow band: ' + Math.round(old.mx) + ' m');
+});

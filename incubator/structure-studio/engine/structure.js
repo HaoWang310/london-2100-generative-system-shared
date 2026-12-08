@@ -303,7 +303,7 @@ function buildOnce(site, P, EXCL, RX) {
   const AL = q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) * aS), mul(n0, dot(d, n0)))); }, AiL = q => { const d = sub(q, ctr); return add(ctr, add(mul(t0, dot(d, t0) / aS), mul(n0, dot(d, n0)))); };
   /* 塔所在的室不参与拉扯（v0.9.51）：只有塔所在的那个室不拉（保持圆形），紧贴着它一小圈过渡，其余照常拉。
      不拉的半径 = kI × 塔环半径（刚好包住塔所在的室），到 kO × 塔环半径过渡完；环上的种子直接在压缩空间里摆成正圆（见下面放环的地方） */
-  const PINS = [], PINR = rings.map(() => null); if (!WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001) { const kI = 1.15, kO = 2;
+  const PINS = [], PINR = rings.map(() => null); if (!WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001) { const kI = 1.15, kO = P._kO || 4;   /* v0.9.55：过渡带 1.15 → 4 × 塔环半径（原来到 2 ×）。窄了以后塔两侧沿拉扯方向被额外拉长（车站 P2 拉扯 1.5 局部到 8.3 倍，塔旁的室长到 697 m），放宽后最高约 5.6 倍 */
     /* 两座塔在压缩空间里挨得太近（两圈环上的种子会叠在一起）时，这两座塔退回原来的做法（跟着拉、塔环放大） */
     /* v0.9.52：塔所在的室（半径约 0.9 × 塔环半径）离红线太近、中间放不下一条环形走廊时，这座塔也退回原来的做法。
        否则圆的室和红线之间剩一条窄缝，走廊被红线切掉，塔座外面没有板（Croydon、Royal Docks 用宽走廊参数时悬空 56 m、10 m） */
@@ -1008,7 +1008,7 @@ function makePlaza(t, ti, cellPolys, site, P) { const cell = cellPolys.findIndex
 //  5 开敞：层间只有板和柱子（地面柱 6.2 m 不立在路上；L1→L2、L2→L3 各一套约 12 m 的柱网）
 //  7 断头的臂不做（v0.9.33）：辐射路穿出室的那条边外面没有走廊时（室贴着红线），L1 不沿这条路伸臂；塔座在那一侧沿室的边直切
 //  6 红线：三层都只做到场地红线以内（v0.9.32），室伸出红线的部分不铺，在红线处平口截断，和走廊一样
-const TIER = { z: [7.2, 11.8, 16.4], thick: 1.0, res: 0.5, step: 8, taper: 40, fr3: 12, frl: 8, open: 4, feetPad: 3, ocKeep: 8, padMax: 40, armMin: 10 };
+const TIER = { fillVoid: true, z: [7.2, 11.8, 16.4], thick: 1.0, res: 0.5, step: 8, taper: 40, fr3: 12, frl: 8, open: 4, feetPad: 3, ocKeep: 8, padMax: 40, armMin: 10 };
 function plazaTiers(z, site) { if (z._tiers) return z._tiers;
   const T = TIER, Q = T.res, c = z.c, poly = z.poly, roads = (site && site.snap && site.snap.roads) || [];
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity; for (const p of [...poly, ...z.feet.flat()]) { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
@@ -1066,6 +1066,12 @@ function plazaTiers(z, site) { if (z._tiers) return z._tiers;
     for (let i = 0; i < N; i++) { const u = clamp(dr[i] * Q / T.taper, 0, 1), sm = u * u * (3 - 2 * u); m[i] = inner(i) && (L3[i] || dB[i] * Q <= w * sm || (li === 0 && arms[i])) ? 1 : 0; }
     lv.push(smoothM(m, T.frl, T.open)); }
   { const keep = dil(feet, T.feetPad), dr3 = edt(cell, W, H); for (let i = 0; i < N; i++) if (keep[i] && inS[i] && R[i] > z.oc && (cell[i] || dr3[i] * Q > z.ringW)) lv[2][i] = 1; }   // 塔脚外 3 m 一定有 L3：室里补上（圆角可能削掉一点）；室放大到上限还放不下的塔脚（拉扯很大时），伸出走廊环的部分也铺 L3 托住
+  // v0.9.55：L1 铺满整个室（谷底原来通到地面，留下几块碎空地；现在塔座是一整块圆台，L2、L3 的三道谷照旧）。TIER.fillVoid = false 退回原来的做法。
+  //   只补四周都有走廊托住的空地：碰到「室边外面没有走廊」那一段（室贴着红线，z.free）的空地不补，那里照 v0.9.33 不伸板
+  if (T.fillVoid !== false) { const vd = new Uint8Array(N); for (let i = 0; i < N; i++) vd[i] = inner(i) && !lv[0][i] ? 1 : 0; const L = label4(vd, W, H), bad = new Set();
+    for (const f of z.free || []) { const fi = Math.floor((f[0] - x0) / Q), fj = Math.floor((f[1] - y0) / Q), r = Math.ceil(T.step / Q);
+      for (let j = Math.max(0, fj - r); j <= Math.min(H - 1, fj + r); j++) for (let i = Math.max(0, fi - r); i <= Math.min(W - 1, fi + r); i++) { const k = L.lab[j * W + i]; if (k) bad.add(k); } }
+    for (let i = 0; i < N; i++) { const k = L.lab[i]; if (k && !bad.has(k)) lv[0][i] = 1; } }
   for (let i = 0; i < N; i++) { if (lv[2][i]) lv[1][i] = 1; if (lv[1][i]) lv[0][i] = 1; }
   // 校验：塔脚离 L3 边
   const dr2 = edt(cell, W, H), sup = new Uint8Array(N); for (let i = 0; i < N; i++) sup[i] = lv[2][i] || (!cell[i] && inS[i] && R[i] > z.oc && dr2[i] * Q <= z.ringW) ? 1 : 0;   // 塔脚的支撑 = L3 + 走廊环（走廊环一律三层，v0.9.28；宽度按 0.8 × 走廊宽算）

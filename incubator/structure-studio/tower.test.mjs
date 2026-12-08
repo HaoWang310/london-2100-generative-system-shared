@@ -79,10 +79,11 @@ const cellOf = (T, x, y) => { const g = T.grid, i = Math.floor((x - g.x0) / g.re
 test('three levels 7.2 / 11.8 / 16.4, each one smaller than the one below and inside it, oculus open on all three', () => {
   TT.forEach((T, k) => { const z = F.plazas[k]; assert.deepEqual(T.levels.map(L => L.z), [7.2, 11.8, 16.4]);
     assert.ok(T.levels[0].area > T.levels[1].area && T.levels[1].area > T.levels[2].area, 'smaller going up: ' + T.levels.map(L => L.area));
-    assert.ok(T.levels[2].area > 6000 && T.levels[0].area < 13000, 'areas ' + T.levels.map(L => Math.round(L.area)));
+    assert.ok(T.levels[2].area > 6000 && T.levels[0].area < 20000, 'areas ' + T.levels.map(L => Math.round(L.area)));   /* v0.9.55：L1 铺满整个室，原来 < 13000 */
     for (let i = 0; i < T.levels[0].mask.length; i++) { if (T.levels[2].mask[i]) assert.ok(T.levels[1].mask[i]); if (T.levels[1].mask[i]) assert.ok(T.levels[0].mask[i]); if (T.levels[0].mask[i]) assert.ok(T.cell[i]); }
     for (const a of [0, 1, 2, 3, 4, 5]) { const q = cellOf(T, z.c[0] + (z.oc - 1) * Math.cos(a), z.c[1] + (z.oc - 1) * Math.sin(a)); for (const L of T.levels) assert.ok(!L.mask[q], 'oculus open'); }
-    assert.ok(T.voidArea > 1500, 'valleys open to the ground: ' + T.voidArea); });
+    assert.equal(T.voidArea, 0, 'v0.9.55: L1 covers the whole room (one round podium), the three valleys stay on L2 / L3'); });
+  const z0 = { ...F.plazas[0], _tiers: undefined }; SS.TIER.fillVoid = false; try { const T0 = SS.plazaTiers(z0, site); assert.ok(T0.voidArea > 1500, 'TIER.fillVoid = false: valleys open to the ground again: ' + T0.voidArea); } finally { SS.TIER.fillVoid = true; }
 });
 test('the tower stands on L3: every foot at least 2.5 m inside L3, three valleys between the three shells, apex >= 8 m off the oculus', () => {
   TT.forEach((T, k) => { const z = F.plazas[k]; assert.ok(T.footClear >= 2.5, 'feet inside L3: ' + T.footClear); assert.equal(T.arcs.length, 3);

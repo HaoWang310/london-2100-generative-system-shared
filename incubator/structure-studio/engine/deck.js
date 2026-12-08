@@ -74,7 +74,13 @@ function buildDeck(F, opt) {
   // ---- 靠得很近的节点并成一块板：两节点间距 < merge × 走道宽时，各自的节点板会在中间的短走道上互相叠压。
   //      并板后短走道不再单独生成，板边取这组节点所有外伸走道之间的走廊轮廓。
   const par = N.map((_, i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, short = new Set();
-  if (D.merge > 0) FB.forEach((f, fi) => { const a = N[f.a], b = N[f.b]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < D.merge * f.w && inSite(a) && inSite(b)) { short.add(fi); par[find(f.a)] = find(f.b); } });
+  // v0.9.55：塔所在的室四周那圈走廊不并板。塔环被切成很多短段（车站 P2：10 段 × 58 m < 3 × 20 m）时，整圈节点会并成一块板；
+  //   板是一整块、中间不能留洞，会把整个室连同塔座盖住（三维里塔周围一整块白）。D.ringMerge = true 退回原来的做法
+  const pzQ = (F.plazas || []).map(z => z.poly), sgD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const pzD = p => { let m = Infinity; for (const Q of pzQ) for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) m = Math.min(m, sgD(p, Q[j], Q[i])); return m; };
+  const onRing = f => { if (!pzQ.length || D.ringMerge) return false; const lim = f.w / 2 + 12, Pf = f.P && f.P.length ? f.P : [N[f.a], N[f.b]]; return pzD(N[f.a]) < lim && pzD(N[f.b]) < lim && pzD(Pf[Math.floor(Pf.length / 2)]) < lim; };
+  let ringKept = 0;
+  if (D.merge > 0) FB.forEach((f, fi) => { const a = N[f.a], b = N[f.b]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < D.merge * f.w && inSite(a) && inSite(b)) { if (onRing(f)) { ringKept++; return; } short.add(fi); par[find(f.a)] = find(f.b); } });
   // 相距不到 near × 走道宽的节点，即使中间没有走道相连，也并成一块板
   const nearPairs = []; if (D.merge > 0 && D.near > 0) { const wN = new Map(); FB.forEach(f => { for (const n of [f.a, f.b]) wN.set(n, Math.max(wN.get(n) || 0, f.w)); }); const ids = [...wN.keys()].filter(i => inSite(N[i]));
     for (let x = 0; x < ids.length; x++) for (let y = x + 1; y < ids.length; y++) { const i = ids[x], k = ids[y]; if (find(i) === find(k)) continue; const d = Math.hypot(N[i][0] - N[k][0], N[i][1] - N[k][1]); if (d >= D.near * Math.max(wN.get(i), wN.get(k))) continue;
@@ -452,7 +458,7 @@ function buildDeck(F, opt) {
         const n0 = cutPatch.length; addPatch([hull, tri], lvs, 'hp'); sharp.push(...cutPatch[n0].ids); tipStat.holeFill++; (tipStat.holes = tipStat.holes || []).push({ c: [+cx.toFixed(1), +cy.toFixed(1)], area: +area.toFixed(1), lvs }); } }); }
   tipStat.cutDense = [...EXC.values()].filter(v => v.length).length;
   const cnt = k => ramps.filter(r => r.kind[0] === k).length, edge3 = PCS.filter(pc => pc.land).length;
-  const stats = { tips: tipStat, merged: [...grp.values()].filter(g => g.length > 1).length, mergedNodes: [...grp.values()].filter(g => g.length > 1).reduce((s, g) => s + g.length, 0), shortRuns: short.size, absorbed, tight, nodes: inc.size, branches: PCS.length, l3nodes: [...inc.keys()].filter(j => in3[j]).length, ringNodes, l3branches: PCS.filter(pc => mode(pc) === 'full').length, entries: cnt(0), r12: cnt(1), r23: cnt(2), edges3: edge3, steep: PCS.filter(pc => pc.steep).length, grown,
+  const stats = { ringKept, tips: tipStat, merged: [...grp.values()].filter(g => g.length > 1).length, mergedNodes: [...grp.values()].filter(g => g.length > 1).reduce((s, g) => s + g.length, 0), shortRuns: short.size, absorbed, tight, nodes: inc.size, branches: PCS.length, l3nodes: [...inc.keys()].filter(j => in3[j]).length, ringNodes, l3branches: PCS.filter(pc => mode(pc) === 'full').length, entries: cnt(0), r12: cnt(1), r23: cnt(2), edges3: edge3, steep: PCS.filter(pc => pc.steep).length, grown,
     noEntryShort: PCS.filter(pc => pc.noEntry === 'short').length, noEntryRoad: PCS.filter(pc => pc.noEntry === 'road').length, gapOn, gapOff, arcs, badPlates, plateHull, dupes, swapped, stubDrop, looseOrder, twins, nearPairs: nearPairs.length, cutEnds: PCS.filter(pc => Object.keys(pc.EP).length).length, ctrlF: FC.length, ctrlV: V.length / 3,
     lenKm: PCS.reduce((s, pc) => s + pc.len, 0) / 1000 };
   return { V: new Float64Array(V), F: FC, FT, sharp, stats, in3, outline: OI, params: D,
