@@ -33,6 +33,7 @@ test('the towers: a floor every 3.6 m from the foot, planting on each, three pla
   for (const z of st.linkZ) assert.ok(onFloor(z), 'a platform on a floor: ' + z);
   assert.ok(CSSite.RULES.plateIn > 0, 'plates are set in from the skin');
   const sq = [[0, 0], [10, 0], [10, 10], [0, 10]], inn = CSSite._inset(sq, 1); assert.ok(Math.abs(Math.abs(CSSite._area(inn)) - 64) < 1e-6, 'the inset of a square');
+  assert.ok(st.greenMin > 0.5, 'every floor over 50 m² is planted over at least half of it: ' + st.greenMin);
 });
 
 test('the streets: crossings at junctions, none on top of another; a median on main streets, nothing planted on it', () => {
