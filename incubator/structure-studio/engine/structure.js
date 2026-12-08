@@ -171,7 +171,10 @@ function prepareSite(snap, res) { // res：栅格精度（米），默认 2；�
       if (nm >= 2 || (nm >= 1 && nt >= 1)) hubs.push({ p, type: j.type, rank: (j.type === 'X' ? 10 : 0) + nm * 2 + nt }); else if (nt >= 2) hubsT.push({ p, type: j.type, rank: (j.type === 'X' ? 10 : 0) + nt }); }
     if (!hubs.length) hubs.push(...hubsT); // 场地里没有主干路：贯通 × 贯通 的路口顶上
     hubs.sort((a, b) => b.rank - a.rank); }
-  return { roadM, hubs, coreAtt, secs, gates, d1, d2, roadDistAll, snap, RES, W, H, NN, xmin, ymax, toPix, landM, waterM, siteM, footPolys, field, inSite, inWater, bdist, roadDist, mainRoads, t0: [Math.cos(a0), Math.sin(a0)], cen, bbox: [lx0, ly0, lx1, ly1], cores, landHa: landA * RES * RES / 1e4 };
+  // 泛洪区（v0.9.56，张量场的 inZone 按 step 米采样，0/1；旧快照没有）
+  let zone = null; if (snap.zone && snap.zone.data) { try { const zm = decodeB64(snap.zone.data); if (zm.length === snap.zone.nx * snap.zone.ny && zm.some(v => v)) zone = { zm, nx: snap.zone.nx, ny: snap.zone.ny, step: snap.zone.step }; } catch (e) { zone = null; } }
+  const inZone = p => { if (!zone) return false; const i = Math.floor(p[0] / zone.step), j = Math.floor(p[1] / zone.step); return i >= 0 && j >= 0 && i < zone.nx && j < zone.ny && zone.zm[j * zone.nx + i] === 1; };
+  return { roadM, hubs, coreAtt, secs, gates, d1, d2, roadDistAll, snap, RES, W, H, NN, xmin, ymax, toPix, landM, waterM, siteM, footPolys, field, inSite, inWater, bdist, roadDist, mainRoads, zone, inZone, t0: [Math.cos(a0), Math.sin(a0)], cen, bbox: [lx0, ly0, lx1, ly1], cores, landHa: landA * RES * RES / 1e4 };
 }
 
 // ---------------------------------------------------------------- 地块（v0.9.40）：张量场道路把场内陆地分成一块块地（去掉路面和水面）
@@ -238,7 +241,11 @@ function buildOnce(site, P, EXCL, RX) {
   const secs = site.secs || [], gates = site.gates || [];
   // 次节点（街区中心）：影响范围内局部加密，中心处间距减到约 (1 − 0.35·强度)
   const secK = p => { let k = 1; for (const a of secs) { const R = Math.max(220, a.reach * 1.6), d = dist(p, a.p); if (d < R) { const t = 1 - d / R; k = Math.min(k, 1 - 0.35 * a.s * t * t * (3 - 2 * t)); } } return k; };
-  const spacing = p => (P.sCore + (P.sOut - P.sCore) * coreT(p)) * (secs.length ? secK(p) : 1);
+  const spacing0 = p => (P.sCore + (P.sOut - P.sCore) * coreT(p)) * (secs.length ? secK(p) : 1);
+  // 水面 / 泛洪区放稀（v0.9.56）：KZ 在主线定下来以后才建（见下面），之前一律 × 1
+  let KZ = null; const zIdx = p => { const i = Math.floor((p[0] - KZ.x0) / KZ.s), j = Math.floor((p[1] - KZ.y0) / KZ.s); return i >= 0 && j >= 0 && i < KZ.nx && j < KZ.ny ? j * KZ.nx + i : -1; };
+  const zK = p => { if (!KZ) return 1; const k = zIdx(p); return k < 0 ? 1 : KZ.k[k]; }, wetKind = p => { if (!KZ) return 0; const k = zIdx(p); return k < 0 ? 0 : KZ.kind[k]; };
+  const spacing = p => spacing0(p) * zK(p);
   // 生成模式：v0 全局拉伸 · v1 局部场流线行 · v2 各向异性分格 · radial 放射蛛网 · dual 双向流线格网 · frei 湿毛线 · vein 叶脉生长 · slime 黏菌
   const MODE = P.mode || (P.logic === 'v1' || +P.v1 >= 0.5 ? 'v1' : 'v0');
   const V1 = MODE === 'v1' || MODE === 'dual';           // 流线行布点
@@ -288,6 +295,20 @@ function buildOnce(site, P, EXCL, RX) {
       d = unit(add(mul(d, 0.75), mul(unit(add(mul(fd, 1 - w), mul(toC, w))), 0.25))); p = add(p, mul(d, 4)); pts.push(p.slice()); if (dist(p, c) < Math.max(30, P.sCore * 0.35)) break; }
     entryStrands.push(resample(pts, 4)); }
   if (entryStrands.length) strands = strands.concat(entryStrands);
+  // 水面 / 泛洪区放稀（v0.9.56）：场地里的水面节点间距 × P.kWater，泛洪区 × P.kFlood（快照里带了泛洪区才有）→ 那里的室更大、更少。
+  // 只在区里面放稀（不向外过渡，外面的室不受影响）；主线两侧半个间距内不放稀、到一个间距处渐变到位 → 主线穿过水面 / 泛洪区时照样连续
+  // 控制条在 × 1 时也记下哪里是水面 / 泛洪区（统计室数用），间距不变
+  { const kW = Math.max(1, +P.kWater || 1), kF = Math.max(1, +P.kFlood || 1), s = 8, x0 = lx0 - 160, y0 = ly0 - 160, nx = Math.ceil((lx1 - lx0 + 320) / s), ny = Math.ceil((ly1 - ly0 + 320) / s), n = nx * ny;
+    const kk = new Float32Array(n).fill(1), kind = new Uint8Array(n); let any = false;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = [x0 + (i + .5) * s, y0 + (j + .5) * s], q = j * nx + i;
+      if (inSite(p) && inWater(p)) { kk[q] = kW; kind[q] = 1; any = true; } else if (site.inZone && site.inZone(p)) { kk[q] = kF; kind[q] = 2; any = true; } }
+    // 窄水道（宽不到约 30 m 的溪流、沟渠）不算水面：开运算（先缩 15 m 再放回 15 m），大片水面的形状不变
+    if (any) { const dry = new Uint8Array(n); for (let q = 0; q < n; q++) dry[q] = kind[q] === 1 ? 0 : 1; const dIn = edt(dry, nx, ny), core = new Uint8Array(n); for (let q = 0; q < n; q++) core[q] = kind[q] === 1 && dIn[q] * s >= 15 ? 1 : 0;
+      const dC = edt(core, nx, ny); any = false; for (let q = 0; q < n; q++) { if (kind[q] === 1 && dC[q] * s > 15.5) { kind[q] = site.inZone && site.inZone([x0 + (q % nx + .5) * s, y0 + (((q / nx) | 0) + .5) * s]) ? 2 : 0; kk[q] = kind[q] ? kF : 1; } if (kind[q]) any = true; } }
+    if (any && (kW > 1 || kF > 1) && strands.length) { const sm = new Uint8Array(n); for (const S of strands) for (const p of S) { const i = Math.floor((p[0] - x0) / s), j = Math.floor((p[1] - y0) / s); if (i >= 0 && j >= 0 && i < nx && j < ny) sm[j * nx + i] = 1; }
+      const dS = edt(sm, nx, ny), zP = P._zP || [0.5, 1];
+      for (let q = 0; q < n; q++) { if (kk[q] <= 1) continue; const p = [x0 + (q % nx + .5) * s, y0 + (((q / nx) | 0) + .5) * s], s0 = spacing0(p), t = clamp((dS[q] * s - zP[0] * s0) / ((zP[1] - zP[0]) * s0), 0, 1); kk[q] = 1 + (kk[q] - 1) * t * t * (3 - 2 * t); } }
+    if (any) KZ = { x0, y0, s, nx, ny, k: kk, kind, kW, kF }; }
   // 主节点（环形广场）：中心一个种子 + 外圈一圈均匀种子 → 分格后自然形成中心广场岛、环形走廊（主线宽）和向外放射的走廊
   // 环台（P.towerBase = 'plaza'，默认）：塔立在 7.2 m 的环台上，环台 = 塔所在的那个室。室的内边（走廊环）必须让开塔脚，
   // 所以环的半径至少 = 塔脚最远距离 + 0.8 个走廊宽（室边到环中线大约差这么多）+ 2 m；生成后再核对一次，不够再往外放（见 buildStructure）
@@ -400,7 +421,7 @@ function buildOnce(site, P, EXCL, RX) {
     } else {
       // 网络型（frei / vein / slime）：先在 8 m 栅格上模拟出一张网，网的孔洞 = 室；孔洞中心作种子、面积作权重（加权 Voronoi）
       // 模拟结果只取决于下面这些参数，按场地缓存（改走廊宽度、退线等不必重算）；模拟用独立的随机数，缓存与否结果一致
-      const FIXW = !!P._woolFixed, netKey = JSON.stringify([MODE, FIXW ? 'fixed' : P.seed, P.sCore, P.sOut, P.coreR, P.pull, primKey, strands.length]); site.netCache = site.netCache || new Map();
+      const FIXW = !!P._woolFixed, netKey = JSON.stringify([MODE, FIXW ? 'fixed' : P.seed, P.sCore, P.sOut, P.coreR, P.pull, primKey, strands.length, KZ ? [KZ.kW, KZ.kF] : 0]); site.netCache = site.netCache || new Map();
       const cachedNet = TR ? null : site.netCache.get(netKey);
       if (cachedNet) { WT = seeds.map(q => (0.5 * spacing(q)) ** 2 * 0.5); for (const [q, w] of cachedNet.holes) { if (primNearG(q).d < hA(q) * 0.5) continue; seeds.push(q.slice()); fixedS.push(false); WT.push(w); } NET.push(...cachedNet.net); WOOL0 = cachedNet.wool0 || null; }
       else {
@@ -829,7 +850,7 @@ function buildOnce(site, P, EXCL, RX) {
     const spurOf = new Map(SPUR.list.map(o => [o.ti, o]));
     const targets = REG.targets.map((t, ti) => { const ok = !spurOf.has(ti) && near(t.c, 25); let st = 'junction';   // 支廊在走廊上切出的节点不算这个中心的交点
       if (!ok && spurOf.has(ti)) st = 'spur'; else if (!ok && SPUR.on.has(ti)) st = 'on'; else if (!ok) st = REG.refused.has(ti) ? 'gave' : t.prim || primNearG(Ai(t.c)).d * kS < 0.6 * spacing(t.c) ? 'prim' : 'none';
-      return { c: t.c, n: t.n, prim: t.prim, l: t.l, ok, st }; });
+      return { c: t.c, n: t.n, prim: t.prim, l: t.l, ok, st, wet: [0, KZ && KZ.kW, KZ && KZ.kF][wetKind(t.c)] > 1 }; });
     // 每个对上的地块中心只标最近的一个交点（v0.9.42）
     const cenSet = new Set(); for (const t of targets) { if (!t.ok) continue; let bk = -1, bd = 25; for (const k of inner) { const dd = dist(nodeP[k], t.c); if (dd < bd) { bd = dd; bk = k; } } if (bk >= 0) cenSet.add(bk); }
     const kind = nodeP.map((q, k) => { if (SPUR.endK && SPUR.endK.has(k)) return 'spur'; if (rings.some(g => Math.abs(dist(q, g.c) - g.r) < 30)) return 'ring'; if (cenSet.has(k)) return 'centre';
@@ -839,12 +860,14 @@ function buildOnce(site, P, EXCL, RX) {
     // v0.9.44：公园先不放（留给下一个功能：建筑 + 公共开放空间）。这里只记下「结构没碰到的地块」，不显示、照常算农田
     reg = { targets, kind, untouched: parks, untouchedSet: new Set(parks), plotLab: PLs.lab, plots: PLs.plots.map(p => ({ l: p.l, ha: p.ha, pole: p.pole })), nFree: REG.nFree,
       aligned: targets.filter(t => t.ok).length, skipped: targets.filter(t => !t.ok).length, snapOnly: !!REG.snapOnly, nearTower, towerR: rings.length ? Math.round(2.3 * Math.max(...rings.map(g => g.r))) : 0,
-      spurOn: +P.spur > 0, spurs: SPUR.list.map(o => ({ ti: o.ti, c: o.c, q: o.q, len: o.len, w: o.w })), spur: SPUR.list.length, onCorr: SPUR.on.size, linked: SPUR.list.length + SPUR.on.size, spurL: SPUR.list.reduce((a, o) => a + o.len, 0), spurFar: SPUR.far, spurWet: SPUR.wet, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
+      spurOn: +P.spur > 0, onTi: [...SPUR.on], spurs: SPUR.list.map(o => ({ ti: o.ti, c: o.c, q: o.q, len: o.len, w: o.w })), spur: SPUR.list.length, onCorr: SPUR.on.size, linked: SPUR.list.length + SPUR.on.size, spurL: SPUR.list.reduce((a, o) => a + o.len, 0), spurFar: SPUR.far, spurWet: SPUR.wet, nearPrim: targets.filter(t => t.st === 'prim').length, none: targets.filter(t => t.st === 'none').length, gave: targets.filter(t => t.st === 'gave').length };
     if (TR) TR.reg = { hist: REG.hist, free: REG.free }; }
+  // 室在水面 / 泛洪区上的个数（只给信息，不进打分）：按室的中心算
+  const wetRooms = { water: 0, flood: 0, zone: !!site.zone }; if (KZ) for (const cp of cellPolys) { const Q = cp.poly, c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]), w = wetKind(c); if (w === 1) wetRooms.water++; else if (w === 2) wetRooms.flood++; }
   return { _woolKept: WOOLKEPT, reg, mode: MODE, rings, plazas, gatePlates, entryStrands, secs, gates, trace: TR, P, nRemoved, strands, nodeP, fixed, edges, fibres, inner, towers, cen, nrm,
     grid: { W, H, RES, xmin, ymax, landM, corrF, corr, cellsM, sd: sdGrid, cellLab: CL.lab, polyLab: lab, bldM, hgt, roomLand, stripe, dc },
     pinned: !WORLD && PLAZA && P.towerPin !== 0 && aS > 1.001 ? PINR.map(v => !!v) : null,
-    cells, cores, site, cellPolys, spacingAt: spacing, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cellPolys.length, roomPieces: cells.length, bld: nB, totL, roomA: roomA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
+    cells, cores, site, cellPolys, spacingAt: spacing, wetK: zK, wetKind, wetRooms, roadSpansL, nNarrow: nNarrowCells, nWaterCut, nBridge, bridgeL, nRoad, roadL, roadSpan: RS, columns, seedsN: seeds.length, stats: { onRoad: inL ? onL / inL : 0, d1: site.d1, d2: site.d2, mode: MODE, strands: strands.length, nodes: inner.length, primE: edges.filter(e => e.prim).length, waterCut: nWaterCut, cells: cellPolys.length, roomPieces: cells.length, bld: nB, totL, roomA: roomA * RES * RES, corrA: corrA * RES * RES, bldA: bArea * RES * RES } };
 }
 
 
@@ -919,8 +942,11 @@ function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.gr
   const raw = {}, G = {};
   raw.roomShare = st.roomA / (site.landHa * 1e4); G.room = band(raw.roomShare, ...B.room);
   { const r = [], sp = F.spacingAt || (() => 1); let small = 0;
+    // 水面 / 泛洪区（v0.9.56）：控制条把那里的间距放大了 k 倍，室本来就该大 1–k² 倍（水面窄时长不到那么大）。所以按没放大的间距 s0 比：
+    // 太小 = 面积 < 0.25·s0²；均匀度里，碰到水面 / 泛洪区的室在 1 到 k² 之间都算正常大小。不碰的室和控制条 × 1 时与原来完全一样
+    const wk = F.wetK, wetMax = (Q, c) => { if (!wk) return 1; const st = Math.max(1, Math.floor(Q.length / 12)); let m = wk(c); for (let i = 0; i < Q.length; i += st) m = Math.max(m, wk([c[0] + 0.5 * (Q[i][0] - c[0]), c[1] + 0.5 * (Q[i][1] - c[1])])); return m; };
     let acute = 0; const angAt = (V, i) => { const n = V.length, a = V[(i - 1 + n) % n], b = V[i], e = V[(i + 1) % n], u = sub(a, b), v = sub(e, b); return Math.acos(clamp(dot(u, v) / ((Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1])) || 1), -1, 1)); };
-    for (const cp of F.cellPolys) { const Q = cp.poly; if (Q.filter(p => site.inSite(p)).length < Q.length * 0.8) continue; const c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]), s2 = sp(c) ** 2, a = Math.abs(polyArea(Q)); r.push(a / s2); if (a < 0.25 * s2) small++;
+    for (const cp of F.cellPolys) { const Q = cp.poly; if (Q.filter(p => site.inSite(p)).length < Q.length * 0.8) continue; const c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]), s2 = (sp(c) / (wk ? wk(c) : 1)) ** 2, a = Math.abs(polyArea(Q)), km = wetMax(Q, c), r0 = a / s2; r.push(km > 1 ? r0 / Math.min(km * km, Math.max(1, r0)) : r0); if (a < 0.25 * s2) small++;
       const V = (cp.V || []).map(o => o.p); if (V.length >= 3 && V.some((_, i) => angAt(V, i) < 40 * Math.PI / 180)) acute++; }
     const m = r.reduce((a, b) => a + b, 0) / (r.length || 1), sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length || 1)); raw.cellCV = r.length ? sd / m : 1; raw.small = small; raw.acute = acute; raw.acuteShare = r.length ? acute / r.length : 0;
     G.cells = (lin(raw.cellCV, ...B.cv) + lin(raw.small, ...B.small) + lin(raw.acuteShare, ...B.acute)) / 3; }
@@ -932,7 +958,11 @@ function scoreStructure(F, w) { w = w || SCORE_W0; const site = F.site, g = F.gr
     raw.spanShare = (F.bridgeL + (F.roadL || 0)) / (L || 1); raw.alongStreet = (F.roadSpansL || []).filter(x => x > 30).reduce((a, b) => a + b, 0) / (L || 1);
     G.span = (lin(raw.spanShare, ...B.span) + lin(raw.alongStreet, ...B.along)) / 2; }
   raw.corrPerRoom = st.corrA / (st.roomA || 1); G.eff = lin(raw.corrPerRoom, ...B.eff);
-  if (F.reg && F.reg.targets.length) { raw.regRate = (F.reg.aligned + 0.5 * (F.reg.linked || 0)) / F.reg.targets.length; raw.linked = F.reg.linked || 0; raw.untouched = F.reg.untouched.length; G.reg = 100 * raw.regRate; } else G.reg = null;
+  // 地块对位（v0.9.56）：落在水面 / 泛洪区里、又没对上的地块中心不算（那里故意让室稀）；对上了照样算
+  const regT = F.reg ? F.reg.targets.filter(t => !t.wet || t.ok) : [], regWet = F.reg && regT.length < F.reg.targets.length;
+  if (F.reg && regT.length && regWet) { const wetT = F.reg.targets.map(t => !!t.wet), lk = (F.reg.spurs || []).filter(o => !wetT[o.ti]).length + (F.reg.onTi || []).filter(ti => !wetT[ti]).length;
+    raw.regRate = Math.min(1, (F.reg.aligned + 0.5 * lk) / regT.length); raw.linked = lk; raw.untouched = F.reg.untouched.length; raw.regWet = F.reg.targets.length - regT.length; G.reg = 100 * raw.regRate; }
+  else if (F.reg && F.reg.targets.length) { raw.regRate = (F.reg.aligned + 0.5 * (F.reg.linked || 0)) / F.reg.targets.length; raw.linked = F.reg.linked || 0; raw.untouched = F.reg.untouched.length; G.reg = 100 * raw.regRate; } else G.reg = null;
   // 问题（对应张量场的"断头路"）：白块（离任何室都超过一个主线走廊宽的走廊面）；换了窄走廊的室只提示
   { const W = g.W, H = g.H, cm = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) cm[i] = g.cellsM[i] ? 1 : 0; const d = edt(cm, W, H); let blob = 0; const lim = Math.max(F.P ? F.P.wP : 20, 20);
     for (let i = 0; i < W * H; i++) { if (!g.corr[i] || !site.landM[i] || site.waterM[i] || d[i] * g.RES <= lim) continue; const x = g.xmin + (i % W + .5) * g.RES, y = g.ymax - (((i / W) | 0) + .5) * g.RES; if (F.towers.some(t => Math.hypot(x - t[0], y - t[1]) < t[2] + 40) || (F.gatePlates || []).some(q => dist([x, y], q.c) < q.r + 20)) continue; blob++; }

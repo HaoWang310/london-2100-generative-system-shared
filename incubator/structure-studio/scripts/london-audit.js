@@ -26,6 +26,10 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
     const map = new maplibregl.Map({ container: div, style: 'https://tiles.openfreemap.org/styles/liberty', center: [-0.1, 51.5], zoom: 13, attributionControl: false });
     await new Promise(r => map.once('load', r)); say('map ready');
     const oldFlow = localStorage.getItem('tensorStudio.flowMode'); localStorage.setItem('tensorStudio.flowMode', 'free');
+    // v0.9.56：泛洪区（和结构工作室 index.html 的 zoneOf 一样）
+    const zoneOf = (win, D, step) => { if (typeof win.inZone !== 'function') return undefined; const nx = Math.ceil(D.w / step), ny = Math.ceil(D.h / step), z = new Uint8Array(nx * ny); let n = 0;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let v = 0; try { v = win.inZone((i + .5) * step, (j + .5) * step) ? 1 : 0; } catch (e) {} z[j * nx + i] = v; n += v; }
+      if (!n) return undefined; let bin = ''; for (let i = 0; i < z.length; i++) bin += String.fromCharCode(z[i]); return { step, nx, ny, enc: 'u8 1 = flood zone', data: btoa(bin) }; };
     const snapshotFrom = (win, step = 10) => { const T = win.__ts6, R = T && T.roadNet(); if (!R) return null;
       const D = T.D, r1 = v => Math.round(v * 10) / 10, Pp = pts => pts.map(q => [r1(q[0]), r1(q[1])]), fa = win.fieldAtT;
       const nx = Math.ceil(D.w / step) + 1, ny = Math.ceil(D.h / step) + 1, f = new Uint8Array(nx * ny);
@@ -35,7 +39,7 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
         pieces: D.pieces.map(pc => ({ outer: Pp(pc.outer), holes: (pc.holes || []).map(Pp) })), water: (D.ctx.water || []).map(w => w.map(Pp)), streams: (D.ctx.streams || []).map(Pp),
         attractors: T.attr.map(a => ({ x: a.x, y: a.y, kind: a.kind, reach: a.kind === 'main' ? 230 : a.kind === 'edge' ? 340 : 140, pull: +((win.document.getElementById('pull') || {}).value || 2.4) })),
         roads: R.streets.map(st => ({ id: st.id, grade: st.grade, level: st.level, width: st.width, pts: Pp(st.pts) })), junctions: R.junctions.map(j => ({ x: r1(j.x), y: r1(j.y), type: j.type })), stats: R.stats,
-        field: { step, nx, ny, enc: 'u8 angle*254/pi, 255 = none', data: btoa(bin) }, context: { bld: (D.ctx.bld || []).map(r => r.map(Pp)), lanes: (D.ctx.lanes || []).map(Pp), prim: (D.ctx.prim || []).map(Pp), urban: (D.ctx.urban || []).map(r => r.map(Pp)) } }; };
+        field: { step, nx, ny, enc: 'u8 angle*254/pi, 255 = none', data: btoa(bin) }, zone: zoneOf(win, D, step), context: { bld: (D.ctx.bld || []).map(r => r.map(Pp)), lanes: (D.ctx.lanes || []).map(Pp), prim: (D.ctx.prim || []).map(Pp), urban: (D.ctx.urban || []).map(r => r.map(Pp)) } }; };
     // 参数：读结构工作室页面里的默认值（const P = {...}），和用户打开时一样；读不到时用旧的一组
     let P0 = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
     try { const h = await fetch(base + '../index.html' + v).then(r => r.text()), m = h.match(/const P = (\{[^}]*\});/); if (m) P0 = Function('return ' + m[1])(); say('P from page'); } catch (e) { say('P fallback'); }
@@ -49,7 +53,7 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
       // v0.9.48：地块对位、伸胳膊、评分
       if (F.reg) { const g = F.reg; out.reg = { tg: g.targets.length, al: g.aligned, prim: g.nearPrim, none: g.none, gave: g.gave, snapOnly: !!g.snapOnly };
         if (g.spurOn) Object.assign(out.reg, { spur: g.spur, on: g.onCorr, far: g.spurFar, wet: g.spurWet, spurM: Math.round(g.spurL || 0) }); }
-      try { const sc = SS.scoreStructure(F); out.five = five(sc.groups); out.total = +sc.total.toFixed(1); out.roomHa = +(F.stats.roomA / 1e4).toFixed(1); } catch (e) { out.scoreErr = String(e).slice(0, 80); }
+      try { const sc = SS.scoreStructure(F); out.five = five(sc.groups); out.total = +sc.total.toFixed(1); out.groups = Object.fromEntries(Object.entries(sc.groups).map(([k, v]) => [k, v == null ? null : Math.round(v)])); out.wet = F.wetRooms; out.roomHa = +(F.stats.roomA / 1e4).toFixed(1); } catch (e) { out.scoreErr = String(e).slice(0, 80); }
       out.towerZ = F.towers.map(t => t[7]); out.nanV = 0; for (const v of dm.top) if (!Number.isFinite(v)) { out.nanV++; break; }
       const G = new Map(), C = 6; for (let q = 0; q < dm.top.length; q += 9) { const xs = [dm.top[q], dm.top[q + 3], dm.top[q + 6]], ys = [dm.top[q + 1], dm.top[q + 4], dm.top[q + 7]];
         for (let x = Math.floor(Math.min(...xs) / C); x <= Math.floor(Math.max(...xs) / C); x++) for (let y = Math.floor(Math.min(...ys) / C); y <= Math.floor(Math.max(...ys) / C); y++) { const k = x + ',' + y; if (!G.has(k)) G.set(k, []); G.get(k).push(q); } }
@@ -80,7 +84,7 @@ window.__AUDIT = { done: false, log: [], res: [] }; window.__SNAPS = {};
         window.__SNAPS = window.__SNAPS || {}; window.__SNAPS[S.name] = snap;
         ts.closeTensorStudio(); await new Promise(res => setTimeout(res, 300));
         const PU = { ...P0, nPrim: 2, coreR: 1100, sCore: 170, sOut: 160, pull: 1, wS: 21, wP: 28, blendK: 1.45, minThick: 24, colStep: 60, setback: 8 };
-        for (const [lab, P] of [['default', P0], ['spur', { ...P0, spur: 1 }], ['pull1', { ...P0, pull: 1 }], ['pull15', { ...P0, pull: 1.5 }], ['pull2', { ...P0, pull: 2 }], ['user', PU], ['v1', { ...P0, mode: 'v1', v1: 1 }], ['v1spur', { ...P0, mode: 'v1', v1: 1, spur: 1 }], ['vein', { ...P0, mode: 'vein' }]]) { try { r[lab] = check(snap, P); } catch (e) { r[lab] = { error: String(e && e.stack || e).slice(0, 300) }; } await new Promise(res => setTimeout(res, 50)); }
+        for (const [lab, P] of [['default', P0], ['dry', { ...P0, kWater: 1, kFlood: 1 }], ['spur', { ...P0, spur: 1 }], ['pull1', { ...P0, pull: 1 }], ['pull15', { ...P0, pull: 1.5 }], ['pull2', { ...P0, pull: 2 }], ['user', PU], ['v1', { ...P0, mode: 'v1', v1: 1 }], ['v1spur', { ...P0, mode: 'v1', v1: 1, spur: 1 }], ['vein', { ...P0, mode: 'vein' }]]) { try { r[lab] = check(snap, P); } catch (e) { r[lab] = { error: String(e && e.stack || e).slice(0, 300) }; } await new Promise(res => setTimeout(res, 50)); }
       } catch (e) { r.error = String(e && e.stack || e).slice(0, 300); try { ts.closeTensorStudio(); } catch (e2) { } }
     }
     if (oldFlow === null) localStorage.removeItem('tensorStudio.flowMode'); else localStorage.setItem('tensorStudio.flowMode', oldFlow);
