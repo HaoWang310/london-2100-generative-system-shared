@@ -982,8 +982,8 @@ const PLAZA_Z = 7.2, PLAZA_T = 1.0;
 function makePlaza(t, ti, cellPolys, site, P) { const cell = cellPolys.findIndex(cp => inPolyS(t, cp.poly)); if (cell < 0) return null;
   const poly = cellPolys[cell].poly, c = [t[0], t[1]], rr = poly.map(p => Math.hypot(p[0] - c[0], p[1] - c[1])), rIn = Math.min(...rr);
   const gapOf = ft => { let g = Infinity; for (const F of ft) for (const p of F) g = Math.min(g, inPolyS(p, poly) ? polyD(p, poly) : -polyD(p, poly)); return g; };
-  /* v0.9.53：塔脚落不进室（室被拉扁）时，先在 0–120° 里转塔找一个塔脚都落得进的方向（三只脚，转 120° 是同一个样子）；找得到就转，不再靠放大塔环。
-     原来的方向是让塔的一个角对着主线；转了以后记在 rot 里（度） */
+  /* v0.9.53：塔脚落不进室（室被拉扁）时，先在 0–120° 里转塔找一个塔脚都落得进的方向（三只脚，转 120° 是同一个样子）；找得到就转，不再靠放大塔环（拉扯 1.5 时 19 块地 21 / 33 → 33 / 33）。
+     原来的方向是让塔的一个角对着主线；转了以后记在 rot 里（度）。P.towerTurn = 0 关掉 */
   let feet = towerFeet(t), rot = 0; if (P && P.towerTurn !== 0 && gapOf(feet) < 1) { const r0 = t[6] || 0; let best = { r: r0, g: gapOf(feet) };
     for (let k = 1; k < 120; k++) { const tt = t.slice(); tt[6] = r0 + k * Math.PI / 180; const g = gapOf(towerFeet(tt)); if (g > best.g + 1e-9) best = { r: tt[6], g }; }
     if (best.g >= 1) { t[6] = +best.r.toFixed(4); feet = towerFeet(t); rot = Math.round((best.r - r0) * 180 / Math.PI); } }
