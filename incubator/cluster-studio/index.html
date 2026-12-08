@@ -98,7 +98,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
         <label class="cs-check"><input type="checkbox" id="linkOn" checked><span data-zh="沿农田连接主公园" data-en="Join the main parks along farmland"></span></label>
         <div class="cs-kv" id="kv2"></div></div></section>
     <section class="cs-step" data-step="3"><button type="button"><span class="n">3</span><span class="t" data-zh="建筑体量" data-en="Masses"></span><span class="s" id="s3"></span></button>
-      <div class="cs-body"><p class="cs-note" data-zh="位置、高度和廊桥由规划体量决定，高度服从一张高度场：聚落中心高，向农田降低。形体逐层生成：每层一圈白色楼板边，下面是退进去的功能色玻璃，露出的屋面是绿化；靠近的体量会融在一起。办公按聚落轮流用四种塔（收腰圆塔、扭转方塔、收分塔、直塔），塔脚是台地；住宅按地块轮流用三种（波浪阳台板楼、切出山谷的宽板楼、带两翼的点式）；商业是带院子的卵形体量或层叠的台地。" data-en="Where a mass stands, how high it is and which towers are bridged come from the planning masses; heights follow one field, high at the settlement centres and lower toward the farmland. The form is drawn floor by floor: a white slab edge, the programme colour in the glass set back under it, planted roofs where a floor is left open; masses that come near each other melt together. Offices take four kinds of tower in turn by settlement (round with a waist, a turning soft square, tapering, straight) on terraces; housing takes three in turn by parcel (a slab with waving balconies, a broad slab with a valley cut up its faces, a point block with two wings); commerce is pebbles with courts or mounds of lobed floors."></p>
+      <div class="cs-body"><p class="cs-note" data-zh="位置、高度和廊桥由规划体量决定，高度服从一张高度场：聚落中心高，向农田降低。形体逐层生成：每层是一块白色的厚板，约占层高的六成，板缝里是退进约 0.8 m 的一条功能色玻璃；露出的屋面是绿化；靠近的体量会融在一起。办公按聚落轮流用四种塔（收腰圆塔、扭转方塔、收分塔、直塔），塔脚是台地；住宅按地块轮流用三种（波浪阳台板楼、切出山谷的宽板楼、带两翼的点式）；商业是带院子的卵形体量或层叠的台地。" data-en="Where a mass stands, how high it is and which towers are bridged come from the planning masses; heights follow one field, high at the settlement centres and lower toward the farmland. The form is drawn floor by floor: a thick white slab, about six tenths of the floor height, and in the gap under it a band of glass in the programme colour set about 0.8 m back; planted roofs where a floor is left open; masses that come near each other melt together. Offices take four kinds of tower in turn by settlement (round with a waist, a turning soft square, tapering, straight) on terraces; housing takes three in turn by parcel (a slab with waving balconies, a broad slab with a valley cut up its faces, a point block with two wings); commerce is pebbles with courts or mounds of lobed floors."></p>
         <div class="cs-row"><label for="seed" data-zh="住宅塔的随机种子" data-en="Seed of the housing towers"></label><span></span><input type="number" id="seed" min="1" max="9999" step="1" value="7"></div>
         <div class="cs-kv" id="kv3"></div></div></section>
     <section class="cs-step" data-step="4"><button type="button"><span class="n">4</span><span class="t" data-zh="廊桥与结构" data-en="Bridges and the structure"></span><span class="s" id="s4"></span></button>
@@ -135,7 +135,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/tower.js"></script>
 <script src="engine/cluster.js?v=3"></script>
 <script src="engine/site.js?v=3"></script>
-<script src="engine/build.js?v=1"></script>
+<script src="engine/build.js?v=2"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -207,12 +207,14 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.52)); { const d = new THREE.Directi
 const camO = new THREE.OrthographicCamera(-1, 1, 1, -1, -6000, 12000), camP = new THREE.PerspectiveCamera(36, 1, 5, 20000);
 const cam = { view: 'axo', az: -115 * Math.PI / 180, el: 38 * Math.PI / 180, zoom: 1, t: new THREE.Vector3(), span: 2000 };
 let MESH = {}, CX = 0, CY = 0, dirty = true, fitOnce = true;
-function mesh(arr, colour) { const n = arr.length, pos = new Float32Array(n); for (let i = 0; i < n; i += 3) { pos[i] = arr[i] - CX; pos[i + 1] = arr[i + 1] - CY; pos[i + 2] = arr[i + 2]; }
+function mesh(arr, colour, kind) { const n = arr.length, pos = new Float32Array(n); for (let i = 0; i < n; i += 3) { pos[i] = arr[i] - CX; pos[i + 1] = arr[i + 1] - CY; pos[i + 2] = arr[i + 2]; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: colour, side: THREE.DoubleSide })); m.frustumCulled = false; m.matrixAutoUpdate = false; return m; }
+  // the programme colour is not shaded at all: it stays bright under the slab above it
+  const m = new THREE.Mesh(g, kind === 'glass' ? new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide })                         // the programme colour is not shaded: it stays bright under the slab above it
+    : new THREE.MeshLambertMaterial({ color: colour, side: THREE.DoubleSide })); m.frustumCulled = false; m.matrixAutoUpdate = false; return m; }
 function buildScene() { for (const k in MESH) { scene.remove(MESH[k]); MESH[k].geometry.dispose(); MESH[k].material.dispose(); } MESH = {};
   CX = B.ox + B.W * B.G / 2; CY = B.oy + B.H * B.G / 2; cam.span = Math.max(B.W, B.H) * B.G * 1.12;
-  const add = (name, arr, col) => { if (!arr || !arr.length) return; MESH[name] = mesh(arr, col); scene.add(MESH[name]); };
+  const add = (name, arr, col) => { if (!arr || !arr.length) return; MESH[name] = mesh(arr, col, /Glass$/.test(name) ? 'glass' : /Slab$/.test(name) ? 'slab' : ''); scene.add(MESH[name]); };
   for (const k in CTX) if (LAYER[k]) add(k, CTX[k], LAYER[k][1]);          // the site and the water; the deck and the towers come from Structure Studio's own model
   for (const k in SITE.layers) if (LAYER[k]) add(k, SITE.layers[k], LAYER[k][1]); for (const k in M.layers) if (LAYER[k]) add(k, M.layers[k], LAYER[k][1]); for (const k in BUILD.layers) if (LAYER[k]) add(k, BUILD.layers[k], LAYER[k][1]);
   for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff');

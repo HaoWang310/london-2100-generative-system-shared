@@ -1,7 +1,7 @@
 /* Cluster Studio · the buildings, floor by floor.
    CS.massing decides where the masses stand, how high they are and which towers are bridged. This file gives them their form:
    every building is a stack of floors; each floor is one outline, found on a small grid as the zero line of a field that is
-   positive inside and about metres from the edge. A floor is drawn as a white slab edge over a band of glass set back under it;
+   positive inside and about metres from the edge. A floor is drawn as a thick white slab, six tenths of the floor height, over a band of glass set well back under it;
    what a floor leaves uncovered of the one below is a roof, planted. Shapes that come near each other melt together, because
    their fields are joined with a soft maximum. Nothing here changes the massing's counts: positions, heights and bridges are its.
 
@@ -34,10 +34,10 @@
     var slab = out[use + 'Slab'] || (out[use + 'Slab'] = []), glass = out[use + 'Glass'] || (out[use + 'Glass'] = []), roof = out[use + 'Roof'] || (out[use + 'Roof'] = []), every = o.every || 1, area = 0;
     function make(k, b) { b.info = fill(k, b.F, b.G) || {}; b.any = false; for (var q = 0; q < N; q++) if (b.F[q] >= 0) { b.any = true; break; } return b; }
     var prev = null, cur = make(0, buf[0]), nxt, spare = [buf[1], buf[2]];
-    for (var k = 0; k < n; k++) { nxt = k + 1 < n ? make(k + 1, spare.pop()) : null; var z0 = zOf(k), z1 = zOf(k + 1), st = o.slab;
+    for (var k = 0; k < n; k++) { nxt = k + 1 < n ? make(k + 1, spare.pop()) : null; var z0 = zOf(k), z1 = zOf(k + 1), st = Math.min(o.slab, (z1 - z0) * 0.64);
       if (cur.any) {
-        if (k % every === 0) { var kt = Math.min(n, k + every), zt = zOf(kt); walls(cur.info.garden ? roof : glass, cur.G, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, z0, zt - st); walls(slab, cur.F, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, zt - st, zt); }
-        for (i = 0; i < N; i++) T[i] = nxt && nxt.any ? Math.min(cur.F[i], o.balcony ? -nxt.G[i] - 0.1 : -nxt.F[i] - 0.3) : cur.F[i];     // what the next floor leaves open: a roof, or a balcony round the glass above
+        if (k % every === 0) { var kt = Math.min(n, k + every), zt = zOf(kt), sb = st * (kt - k); walls(cur.info.garden ? roof : glass, cur.G, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, z0, zt - sb); walls(slab, cur.F, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, zt - sb, zt); }
+        for (i = 0; i < N; i++) T[i] = nxt && nxt.any ? Math.min(cur.F[i], -nxt.G[i] - 0.1) : cur.F[i];     // the top of the slab, where the glass of the next floor does not stand on it
         area += CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z1, z1, use + 'Slab', null, gr.g);
         if (!o.balcony || !nxt || !nxt.any || cur.info.garden) { for (i = 0; i < N; i++) T[i] = nxt && nxt.any ? Math.min(cur.F[i] - o.green, -nxt.F[i] - o.green * 0.5, o.balcony ? -cur.G[i] - 0.6 : 1e3) : cur.F[i] - o.green;   // and planted, set in from its edge
           CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z1 + 0.05, z1 + 0.05, use + 'Roof', null, gr.g); }
@@ -81,8 +81,8 @@
           if (k < TER) for (a = 0; a < tails.length; a++) v = smax(v, Math.max(2, 16 - 3.4 * k) - dline(x, y, tails[a]), soft);
           for (a = 0; a < links.length; a++) { var l = links[a], w = W4[k - l.k + 1]; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge four floors deep, grown out of the floors
           if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, ap - dd[q])); v = Math.min(v, dk[q]); }                                                   // inside its parcels; the lowest two reach to the structure
-          F[q] = v; Gl[q] = v - 0.7; }
-        return { garden: kind !== 'B' && kind !== 'A' && k % 9 === 8 && k >= TER }; }, { slab: 0.9, green: 2.0, every: o.every, under: true });
+          F[q] = v; Gl[q] = v - 0.8; }
+        return { garden: kind !== 'B' && kind !== 'A' && k % 9 === 8 && k >= TER }; }, { slab: 2.3, green: 2.0, every: o.every, under: true });
       st.officeKinds[kind] = (st.officeKinds[kind] || 0) + 1; }); }
 
   // ---- housing --------------------------------------------------------------------------------------------------------------------
@@ -98,14 +98,14 @@
         if (!ok) kind = 'B'; else { var n = Math.max(8, Math.min(16, Math.round(hmax / FH))), hw = w / 2, hd = d / 2, R = Math.hypot(hw, hd) + 6, gr = grid(ax.x - R, ax.y - R, ax.x + R, ax.y + R, 1.25 * o.cell), ph = hash(pid) * 6.283, cuts = [[1, -0.42, 0.062], [-1, 0.4, -0.058]];
           st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - ax.x, y = gr.y0 + j * gr.g - ax.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, hw, hd, hd * 0.72), th = Math.atan2(ly / hd, lx / hw), nt = 1e3;
               for (var q = 0; q < 2; q++) { var uu = cuts[q][1] + cuts[q][2] * k; if (Math.abs(uu) < 0.5) nt = Math.min(nt, -sup(lx - uu * w, ly - cuts[q][0] * d * 0.42, w * 0.115, d * 0.36, 2.3)); }        // the valley: it moves sideways floor by floor, so it climbs the face on a slant
-              F[j * gr.w + i] = Math.min(b + 0.6 + 0.6 * wave(th, ph + k * 0.5, 4), nt); Gl[j * gr.w + i] = Math.min(b - 1.6, nt - 2.2); } }, { slab: 0.5, green: 1.2, balcony: true, every: o.every });
+              F[j * gr.w + i] = Math.min(b + 0.6 + 0.6 * wave(th, ph + k * 0.5, 4), nt); Gl[j * gr.w + i] = Math.min(b - 1.6, nt - 2.2); } }, { slab: 1.9, green: 1.2, balcony: true, every: o.every });
           st.housingKinds.F = (st.housingKinds.F || 0) + 1; return; } }
       ts.forEach(function (t, ti) { var n = Math.max(6, Math.round(t.h / FH)), c = Math.cos(t.rot), s = Math.sin(t.rot), R = 26, gr = grid(t.x - R, t.y - R, t.x + R, t.y + R, 1.2 * o.cell), ph = hash(pid * 7 + ti) * 6.283, sc = Math.max(0.8, Math.min(1.15, t.ra / 11)), gb = hash(pid + ti * 3) * 6.283;
         st.housingA += stack(CS, out, 'housing', gr, n, zOf, kind === 'A' ? function (k, F, Gl) { var top = k >= n - 3 ? 2 : 0;                                                                              // a point block with two wings; the top three floors stand back
-          for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = (x * c + y * s) / sc, ly = (-x * s + y * c) / sc, v = Math.max(rrect(lx, ly, 11, 6.5, 2), rrect(lx + 5, ly, 4.5, 10, 2), rrect(lx - 5, ly, 4.5, 10, 2)) * sc - top; F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - 0.5; } }
+          for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = (x * c + y * s) / sc, ly = (-x * s + y * c) / sc, v = Math.max(rrect(lx, ly, 11, 6.5, 2), rrect(lx + 5, ly, 4.5, 10, 2), rrect(lx - 5, ly, 4.5, 10, 2)) * sc - top; F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - 0.7; } }
         : function (k, F, Gl) { var top = k >= n - 2, q = top ? 0.8 : 1, gard = k % 4 === 2 && !top && k > 1;                                                                                                  // a slab whose balconies wave; the wave drifts upward; here and there a balcony swells into a garden
           for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, 15 * q * sc, 10 * q * sc, 6.4 * q), th = Math.atan2(ly / 10, lx / 15), dth = Math.atan2(Math.sin(th - gb - k), Math.cos(th - gb - k));
-            F[j * gr.w + i] = b + (top ? 0.6 : 0.2 + 0.75 * wave(th, ph + k * 0.42, 5) + (gard ? 3.2 * Math.exp(-dth * dth / 0.18) : 0)); Gl[j * gr.w + i] = b - 1; } return { garden: gard }; }, { slab: kind === 'A' ? 0.8 : 0.55, green: kind === 'A' ? 2.2 : 1.1, balcony: kind !== 'A', every: o.every }); });
+            F[j * gr.w + i] = b + (top ? 0.6 : 0.2 + 0.75 * wave(th, ph + k * 0.42, 5) + (gard ? 3.2 * Math.exp(-dth * dth / 0.18) : 0)); Gl[j * gr.w + i] = b - 1.2; } return { garden: gard }; }, { slab: kind === 'A' ? 2.1 : 1.9, green: kind === 'A' ? 2.2 : 1.1, balcony: kind !== 'A', every: o.every }); });
       st.housingKinds[kind] = (st.housingKinds[kind] || 0) + 1; }); }
 
   // ---- commerce -------------------------------------------------------------------------------------------------------------------
@@ -126,7 +126,7 @@
             v = smax(v, f, soft); }
           for (a = 0; a < links.length; a++) if (k === links[a].k || k === 0) v = smax(v, 4.5 - dline(x, y, links[a].P), soft);
           var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix;
-          v = Math.min(v, hole, CS._samp(S, x, y) - 4, gi < 0 || B.deck[gi] ? -1 : B.dDeck[gi] - 1); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - (lobed ? 1.5 : 0.8); } }, { slab: lobed ? 1.5 : 1.0, green: 2.0, every: 1 });
+          v = Math.min(v, hole, CS._samp(S, x, y) - 4, gi < 0 || B.deck[gi] ? -1 : B.dDeck[gi] - 1); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - (lobed ? 1.0 : 0.8); } }, { slab: 2.7, green: 2.0, every: 1 });
       st.commercialKinds[kind] = (st.commercialKinds[kind] || 0) + 1; }); }
 
   function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1 }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0 }, layers = {}, k;
