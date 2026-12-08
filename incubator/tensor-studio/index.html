@@ -631,6 +631,7 @@ body.pm-on #commonGrp,body.pm-on #advanced,body.pm-on #hud,body.pm-on .preset-bo
 <div class="row"><label>keeps its heading</label><input type="range" id="bMem" min="0" max="100" step="5" value="50"><output></output></div>
   <div class="row"><label>side streets apart (× second)</label><input type="range" id="bGap" min="0.6" max="1.6" step="0.05" value="1"><output></output></div>
   <div class="row"><label>forks where conflict is over</label><input type="range" id="bFork" min="0.1" max="0.55" step="0.05" value="0.25"><output></output></div>
+  <div class="row"><label><span data-i18n data-zh="最大街区（公顷）" data-en="Biggest block, ha">最大街区（公顷）</span></label><input type="range" id="bMaxHa" min="1" max="3" step="0.1" value="1.5"><output></output></div>
   <div class="row"><label><span data-i18n data-zh="主路方法" data-en="Main streets">主路方法</span></label><select id="mMethod"><option value="stitch"><span data-i18n data-zh="缝合：连接入口与节点" data-en="Stitched: linking the entries and the nodes">缝合：连接入口与节点</span></option><option value="grow" selected><span data-i18n data-zh="生长：从锚点顺场生长（原方法）" data-en="Grown from the anchors along the field (as before)">生长：从锚点顺场生长（原方法）</span></option></select></div>
 <label class="lay"><input type="checkbox" id="bMains" checked> complete the main streets first</label>
   <label class="lay"><input type="checkbox" id="bInfill" checked> reach empty ground from the nearest street</label>
@@ -777,7 +778,7 @@ window.__TS_INSETS = () => { const W = innerWidth, H = innerHeight, p = document
 import { buildTensorSite, wgs84ToBNG, bngToWGS84 } from './scripts/site_builder.js?v=8.48.1';
 import { floodForSite } from './scripts/flood_risk.js?v=8.48.1';
 import { environmentFields, landMaskOf, corridors } from './scripts/env_fields.js?v=8.48.1';
-const V = '8.48.1', PC = 'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm', KEY = 'tensorStudio.uiLanguage';
+const V = '8.49b', PC = 'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm', KEY = 'tensorStudio.uiLanguage';
 const hud = t => { const e = document.getElementById('hud'); if (e) e.textContent = t; };
 // (24 Nov 2026) the engine, the animation and the process mode are fetched now, beside the site's data, not one after
 // the other once the data has been worked through. They still run in the same order, below.
