@@ -1066,7 +1066,12 @@ function plazaTiers(z, site) { if (z._tiers) return z._tiers;
     for (let i = 0; i < N; i++) { const u = clamp(dr[i] * Q / T.taper, 0, 1), sm = u * u * (3 - 2 * u); m[i] = inner(i) && (L3[i] || dB[i] * Q <= w * sm || (li === 0 && arms[i])) ? 1 : 0; }
     lv.push(smoothM(m, T.frl, T.open)); }
   { const keep = dil(feet, T.feetPad), dr3 = edt(cell, W, H); for (let i = 0; i < N; i++) if (keep[i] && inS[i] && R[i] > z.oc && (cell[i] || dr3[i] * Q > z.ringW)) lv[2][i] = 1; }   // 塔脚外 3 m 一定有 L3：室里补上（圆角可能削掉一点）；室放大到上限还放不下的塔脚（拉扯很大时），伸出走廊环的部分也铺 L3 托住
-  if (T.fillVoid !== false) for (let i = 0; i < N; i++) if (inner(i)) lv[0][i] = 1;   // v0.9.55：L1 铺满整个室（谷底原来通到地面，留下几块碎空地；现在塔座是一整块圆台，L2、L3 的三道谷照旧）。TIER.fillVoid = false 退回原来的做法
+  // v0.9.55：L1 铺满整个室（谷底原来通到地面，留下几块碎空地；现在塔座是一整块圆台，L2、L3 的三道谷照旧）。TIER.fillVoid = false 退回原来的做法。
+  //   只补四周都有走廊托住的空地：碰到「室边外面没有走廊」那一段（室贴着红线，z.free）的空地不补，那里照 v0.9.33 不伸板
+  if (T.fillVoid !== false) { const vd = new Uint8Array(N); for (let i = 0; i < N; i++) vd[i] = inner(i) && !lv[0][i] ? 1 : 0; const L = label4(vd, W, H), bad = new Set();
+    for (const f of z.free || []) { const fi = Math.floor((f[0] - x0) / Q), fj = Math.floor((f[1] - y0) / Q), r = Math.ceil(T.step / Q);
+      for (let j = Math.max(0, fj - r); j <= Math.min(H - 1, fj + r); j++) for (let i = Math.max(0, fi - r); i <= Math.min(W - 1, fi + r); i++) { const k = L.lab[j * W + i]; if (k) bad.add(k); } }
+    for (let i = 0; i < N; i++) { const k = L.lab[i]; if (k && !bad.has(k)) lv[0][i] = 1; } }
   for (let i = 0; i < N; i++) { if (lv[2][i]) lv[1][i] = 1; if (lv[1][i]) lv[0][i] = 1; }
   // 校验：塔脚离 L3 边
   const dr2 = edt(cell, W, H), sup = new Uint8Array(N); for (let i = 0; i < N; i++) sup[i] = lv[2][i] || (!cell[i] && inS[i] && R[i] > z.oc && dr2[i] * Q <= z.ringW) ? 1 : 0;   // 塔脚的支撑 = L3 + 走廊环（走廊环一律三层，v0.9.28；宽度按 0.8 × 走廊宽算）
