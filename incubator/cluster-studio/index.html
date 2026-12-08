@@ -157,7 +157,7 @@ const LAYER = { ground: [null, '#161616', 0, 5], water: ['water', COL.water, 0, 
 const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, housing: COL.housing, commercial: COL.commercial, office: COL.office }, DIM = { farm: '#9DC228', agripark: '#B8CC6F', public: '#CC3F19', housing: '#4C6A1E', commercial: '#262626', office: '#262626' };
 
 // ---- the model ---------------------------------------------------------------------------------------------
-let STEP = 4, SNAP = null, F = null, B = null, Z = null, K = null, M = null, A = null, CTX = null, GZ = null, GK = null, SITE = null, NAME = '';
+let STEP = 0, SNAP = null, F = null, B = null, Z = null, K = null, M = null, A = null, CTX = null, GZ = null, GK = null, SITE = null, NAME = '';
 const PHONE = document.documentElement.classList.contains('l2phone');
 const P = { zone: {}, parks: {}, mass: {} };
 const SRC = [{ id: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') },
