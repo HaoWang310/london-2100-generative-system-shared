@@ -218,6 +218,9 @@ function buildStructure(site, P, EXCL) { let RX = null, F = null, WOOL = null;
   const pl = +P.pull, CAP = pl > 1 && pl <= 1.5 ? 60 : 30;
   if ((P.mode || 'v0') === 'v0' && pl > 0.5 && (P.towerPin === 0 || towerBaseOf(P) !== 'plaza')) { const e = Math.min(30, Math.round(60 * (pl - 0.5))); /* 先放到 30 m；塔脚还落不进室时才继续放大，最多到 CAP */ RX = (site.coreAtt || site.cores || []).map(() => e); }
   for (let k = 0; k < 10; k++) { F = buildOnce(site, P, EXCL, RX);
+    /* v0.9.53：单独不拉的塔，室没能保持圆（长宽比 > 1.1，比如拉扯 2 时 Royal Docks 两座塔不拉的范围互相挤）：这座塔改回原来的做法，重算 */
+    if (F.pinned && F.pinned.some(v => v)) { const sq = F.pinned.map((v, i) => { if (!v) return false; const z = (F.plazas || []).find(q => q.ti === i); if (!z) return false; const r = z.poly.map(p => dist(p, z.c)); return Math.max(...r) / Math.min(...r) > 1.1; });
+      if (sq.some(v => v)) { P = { ...P, _unpin: F.pinned.map((v, i) => !v || sq[i]) }; RX = null; F = buildOnce(site, P, EXCL, RX); } }
     /* 没能单独不拉的塔（两座塔挨得太近）：和原来一样，拉扯 > 0.5 先把塔环放大 */
     if (!k && !RX && pl > 0.5 && F.pinned && F.pinned.some(v => !v) && (P.mode || 'v0') === 'v0') { const e = Math.min(30, Math.round(60 * (pl - 0.5))); RX = F.pinned.map(v => v ? 0 : e); continue; }
     const bad = (F.plazas || []).filter(z => !z.ok && ((RX && RX[z.ti]) || 0) < CAP); if (!bad.length) break;
@@ -305,7 +308,7 @@ function buildOnce(site, P, EXCL, RX) {
     /* v0.9.52：塔所在的室（半径约 0.9 × 塔环半径）离红线太近、中间放不下一条环形走廊时，这座塔也退回原来的做法。
        否则圆的室和红线之间剩一条窄缝，走廊被红线切掉，塔座外面没有板（Croydon、Royal Docks 用宽走廊参数时悬空 56 m、10 m） */
     const wR = Math.max(+P.wP || 0, +P.wCore || 0) + 2;
-    rings.forEach((g, i) => { const gi = AiL(g.c); if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; if (site.bdist && site.bdist(g.c) - 0.9 * g.r < wR) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
+    rings.forEach((g, i) => { const gi = AiL(g.c); if (P._unpin && P._unpin[i]) return; if (rings.some((o, j) => j !== i && dist(gi, AiL(o.c)) < 2.4 * (g.r + o.r))) return; if (site.bdist && site.bdist(g.c) - 0.9 * g.r < wR) return; const p = { g: gi, rc: 2.3 * g.r, ri: kI * g.r, ro: kO * g.r, ro0: kO * g.r }; PINR[i] = p; PINS.push(p); }); }
   const sstep = (v, a, b) => { if (v <= a) return 1; if (v >= b) return 0; const t = (v - a) / (b - a); return 1 - t * t * (3 - 2 * t); };
   const pinW = q => { const ws = PINS.map(p => sstep(dist(q, p.g), p.ri, p.ro)); const s = ws.reduce((a, b) => a + b, 0); return s > 1 ? ws.map(w => w / s) : ws; };
   const pinX = q => { const ws = pinW(q); let x = dot(sub(q, ctr), t0) * aS; ws.forEach((w, j) => { if (w) x -= (aS - 1) * w * dot(sub(q, PINS[j].g), t0); }); return x; };
@@ -978,16 +981,22 @@ function towerFeet(t) { const s = t[5] || 1, a = t[6] || 0, c = Math.cos(a), n =
 const PLAZA_Z = 7.2, PLAZA_T = 1.0;
 function makePlaza(t, ti, cellPolys, site, P) { const cell = cellPolys.findIndex(cp => inPolyS(t, cp.poly)); if (cell < 0) return null;
   const poly = cellPolys[cell].poly, c = [t[0], t[1]], rr = poly.map(p => Math.hypot(p[0] - c[0], p[1] - c[1])), rIn = Math.min(...rr);
-  const feet = towerFeet(t), fr = feet.flat().map(p => Math.hypot(p[0] - c[0], p[1] - c[1])), footMin = Math.min(...fr);
+  const gapOf = ft => { let g = Infinity; for (const F of ft) for (const p of F) g = Math.min(g, inPolyS(p, poly) ? polyD(p, poly) : -polyD(p, poly)); return g; };
+  /* v0.9.53：塔脚落不进室（室被拉扁）时，先在 0–120° 里转塔找一个塔脚都落得进的方向（三只脚，转 120° 是同一个样子）；找得到就转，不再靠放大塔环（拉扯 1.5 时 19 块地 21 / 33 → 33 / 33）。
+     原来的方向是让塔的一个角对着主线；转了以后记在 rot 里（度）。P.towerTurn = 0 关掉 */
+  let feet = towerFeet(t), rot = 0; if (P && P.towerTurn !== 0 && gapOf(feet) < 1) { const r0 = t[6] || 0; let best = { r: r0, g: gapOf(feet) };
+    for (let k = 1; k < 120; k++) { const tt = t.slice(); tt[6] = r0 + k * Math.PI / 180; const g = gapOf(towerFeet(tt)); if (g > best.g + 1e-9) best = { r: tt[6], g }; }
+    if (best.g >= 1) { t[6] = +best.r.toFixed(4); feet = towerFeet(t); rot = Math.round((best.r - r0) * 180 / Math.PI); } }
+  const fr = feet.flat().map(p => Math.hypot(p[0] - c[0], p[1] - c[1])), footMin = Math.min(...fr);
   const roads = (site.snap && site.snap.roads) || [], ring = findRoundabout(c, roads, rIn), oc = Math.max(10, Math.min(footMin - 4, ring ? ring.r - ring.w / 2 - 4 : Infinity));
-  let gap = Infinity; for (const F of feet) for (const p of F) gap = Math.min(gap, inPolyS(p, poly) ? polyD(p, poly) : -polyD(p, poly));
+  const gap = gapOf(feet);
   const RL = roads.map(rd => ({ w: rd.width || 6.5, pts: (rd.pts || []).map(q => [q[0] ?? q.x, q[1] ?? q.y]) })).filter(rd => rd.pts.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < Math.max(...rr) + 20));
   const onRoad = p => RL.some(rd => { for (let k = 1; k < rd.pts.length; k++) if (segD(p, rd.pts[k - 1], rd.pts[k]) < rd.w / 2 + 1.5) return true; return false; });
   const radii = []; if (ring) { const a = ring.r - ring.w / 2 - 3; if (a > oc + 3) radii.push(a); radii.push(ring.r + ring.w / 2 + 3); } else radii.push(oc + 4);
   while (radii[radii.length - 1] + 14 < Math.max(...rr)) radii.push(radii[radii.length - 1] + 14);
   const cols = []; for (const R of radii) { const n = Math.max(6, Math.round(2 * Math.PI * R / 12)); for (let k = 0; k < n; k++) { const a = 2 * Math.PI * (k + 0.5 * (radii.indexOf(R) % 2)) / n, p = [c[0] + R * Math.cos(a), c[1] + R * Math.sin(a)];
     if (!inPolyS(p, poly) || polyD(p, poly) < 2.5 || Math.hypot(p[0] - c[0], p[1] - c[1]) < oc + 2 || onRoad(p)) continue; cols.push([p[0], p[1], PLAZA_Z - PLAZA_T]); } }
-  return { ti, cell, poly, c, oc, ring, feet, cols, ringW: 0.8 * Math.max((P && P.wCore) || 20, (P && P.wP) || 20), z: PLAZA_Z, thick: PLAZA_T, area: Math.abs(polyArea(poly)) - Math.PI * oc * oc, gap, ok: gap >= 1 }; }
+  return { ti, cell, poly, c, oc, ring, feet, cols, ringW: 0.8 * Math.max((P && P.wCore) || 20, (P && P.wP) || 20), z: PLAZA_Z, thick: PLAZA_T, area: Math.abs(polyArea(poly)) - Math.PI * oc * oc, gap, ok: gap >= 1, rot }; }
 // ---- 三层退台塔座（v0.9.27）：塔所在的室里铺 L1 7.2 / L2 11.8 / L3 16.4 三层，塔立在 L3 上
 // 规则（对每个生成结果都适用，在 0.5 m 网格上用距离场做，最后描成光滑轮廓）：
 //  1 L3 = 三叶塔座：每片塔一片"叶"伸到走廊环；每两片塔之间一道向塔心凹进的圆弧（谷），弧的两端落在走廊环上、离塔脚 ≥ 3 m，

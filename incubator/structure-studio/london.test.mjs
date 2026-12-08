@@ -82,3 +82,19 @@ test('v0.9.52: a tower whose round cell would leave no room for a corridor befor
     const u = hangCheck(snapOf(name), PU); assert.ok(u.F.pinned.every(v => !v), name + ' user set: falls back'); assert.ok(u.towers.every(t => t.ok && t.hang === 0), name + ' user set: ' + JSON.stringify(u.towers.map(t => t.hang)));
     const d = hangCheck(snapOf(name), { ...P0 }); assert.ok(d.F.pinned.every(v => v), name + ' default: left out of the pull'); assert.ok(d.towers.every(t => t.ok && t.hang === 0)); }
 });
+
+// v0.9.53：塔脚落不进室（室被拉扁）时先转塔，在 0–120° 里找三只脚都落得进的方向，不再只靠放大塔环。
+// Hampstead Heath 拉扯 1.5：原来东边那座塔脚落不进（塔环放大到 60 m，室长宽比 2.84），现在两座都落得进、塔环只放大 30 m；towerTurn: 0 照旧
+test('v0.9.53: a tower whose feet do not fit is turned instead of only enlarging the ring (Hampstead Heath, pull 1.5)', () => {
+  const site = SS.prepareSite(snapOf('hampstead-heath')), A = SS.buildStructure(site, { ...P0, pull: 1.5 }, new Set()), B = SS.buildStructure(site, { ...P0, pull: 1.5, towerTurn: 0 }, new Set());
+  assert.ok(A.plazas.every(z => z.ok), 'all feet fit: ' + JSON.stringify(A.plazas.map(z => z.gap))); assert.ok(A.plazas.some(z => z.rot > 0) && A.plazas.every(z => z.rot >= 0 && z.rot < 120));
+  assert.ok(Math.max(...A.ringExtra) <= 30, 'ring enlarged no more than 30 m: ' + A.ringExtra);
+  assert.ok(B.plazas.some(z => !z.ok) && B.plazas.every(z => !z.rot), 'old way: a foot outside the cell');
+  const r = hangCheck(snapOf('hampstead-heath'), { ...P0, pull: 1.5 }); assert.ok(r.towers.every(t => t.ok && t.hang === 0) && r.D.stats.badPlates === 0);
+  const D = SS.buildStructure(SS.prepareSite(JSON.parse(readFileSync(new URL('assets/station-p2.snapshot.json', dir), 'utf8'))), { ...P0 }, new Set()); assert.ok(D.plazas.every(z => z.ok && !z.rot), 'P2 default: nothing turned');
+});
+// v0.9.53：单独不拉的塔，室没能保持圆（长宽比 > 1.1）时改回原来的做法。仓库里 Royal Docks 的快照拉扯 2 时，东边那座塔的室被挤成梭形、悬空约 16 m；现在不悬空
+test('v0.9.53: a left-out tower whose cell is squashed falls back to the old way (Royal Docks, pull 2)', () => {
+  const r = hangCheck(snapOf('royal-docks'), { ...P0, pull: 2 }); assert.deepEqual(r.F.pinned, [true, false]); assert.ok(r.towers.every(t => t.ok && t.hang === 0), JSON.stringify(r.towers.map(t => t.hang)));
+  const d = hangCheck(snapOf('royal-docks'), { ...P0 }); assert.deepEqual(d.F.pinned, [true, true]);
+});
