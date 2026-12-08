@@ -1,0 +1,154 @@
+/* Cluster Studio · the site in detail (8 Dec 2026). Step 0 shows Structure Studio's own result, not a stand-in:
+   its three walkway levels, ramps, columns, the towers' terraces and the planting towers come from its engines
+   (SS.buildStructure, SS.meshes, SS.deck, SS.tower) and its tower model. This file only adds what those do not hold:
+
+     the towers' floors     a plate every 3.6 m, its outline the shell's own section set 0.45 m in, so the skin stays
+                            smooth; the open side bows outward; planting on every plate; three platforms join the petals
+     the streets            carriageways by grade; a green median and lamps on main streets; a centre line on through
+                            streets; at junctions a zebra crossing at the mouth of each street, a stop line and signals
+     the planting factory   a parapet along every deck edge; a planting strip on the deck, set in from its edge, so its
+                            lines follow the structure; under each flat run a web and four tiers of trays, kept clear
+                            of the ramps and, under the first level, of the streets
+
+   CSSite.build(SS, CS, snapshot, F, P, { tower, deck, sub, cell }) -> { layers, stats }     EPSG:27700 metres, z up */
+(function (root) {
+  'use strict';
+  var FLOOR = 3.6, PLATE_IN = 0.45, BOW = 0.14, EDGE = 3.2, RING = 4.6, TRAY_IN = 2.4, TRAY_DEEP = 12, RAMP_CLEAR = 9, PARAPET = 1.2;
+
+  // ---- small geometry -------------------------------------------------------------------------------------------
+  function hull(P) { P = P.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }); var n = P.length, H = [], k = 0, i;
+    function cr(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    for (i = 0; i < n; i++) { while (k >= 2 && cr(H[k - 2], H[k - 1], P[i]) <= 0) k--; H[k++] = P[i]; }
+    for (i = n - 2, n = k + 1; i >= 0; i--) { while (k >= n && cr(H[k - 2], H[k - 1], P[i]) <= 0) k--; H[k++] = P[i]; }
+    H.length = k - 1; return H; }                                                    // counter-clockwise
+  function area(P) { var a = 0; for (var i = 0; i < P.length; i++) { var p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; }
+  function centroid(P) { var x = 0, y = 0; for (var i = 0; i < P.length; i++) { x += P[i][0]; y += P[i][1]; } return [x / P.length, y / P.length]; }
+  // a convex polygon cut by the half-plane to the left of a -> b
+  function clip(P, a, b) { var out = [], n = P.length, dx = b[0] - a[0], dy = b[1] - a[1]; for (var i = 0; i < n; i++) { var p = P[i], q = P[(i + 1) % n], sp = dx * (p[1] - a[1]) - dy * (p[0] - a[0]), sq = dx * (q[1] - a[1]) - dy * (q[0] - a[0]);
+      if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { var t = sp / (sp - sq); out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); } } return out; }
+  function inset(P, d) { var Q = P; for (var i = 0; i < P.length && Q.length >= 3; i++) { var a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue; var nx = -(b[1] - a[1]) / l * d, ny = (b[0] - a[0]) / l * d; Q = clip(Q, [a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]); } return Q.length >= 3 ? Q : null; }
+  function overlap(A, B) { var Q = A; for (var i = 0; i < B.length && Q.length >= 3; i++) Q = clip(Q, B[i], B[(i + 1) % B.length]); return Q.length >= 3 ? Math.abs(area(Q)) : 0; }
+  function push(A, a, b, c) { A.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+  function quad(A, a, b, c, d) { push(A, a, b, c); push(A, a, c, d); }
+  function fan(A, P, z) { for (var i = 1; i + 1 < P.length; i++) push(A, [P[0][0], P[0][1], z], [P[i][0], P[i][1], z], [P[i + 1][0], P[i + 1][1], z]); }
+  function wall(A, P, z0, z1) { for (var i = 0; i < P.length; i++) { var p = P[i], q = P[(i + 1) % P.length]; quad(A, [p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1]); } }
+  function box(A, c, t, n, l, w, z0, z1) { var q = [[c[0] - t[0] * l / 2 - n[0] * w / 2, c[1] - t[1] * l / 2 - n[1] * w / 2], [c[0] + t[0] * l / 2 - n[0] * w / 2, c[1] + t[1] * l / 2 - n[1] * w / 2], [c[0] + t[0] * l / 2 + n[0] * w / 2, c[1] + t[1] * l / 2 + n[1] * w / 2], [c[0] - t[0] * l / 2 + n[0] * w / 2, c[1] - t[1] * l / 2 + n[1] * w / 2]];
+    fan(A, q, z1); if (z1 - z0 > 0.2) wall(A, q, z0, z1); return q; }
+  // a street as a line: lengths along it, a point and its direction at s, the nearest s to a point
+  function line(pts) { var L = [0]; for (var i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { p: pts, L: L, len: L[L.length - 1] }; }
+  function at(l, s) { s = Math.max(0, Math.min(l.len, s)); var i = 1; while (i < l.L.length - 1 && l.L[i] < s) i++; var a = l.p[i - 1], b = l.p[i], d = l.L[i] - l.L[i - 1] || 1, t = (s - l.L[i - 1]) / d; return { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], t: [(b[0] - a[0]) / d, (b[1] - a[1]) / d] }; }
+  function near(l, p) { var bd = Infinity, bs = 0; for (var i = 1; i < l.p.length; i++) { var a = l.p[i - 1], b = l.p[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); if (d < bd) { bd = d; bs = l.L[i - 1] + t * Math.sqrt(L2); } } return { d: bd, s: bs }; }
+  function ribbon(A, l, s0, s1, hw, z, caps) { var n = Math.max(1, Math.ceil((s1 - s0) / 3)), prev = null; for (var i = 0; i <= n; i++) { var q = at(l, s0 + (s1 - s0) * i / n), nx = -q.t[1] * hw, ny = q.t[0] * hw, cur = [[q.p[0] + nx, q.p[1] + ny, z], [q.p[0] - nx, q.p[1] - ny, z], q];
+      if (prev) quad(A, prev[0], prev[1], cur[1], cur[0]); prev = cur;
+      if (caps && (i === 0 || i === n)) { var sg = i === 0 ? -1 : 1, m = 8, ring = []; for (var k = 0; k <= m; k++) { var a = -Math.PI / 2 + Math.PI * k / m, cx = Math.cos(a) * hw, sy = Math.sin(a) * hw; ring.push([q.p[0] + sg * q.t[0] * cx - q.t[1] * sy, q.p[1] + sg * q.t[1] * cx + q.t[0] * sy]); } fan(A, [q.p].concat(ring), z); } } }
+
+  // ---- grid tools: exact distance to the deck's own outline, contours pushed up (CS._raise) -------------------------
+  function edt(on, W, H, g) { var INF = 1e20, n = Math.max(W, H), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1), out = new Float32Array(W * H), x, y, q, k, s;
+    function pass(len) { k = 0; v[0] = 0; z[0] = -INF; z[1] = INF; for (q = 1; q < len; q++) { do { s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+      k = 0; for (q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; } }
+    for (x = 0; x < W; x++) { for (y = 0; y < H; y++) f[y] = on[y * W + x] ? 0 : INF; pass(H); for (y = 0; y < H; y++) out[y * W + x] = d[y]; }
+    for (y = 0; y < H; y++) { for (x = 0; x < W; x++) f[x] = out[y * W + x]; pass(W); for (x = 0; x < W; x++) out[y * W + x] = Math.min(1e6, Math.sqrt(d[x])) * g; } return out; }
+  function maxFilter(f, W, H, r) { var t = new Float32Array(W * H), x, y, k, m; for (y = 0; y < H; y++) for (x = 0; x < W; x++) { m = 0; for (k = Math.max(0, x - r); k <= Math.min(W - 1, x + r); k++) if (f[y * W + k] > m) m = f[y * W + k]; t[y * W + x] = m; }
+    var o = new Float32Array(W * H); for (x = 0; x < W; x++) for (y = 0; y < H; y++) { m = 0; for (k = Math.max(0, y - r); k <= Math.min(H - 1, y + r); k++) if (t[k * W + x] > m) m = t[k * W + x]; o[y * W + x] = m; } return o; }
+
+  function decodeTower(j) { function b64(s, T) { var u; if (typeof atob === 'function') { var b = atob(s); u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); } else { var B = Buffer.from(s, 'base64'); u = new Uint8Array(B.length); u.set(B); } return new T(u.buffer); }
+    return { petals: j.towers.map(function (t) { var m = t.mesh || t.shell; return { id: t.id, v: b64(m.v, Int16Array), i: b64(m.i, Uint16Array) }; }) }; }
+
+  // ---- the planting towers: shells, floors, planting, the three platforms ------------------------------------------------
+  function towers(SS, F, model, out, st) { var shell = out.shell = [], plate = out.plate = [], green = out.plateGreen = [], link = out.link = []; st.floors = 0; st.floorA = 0; st.links = 0; st.linkZ = [];
+    F.towers.forEach(function (t) { if (!t[5] || !model) return; var base = t[7] || 16.4, f = SS.tower.xf(t, -1), hulls = [];
+      model.petals.forEach(function (pt) { var n = pt.v.length / 3, V = new Array(n), i, zmax = 0; for (i = 0; i < n; i++) { V[i] = f(pt.v[3 * i] / 100, pt.v[3 * i + 1] / 100, pt.v[3 * i + 2] / 100, null); if (V[i][2] > zmax) zmax = V[i][2]; }
+        for (i = 0; i < pt.i.length; i += 3) push(shell, V[pt.i[i]], V[pt.i[i + 1]], V[pt.i[i + 2]]);
+        var levels = {}, K = Math.floor((zmax - 2 - base) / FLOOR), cuts = []; for (var k = 1; k <= K; k++) cuts.push([]);
+        for (i = 0; i < pt.i.length; i += 3) { var a = V[pt.i[i]], b = V[pt.i[i + 1]], c = V[pt.i[i + 2]], lo = Math.min(a[2], b[2], c[2]), hi = Math.max(a[2], b[2], c[2]);
+          for (k = Math.max(1, Math.ceil((lo + 0.2 - base) / FLOOR)); k <= K && base + k * FLOOR - 0.2 < hi; k++) { var z = base + k * FLOOR - 0.2, E = [[a, b], [b, c], [c, a]];
+            for (var e = 0; e < 3; e++) { var p = E[e][0], q = E[e][1]; if ((p[2] - z) * (q[2] - z) < 0) { var s = (z - p[2]) / (q[2] - p[2]); cuts[k - 1].push([p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]); } } } }
+        for (k = 1; k <= K; k++) { if (cuts[k - 1].length < 6) continue; var H = hull(cuts[k - 1]); if (H.length < 3 || Math.abs(area(H)) < 25) continue; var z1 = base + k * FLOOR, P = inset(H, PLATE_IN); if (!P) continue;
+          // the open side: the hull's longest edge is the chord across the shell's opening; the plate bows out over it
+          var bi = 0, bl = 0; for (i = 0; i < P.length; i++) { var l = Math.hypot(P[(i + 1) % P.length][0] - P[i][0], P[(i + 1) % P.length][1] - P[i][1]); if (l > bl) { bl = l; bi = i; } }
+          if (bl > 6) { var A = P[bi], B = P[(bi + 1) % P.length], nx = (B[1] - A[1]) / bl, ny = -(B[0] - A[0]) / bl, arc = []; for (i = 1; i < 16; i++) { var u = i / 16, sag = BOW * bl * 4 * u * (1 - u); arc.push([A[0] + (B[0] - A[0]) * u + nx * sag, A[1] + (B[1] - A[1]) * u + ny * sag]); } P = P.slice(0, bi + 1).concat(arc, P.slice(bi + 1)); }
+          fan(plate, P, z1); wall(plate, P, z1 - 0.5, z1); var Gp = inset(P, 0.9); if (Gp) fan(green, Gp, z1 + 0.04);
+          levels[k] = H; st.floors++; st.floorA += Math.abs(area(P)); }
+        hulls.push(levels); });
+      // three platforms where all three petals have a floor: a star with a triangular well, an arm to each petal
+      if (hulls.length < 3) return; var common = Object.keys(hulls[0]).map(Number).filter(function (k) { return hulls[1][k] && hulls[2][k]; }).sort(function (a, b) { return a - b; }); if (common.length < 6) return;
+      [0.22, 0.5, 0.78].forEach(function (fr) { var k = common[Math.floor(common.length * fr)], z = base + k * FLOOR, H3 = [hulls[0][k], hulls[1][k], hulls[2][k]], cs = H3.map(centroid), c = [(cs[0][0] + cs[1][0] + cs[2][0]) / 3, (cs[0][1] + cs[1][1] + cs[2][1]) / 3];
+        var arms = H3.map(function (H) { var bd = Infinity, bp = null; for (var i = 0; i < H.length; i++) { var a = H[i], b = H[(i + 1) % H.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), p = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < bd) { bd = d; bp = p; } } return { a: Math.atan2(bp[1] - c[1], bp[0] - c[0]), l: bd + 4 }; });
+        var N = 96, outer = [], inner = [], ph = arms[0].a + Math.PI / 3;
+        for (var i = 0; i < N; i++) { var th = i / N * Math.PI * 2, r = 7; arms.forEach(function (m) { var d = Math.atan2(Math.sin(th - m.a), Math.cos(th - m.a)), w = Math.exp(-(d / (4.2 / m.l + 0.16)) * (d / (4.2 / m.l + 0.16))); r = Math.max(r, 7 + (m.l - 7) * w); });
+          var d3 = ((th - ph) % (Math.PI * 2 / 3) + Math.PI * 2 / 3) % (Math.PI * 2 / 3) - Math.PI / 3, rh = Math.min(4.6, 2.3 / Math.cos(d3));
+          outer.push([c[0] + r * Math.cos(th), c[1] + r * Math.sin(th)]); inner.push([c[0] + rh * Math.cos(th), c[1] + rh * Math.sin(th)]); }
+        for (i = 0; i < N; i++) { var j = (i + 1) % N; quad(link, [outer[i][0], outer[i][1], z], [outer[j][0], outer[j][1], z], [inner[j][0], inner[j][1], z], [inner[i][0], inner[i][1], z]); quad(link, [outer[i][0], outer[i][1], z - 1], [outer[j][0], outer[j][1], z - 1], [inner[j][0], inner[j][1], z - 1], [inner[i][0], inner[i][1], z - 1]); }
+        wall(link, outer, z - 1, z); wall(link, inner, z - 1, z); st.links++; if (st.linkZ.length < 3) st.linkZ.push(Math.round(z * 10) / 10); }); }); }
+
+  // ---- the streets ---------------------------------------------------------------------------------------------------
+  function streets(snap, out, st) { var asph = out.asphalt = [], mark = out.marking = [], med = out.median = [], pole = out.pole = [], head = out.signal = [], R = out.sigRed = [], Am = out.sigAmber = [], Gn = out.sigGreen = [];
+    var ZG = { main: 0.24, through: 0.22, local: 0.2 }, roads = (snap.roads || []).filter(function (r) { return r.pts && r.pts.length > 1; }).map(function (r) { return { l: line(r.pts), w: r.width || 6.5, g: r.grade || 'local' }; });
+    roads.forEach(function (r) { ribbon(asph, r.l, 0, r.l.len, r.w / 2, ZG[r.g] || 0.2, true); });
+    // junctions that get crossings: a main or a through street, three ways or more
+    var J = []; (snap.junctions || []).forEach(function (j) { var p = [j.x, j.y], arms = []; roads.forEach(function (r) { var q = near(r.l, p); if (q.d >= 4) return; if (r.l.len - q.s > 14) arms.push({ r: r, s: q.s, sg: 1 }); if (q.s > 14) arms.push({ r: r, s: q.s, sg: -1 }); });
+      if (arms.length >= 3 && arms.some(function (a) { return a.r.g === 'main' || a.r.g === 'through'; })) J.push({ p: p, arms: arms, w: Math.max.apply(null, arms.map(function (a) { return a.r.w; })) }); });
+    var cand = []; J.forEach(function (j) { j.arms.forEach(function (a) { var others = j.arms.filter(function (o) { return o.r !== a.r; }).map(function (o) { return o.r; }), d0 = j.w / 2 + 3.5;
+        if (others.length) { for (d0 = 0; d0 < 30; d0 += 0.5) { var pt = at(a.r.l, a.s + a.sg * d0).p; if (!others.some(function (o) { return near(o.l, pt).d < o.w / 2 + 1; })) break; } if (d0 >= 30) d0 = j.w / 2 + 3.5; }   // at the mouth: 1 m back from the edge of the street it meets
+        var q = at(a.r.l, a.s + a.sg * d0), q2 = at(a.r.l, a.s + a.sg * (d0 + 1)), t = [q2.p[0] - q.p[0], q2.p[1] - q.p[1]], tl = Math.hypot(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl]; var n = [-t[1], t[0]], w = a.r.w, hw = w / 2;
+        cand.push({ q: q.p, t: t, n: n, w: w, g: a.r.g, poly: [[q.p[0] - n[0] * hw, q.p[1] - n[1] * hw], [q.p[0] + t[0] * 4.65 - n[0] * hw, q.p[1] + t[1] * 4.65 - n[1] * hw], [q.p[0] + t[0] * 4.65 + n[0] * hw, q.p[1] + t[1] * 4.65 + n[1] * hw], [q.p[0] + n[0] * hw, q.p[1] + n[1] * hw]] }); }); });
+    cand.sort(function (a, b) { return b.w - a.w; }); var kept = []; st.zebraDropped = 0;
+    cand.forEach(function (z) { var az = Math.abs(area(z.poly)); for (var i = 0; i < kept.length; i++) { var k = kept[i]; if (Math.abs(k.q[0] - z.q[0]) > 30 || Math.abs(k.q[1] - z.q[1]) > 30) continue; var P = area(k.poly) > 0 ? k.poly : k.poly.slice().reverse(), Q = area(z.poly) > 0 ? z.poly : z.poly.slice().reverse();
+        if (overlap(Q, P) > 0.2 * Math.min(az, Math.abs(area(k.poly)))) { st.zebraDropped++; return; } } kept.push(z); });   // two crossings on one spot: the wider street's stays
+    kept.forEach(function (z) { var q = z.q, t = z.t, n = z.n, w = z.w, zz = (ZG[z.g] || 0.2) + 0.05;
+      for (var k = -w / 2 + 0.9; k < w / 2 - 0.6; k += 1.1) box(mark, [q[0] + n[0] * k + t[0] * 1.75, q[1] + n[1] * k + t[1] * 1.75], t, n, 3.5, 0.55, 0, zz);
+      box(mark, [q[0] + t[0] * 4.6, q[1] + t[1] * 4.6], t, n, 0.35, w - 0.8, 0, zz);
+      var pp = [q[0] + t[0] * 5.2 - n[0] * (w / 2 + 0.9), q[1] + t[1] * 5.2 - n[1] * (w / 2 + 0.9)], fr = [pp[0] - t[0] * 0.27, pp[1] - t[1] * 0.27];     // traffic keeps left: the signal stands on the left of the approach
+      box(pole, pp, t, n, 0.22, 0.22, 0, 4.2); box(head, pp, t, n, 0.5, 0.45, 4.2, 5.4); box(R, fr, t, n, 0.06, 0.26, 4.96, 5.14); box(Am, fr, t, n, 0.06, 0.26, 4.71, 4.89); box(Gn, fr, t, n, 0.06, 0.26, 4.46, 4.64); });
+    st.junctions = J.length; st.zebras = kept.length; st.crossings = kept.map(function (z) { return z.poly; }); st.medians = 0; st.lamps = 0;
+    roads.forEach(function (r) { var near_ = J.filter(function (j) { return near(r.l, j.p).d < 4; }).map(function (j) { return { s: near(r.l, j.p).s, r: j.w / 2 + 9.5 }; }), clear = function (s) { return !near_.some(function (j) { return Math.abs(j.s - s) < j.r; }); };
+      if (r.g === 'main') { var s0 = -1; for (var s = 0; s <= r.l.len + 1; s += 1) { var ok = s <= r.l.len && clear(s) && s > 2 && s < r.l.len - 2; if (ok && s0 < 0) s0 = s; if (!ok && s0 >= 0) { if (s - 1 - s0 >= 8) { ribbon(mark, r.l, s0, s - 1, 1.34, 0.33, true); ribbon(med, r.l, s0, s - 1, 1.2, 0.36, true); st.medians++; } s0 = -1; } }
+        for (var i = 0, sl = 20; sl < r.l.len - 20; sl += 42, i++) { if (!clear(sl)) continue; var q = at(r.l, sl), sd = i % 2 ? 1 : -1, n = [-q.t[1] * sd, q.t[0] * sd], pp = [q.p[0] + n[0] * (r.w / 2 + 0.8), q.p[1] + n[1] * (r.w / 2 + 0.8)]; box(pole, pp, q.t, n, 0.2, 0.2, 0, 6.5); box(pole, [pp[0] - n[0] * 0.9, pp[1] - n[1] * 0.9], q.t, n, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }
+      if (r.g === 'through') for (s = 4; s < r.l.len - 7; s += 9) if (clear(s) && clear(s + 3)) ribbon(mark, r.l, s, s + 3, 0.09, 0.26, false); }); }
+
+  // ---- the structure as Structure Studio makes it, and the planting factory in it -----------------------------------------
+  function structure(SS, CS, snap, F, P, opt, out, st) { var M = SS.meshes(F, P), DK = Object.assign({}, SS.deck.DEF, opt.deck || {}), deck = SS.deck.buildDeck(F, DK), dm = SS.deck.deckMesh(deck, opt.sub || DK.sub);
+    function keep(arr) { var k = SS.tower.keepOutside(arr, F.towers), o = new Float32Array(k.length * 9); for (var i = 0; i < k.length; i++) o.set(arr.subarray(k[i] * 9, k[i] * 9 + 9), i * 9); return { a: o, k: k }; }
+    var T = keep(dm.top), top = T.a, lv = new Uint8Array(top.length / 9), i, k; for (i = 0; i < lv.length; i++) lv[i] = dm.lvl[3 * T.k[i]];
+    out.deckSide = Array.from(keep(dm.side).a); out.deckBottom = opt.noBottom ? [] : Array.from(keep(dm.bottom).a); var LZ = SS.deck.LV, byL = [[], [], [], []];
+    for (i = 0; i < lv.length; i++) { var L = Math.min(3, lv[i]), A = byL[L]; for (k = 0; k < 9; k++) A.push(top[9 * i + k]); }
+    if (M.plaza && M.plaza.top.length) { for (i = 0; i < M.plaza.top.length / 9; i++) { A = byL[Math.min(3, M.plaza.lvl[i])]; for (k = 0; k < 9; k++) A.push(M.plaza.top[9 * i + k]); } out.deckSide = out.deckSide.concat(Array.from(M.plaza.side)); if (!opt.noBottom) out.deckBottom = out.deckBottom.concat(Array.from(M.plaza.bottom)); }
+    out.deck1 = byL[1].concat(byL[0]); out.deck2 = byL[2]; out.deck3 = byL[3];
+    var cols = SS.deck.columnsFit(dm.top, F.columns, DK.thick || 1).cols.concat(M.plaza ? M.plaza.cols : []), C = out.column = [];
+    cols.forEach(function (c) { box(C, [c[0], c[1]], [1, 0], [0, 1], 1.6, 1.6, c[3] || 0, c[2] != null ? c[2] : LZ[1] - 0.2); }); st.columns = cols.length; st.deck = deck.stats;
+    // the parapet: every open edge of the deck's top
+    var n = top.length / 9, map = new Map(), V = [], idx = new Int32Array(n * 3), vi; for (i = 0; i < n * 3; i++) { var key = Math.round(top[3 * i] * 50) + ',' + Math.round(top[3 * i + 1] * 50) + ',' + Math.round(top[3 * i + 2] * 20); vi = map.get(key); if (vi === undefined) { vi = V.length; V.push([top[3 * i], top[3 * i + 1], top[3 * i + 2]]); map.set(key, vi); } idx[i] = vi; }
+    var ec = new Map(); function ek(a, b) { return a < b ? a * 4194304 + b : b * 4194304 + a; }
+    for (i = 0; i < n; i++) for (k = 0; k < 3; k++) { var e = ek(idx[3 * i + k], idx[3 * i + (k + 1) % 3]); ec.set(e, (ec.get(e) || 0) + 1); }
+    var par = out.parapet = []; ec.forEach(function (c, e) { if (c !== 1) return; var a = V[Math.floor(e / 4194304)], b = V[e % 4194304]; quad(par, a, b, [b[0], b[1], b[2] + PARAPET], [a[0], a[1], a[2] + PARAPET]); });
+    // one grid over the deck; per level: the flat plate, the exact distance of every cell from the plate's own outline
+    var g = opt.cell || 2, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (i = 0; i < top.length; i += 3) { if (top[i] < x0) x0 = top[i]; if (top[i] > x1) x1 = top[i]; if (top[i + 1] < y0) y0 = top[i + 1]; if (top[i + 1] > y1) y1 = top[i + 1]; }
+    x0 = Math.floor(x0) - 4; y0 = Math.floor(y0) - 4; var W = Math.ceil((x1 - x0) / g) + 5, H = Math.ceil((y1 - y0) / g) + 5, N = W * H;
+    var flat = new Uint8Array(n), ramp = new Uint8Array(N); for (i = 0; i < n; i++) { L = lv[i]; var ok = L >= 1 && L <= 3; for (k = 0; ok && k < 3; k++) if (Math.abs(top[9 * i + 3 * k + 2] - LZ[L]) > 0.3) ok = false; flat[i] = ok ? L : 0; }
+    function raster(buf, tri, val) { var ax = (top[tri] - x0) / g, ay = (top[tri + 1] - y0) / g, bx = (top[tri + 3] - x0) / g, by = (top[tri + 4] - y0) / g, cx = (top[tri + 6] - x0) / g, cy = (top[tri + 7] - y0) / g, d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) return;
+      for (var y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= Math.min(H - 1, Math.floor(Math.max(ay, by, cy))); y++) for (var x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= Math.min(W - 1, Math.floor(Math.max(ax, bx, cx))); x++) { var px = x + 0.5, py = y + 0.5, w0 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d, w1 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d; if (w0 >= -0.02 && w1 >= -0.02 && w0 + w1 <= 1.02) buf[y * W + x] = val; } }
+    for (i = 0; i < n; i++) if (!flat[i]) raster(ramp, 9 * i, 1);
+    var road = new Uint8Array(N); (snap.roads || []).forEach(function (r) { var p = r.pts || [], rad = 8 / g; for (var s = 0; s + 1 < p.length; s++) { var a = [(p[s][0] - x0) / g, (p[s][1] - y0) / g], b = [(p[s + 1][0] - x0) / g, (p[s + 1][1] - y0) / g], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+        for (var y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - rad)); y <= Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + rad)); y++) for (var x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - rad)); x <= Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + rad)); x++) { var t = Math.max(0, Math.min(1, ((x + 0.5 - a[0]) * dx + (y + 0.5 - a[1]) * dy) / L2)); if (Math.hypot(x + 0.5 - a[0] - t * dx, y + 0.5 - a[1] - t * dy) <= rad) road[y * W + x] = 1; } } });
+    var dRamp = edt(ramp, W, H, g), dRoad = edt(road, W, H, g), mask = new Uint8Array(N), d = new Float32Array(N), f = new Float32Array(N), CAP = 14; st.stripA = 0; st.trayA = 0;
+    for (L = 1; L <= 3; L++) { mask.fill(0); var any = false; for (i = 0; i < n; i++) if (flat[i] === L) { raster(mask, 9 * i, 1); any = true; } if (!any) continue;
+      for (i = 0; i < N; i++) d[i] = mask[i] ? CAP : 0;
+      var cnt = new Map(); for (i = 0; i < n; i++) if (flat[i] === L) for (k = 0; k < 3; k++) { e = ek(idx[3 * i + k], idx[3 * i + (k + 1) % 3]); cnt.set(e, (cnt.get(e) || 0) + 1); }
+      cnt.forEach(function (c, e) { if (c !== 1) return; var a = V[Math.floor(e / 4194304)], b = V[e % 4194304], ax = (a[0] - x0) / g, ay = (a[1] - y0) / g, bx = (b[0] - x0) / g, by = (b[1] - y0) / g, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, r = CAP / g;
+        for (var y = Math.max(0, Math.floor(Math.min(ay, by) - r)); y <= Math.min(H - 1, Math.ceil(Math.max(ay, by) + r)); y++) for (var x = Math.max(0, Math.floor(Math.min(ax, bx) - r)); x <= Math.min(W - 1, Math.ceil(Math.max(ax, bx) + r)); x++) { var q = y * W + x; if (!mask[q]) continue; var t = Math.max(0, Math.min(1, ((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / L2)), dd = Math.hypot(x + 0.5 - ax - t * dx, y + 0.5 - ay - t * dy) * g; if (dd < d[q]) d[q] = dd; } });
+      var zt = LZ[L], zb = zt - 1, X = x0 + g / 2, Y = y0 + g / 2;
+      for (i = 0; i < N; i++) f[i] = mask[i] ? Math.min(d[i] - EDGE, EDGE + RING - d[i]) : -1;                          // the planting strip: set in from the edge, so its lines run with the structure
+      st.stripA += CS._raise(out, f, W, H, X, Y, zt + 0.06, zt + 0.06, 'strip', null, g);
+      for (i = 0; i < N; i++) f[i] = mask[i] ? Math.min(d[i] - TRAY_IN, TRAY_DEEP - d[i], dRamp[i] - RAMP_CLEAR, L === 1 ? (road[i] ? -1 : dRoad[i] - 0.5) : 99) : -1;   // trays: only under flat runs, clear of the ramps; under level 1 not over a street
+      var W2 = W >> 1, H2 = H >> 1, f2 = new Float32Array(W2 * H2); for (var yy = 0; yy < H2; yy++) for (var xx = 0; xx < W2; xx++) f2[yy * W2 + xx] = f[(2 * yy) * W + 2 * xx];        // trays and web on every second cell: they hang under the deck, half the triangles is enough
+      for (k = 0; k < 4; k++) { var a4 = CS._raise(out, f2, W2, H2, X, Y, zb - 0.55 - 0.72 * k, zb - 0.67 - 0.72 * k, 'tray', 'tray', 2 * g); st.trayA += a4; }
+      var mx = maxFilter(d, W, H, Math.round(9 / g)); for (i = 0; i < N; i++) f[i] = mask[i] && f[i] >= 0 ? d[i] - Math.max(3, mx[i] - 0.9) : -1;                              // the web: along the middle of the run
+      for (yy = 0; yy < H2; yy++) for (xx = 0; xx < W2; xx++) f2[yy * W2 + xx] = f[(2 * yy) * W + 2 * xx];
+      CS._raise(out, f2, W2, H2, X, Y, zb, zb - 3.2, 'web', 'web', 2 * g); } }
+
+  function build(SS, CS, snap, F, P, opt) { opt = opt || {}; var out = {}, st = {}; structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
+    var layers = {}; for (var k in out) if (out[k] && out[k].length) layers[k] = out[k] instanceof Float32Array ? out[k] : new Float32Array(out[k]); return { layers: layers, stats: st }; }
+
+  var API = { build: build, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, parapet: PARAPET }, _hull: hull, _inset: inset, _overlap: overlap, _area: area };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CSSite = API;
+})(typeof self !== 'undefined' ? self : this);

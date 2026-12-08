@@ -12,7 +12,7 @@
    CS.account(base, parked, mass)  step 5: the clusters' areas, floor space, residents and jobs                */
 (function (root) {
   'use strict';
-  var G = 2, INF = 1e20;
+  var G = 2, GRID = G, INF = 1e20;
   var DEF = {
     zone: { spacing: 400, cutoff: 0.30, farmNear: 0.25, farm600: 0.50, farmMax: 0.70, mainD: 9, thruD: 8, waterD: 12,
             mix: { housing: 0.44, public: 0.26, office: 0.16, commercial: 0.14 } },
@@ -26,13 +26,13 @@
 
   // ---- grid tools -------------------------------------------------------------------------------------------
   // exact Euclidean distance (metres) from every cell to the nearest cell where on[i] is set
-  function edt(on, W, H) {
+  function edt(on, W, H, g) { g = g || G;
     var n = Math.max(W, H), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1), out = new Float32Array(W * H), x, y, q, k, s;
     function pass(len) { k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
       for (q = 1; q < len; q++) { do { s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
       k = 0; for (q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; } }
     for (x = 0; x < W; x++) { for (y = 0; y < H; y++) f[y] = on[y * W + x] ? 0 : INF; pass(H); for (y = 0; y < H; y++) out[y * W + x] = d[y]; }
-    for (y = 0; y < H; y++) { for (x = 0; x < W; x++) f[x] = out[y * W + x]; pass(W); for (x = 0; x < W; x++) out[y * W + x] = Math.min(1e6, Math.sqrt(d[x])) * G; }
+    for (y = 0; y < H; y++) { for (x = 0; x < W; x++) f[x] = out[y * W + x]; pass(W); for (x = 0; x < W; x++) out[y * W + x] = Math.min(1e6, Math.sqrt(d[x])) * g; }
     return out; }
   function blur(f, W, H, times) { var t = new Float32Array(W * H), x, y, i;
     for (var n = 0; n < (times || 1); n++) {
@@ -56,19 +56,19 @@
   /* A contour pushed up. f holds values at cell centres of a w x h window whose cell (0,0) has its centre at
      (x0, y0); "inside" is f >= 0. Writes the top at zTop into out[cap] and, with zBot < zTop, the sides into
      out[wall]. Whole squares of a row are joined into one strip. Returns the area of the top (m2). */
-  function raise(out, f, w, h, x0, y0, zTop, zBot, cap, wall) { var C = out[cap] || (out[cap] = []), Wl = wall ? (out[wall] || (out[wall] = [])) : null, area = 0, P = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], cut = [[0, 0], [0, 0], [0, 0], [0, 0]];
+  function raise(out, f, w, h, x0, y0, zTop, zBot, cap, wall, g) { g = g || GRID; var C = out[cap] || (out[cap] = []), Wl = wall ? (out[wall] || (out[wall] = [])) : null, area = 0, P = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], cut = [[0, 0], [0, 0], [0, 0], [0, 0]];
     var ox = [0, 1, 1, 0], oy = [0, 0, 1, 1];
     for (var j = 0; j < h - 1; j++) { var run = -1;
       for (var i = 0; i < w; i++) { var full = false, v0, v1, v2, v3;
         if (i < w - 1) { v0 = f[j * w + i]; v1 = f[j * w + i + 1]; v2 = f[(j + 1) * w + i + 1]; v3 = f[(j + 1) * w + i]; full = v0 >= 0 && v1 >= 0 && v2 >= 0 && v3 >= 0; }
         if (full) { if (run < 0) run = i; continue; }
-        if (run >= 0) { var xa = x0 + run * G, xb = x0 + i * G, ya = y0 + j * G, yb = ya + G; C.push(xa, ya, zTop, xb, ya, zTop, xb, yb, zTop, xa, ya, zTop, xb, yb, zTop, xa, yb, zTop); area += (xb - xa) * G; run = -1; }
+        if (run >= 0) { var xa = x0 + run * g, xb = x0 + i * g, ya = y0 + j * g, yb = ya + g; C.push(xa, ya, zTop, xb, ya, zTop, xb, yb, zTop, xa, ya, zTop, xb, yb, zTop, xa, yb, zTop); area += (xb - xa) * g; run = -1; }
         if (i >= w - 1) break;
         if (!(v0 >= 0 || v1 >= 0 || v2 >= 0 || v3 >= 0)) continue;
         var vv = [v0, v1, v2, v3], n = 0, nc = 0;
-        for (var k = 0; k < 4; k++) { var a = vv[k], b = vv[(k + 1) % 4], ax = x0 + (i + ox[k]) * G, ay = y0 + (j + oy[k]) * G;
+        for (var k = 0; k < 4; k++) { var a = vv[k], b = vv[(k + 1) % 4], ax = x0 + (i + ox[k]) * g, ay = y0 + (j + oy[k]) * g;
           if (a >= 0) { P[n][0] = ax; P[n][1] = ay; n++; }
-          if ((a >= 0) !== (b >= 0)) { var t = a / (a - b), bx = x0 + (i + ox[(k + 1) % 4]) * G, by = y0 + (j + oy[(k + 1) % 4]) * G; P[n][0] = ax + t * (bx - ax); P[n][1] = ay + t * (by - ay); cut[nc][0] = P[n][0]; cut[nc][1] = P[n][1]; nc++; n++; } }
+          if ((a >= 0) !== (b >= 0)) { var t = a / (a - b), bx = x0 + (i + ox[(k + 1) % 4]) * g, by = y0 + (j + oy[(k + 1) % 4]) * g; P[n][0] = ax + t * (bx - ax); P[n][1] = ay + t * (by - ay); cut[nc][0] = P[n][0]; cut[nc][1] = P[n][1]; nc++; n++; } }
         for (k = 1; k < n - 1; k++) { C.push(P[0][0], P[0][1], zTop, P[k][0], P[k][1], zTop, P[k + 1][0], P[k + 1][1], zTop); area += Math.abs((P[k][0] - P[0][0]) * (P[k + 1][1] - P[0][1]) - (P[k + 1][0] - P[0][0]) * (P[k][1] - P[0][1])) / 2; }
         if (Wl && zBot < zTop) for (k = 0; k + 1 < nc; k += 2) { var p = cut[k], q = cut[k + 1]; Wl.push(p[0], p[1], zBot, q[0], q[1], zBot, q[0], q[1], zTop, p[0], p[1], zBot, q[0], q[1], zTop, p[0], p[1], zTop); } } }
     return area; }
