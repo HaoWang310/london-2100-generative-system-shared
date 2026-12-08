@@ -917,19 +917,20 @@ function carryAcross(held, l, keep){ const plan = [], drop = [];
 // (v8.49) a street lying on another (within 8 m, parallel, for 30 m or more) is one street with it: the lesser of the two (a
 // second street before a main street, the shorter of two alike) loses that stretch; what is left of it ends on the street kept
 // (as a T), and whatever ended on the stretch now ends on the street kept
+const MERGE_D = 12;   // (v8.49b, our check B) 12 m, not 8: two 9 m through streets 9 m apart centre to centre already touch
 function mergeOnTop(){ let n = 0; const K = Math.max(0.45, SIZE_K), ok = L => L && !L.dead && !L.circus && !L.hole && !L.building && L.level > 0 && L.pts.length > 1;
   for (let pass = 0; pass < 4; pass++){ rehashAll(); let k = 0;
     for (const l of LINES){ if (!ok(l)) continue; const P = l.pts; let cur = null, best = null;
       const flush = () => { if (cur && cur.L >= 30 * K && (!best || cur.L > best.L)) best = cur; cur = null; };
       for (let i = 0; i < P.length; i++){ const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], sl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const c = nearB(P[i][0], P[i][1], 8, l.id, [], [(b[0] - a[0]) / sl, (b[1] - a[1]) / sl], true, null), oid = c && ok(LINES[c[3]]) ? c[3] : -1;
+        const c = nearB(P[i][0], P[i][1], MERGE_D, l.id, [], [(b[0] - a[0]) / sl, (b[1] - a[1]) / sl], true, null), oid = c && ok(LINES[c[3]]) ? c[3] : -1;
         if (oid >= 0 && cur && cur.o === oid){ cur.i1 = i; cur.L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); }
         else { flush(); if (oid >= 0) cur = { o: oid, i0: i, i1: i, L: 0 }; } }
       flush(); if (!best) continue; const o = LINES[best.o];
       const lose = l.level !== o.level ? (l.level > o.level ? l : o) : (plen(l.pts) <= plen(o.pts) ? l : o), keep = lose === l ? o : l;
       // the loser's stretch on the keeper: its points within 8 m of it, the longest unbroken run
       const Q = lose.pts; let r0 = -1, r1 = -1, s0 = -1;
-      for (let i = 0; i <= Q.length; i++){ const on = i < Q.length && arcOf(keep.pts, Q[i])[1] < 8;
+      for (let i = 0; i <= Q.length; i++){ const on = i < Q.length && arcOf(keep.pts, Q[i])[1] < MERGE_D;
         if (on && s0 < 0) s0 = i; if (!on && s0 >= 0){ if (r0 < 0 || plen(Q.slice(s0, i)) > plen(Q.slice(r0, r1 + 1))){ r0 = s0; r1 = i - 1; } s0 = -1; } }
       if (r0 < 0 || plen(Q.slice(r0, r1 + 1)) < 30 * K) continue;
       if (cutStretch(lose, r0, r1, keep)) k++; }
@@ -949,6 +950,34 @@ function cutStretch(X, i0, i1, Y){ const P = X.pts.slice(), on = p => atArc(Y.pt
   if (tail){ insertOn(Y, tail[0]); if (head){ const t = newLine(X.level, [], 0, 0, 'merge'); t.pts = tail; t.ends = [ends[0], 'T']; t.fam = X.fam; } else { X.pts = tail; X.ends = [ends[0], 'T']; } }
   if (!head && !tail) X.dead = true;
   return true; }
+// (v8.49b, our check A) a street that folds back and runs beside itself (a hairpin): sideRuns(), mergeOnTop() and nearB() skip a
+// street's own points, so nothing saw it. The test of sideRuns() (45 m from a main street, 40 m from a second street, parallel
+// within 20 degrees, for 45 m or more) between two stretches of the one street more than 3 x that apart along it. The street
+// is split at the fold; the stretch of the way back beside the way out goes (the streets ending on it carried across, as
+// dropSide() does, all or nothing); the way out is cut back to its last junction, unless a street ends at the fold. A loop
+// round a block (the two stretches far apart along the street) is left as it is
+function foldFix(){ let n = 0; const K = Math.max(0.45, SIZE_K), ok = L => L && !L.dead && !L.circus && !L.hole && !L.building && L.level > 0 && L.pts.length > 5;
+  rehashAll();
+  for (const l of LINES.slice()){ if (!ok(l)) continue; const P = l.pts, N = P.length, S = [0]; for (let i = 1; i < N; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const D = (l.level === 1 ? 45 : 40) * K, dir = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(N - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+    let best = null, cur = null; const flush = () => { if (cur && cur.L >= 45 * K && (!best || cur.L > best.L)) best = cur; cur = null; };
+    for (let j = 1; j < N; j++){ const u = dir(j); let hit = -1, hd = D;
+      for (let i = 0; i < j && S[j] - S[i] > 3 * D; i++){ const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d >= hd) continue; const w = dir(i); if (Math.abs(u[0] * w[0] + u[1] * w[1]) < 0.94) continue; hit = i; hd = d; }
+      if (hit >= 0){ if (cur){ cur.j1 = j; cur.L += S[j] - S[j - 1]; } else cur = { j0: j, j1: j, i0: hit, L: 0 }; } else flush(); }
+    flush(); if (!best || S[best.j0] - S[best.i0] > 6 * D) continue;   // none, or a loop round a block rather than a fold
+    const sTip = (S[best.i0] + S[best.j0]) / 2; let k = 1; for (let i = 1; i < N - 1; i++) if (Math.abs(S[i] - sTip) < Math.abs(S[k] - sTip)) k = i;
+    if (best.j1 <= k) continue;
+    const keepP = P.slice(), keepE = l.ends.slice(); unhash(l, 0);
+    const B = newLine(l.level, [], 0, 0, 'fold'); B.pts = P.slice(k); B.ends = [keepE[0], 'T']; B.fam = l.fam; l.pts = P.slice(0, k + 1); l.ends = ['T', keepE[1]]; rehashAll();
+    const gone = B.pts.slice(1, best.j1 - k + 1), held = [];
+    for (const m of LINES){ if (m === l || m === B || m.dead || m.level === 0 || m.pts.length < 2) continue;
+      for (const side of [0, 1]){ const e = side === 0 ? m.pts[m.pts.length - 1] : m.pts[0]; if (gone.some(q => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.5)) held.push({ m, side }); } }
+    if (held.length && !carryAcross(held, B, l)){ unhash(B, 0); B.dead = true; l.pts = keepP; l.ends = keepE; rehashAll(); continue; }
+    cutStretch(B, 0, best.j1 - k, l); rehashAll();
+    const tip = l.pts[l.pts.length - 1], atTip = LINES.some(m => m !== l && !m.dead && m.level > 0 && m.pts.length > 1 && [m.pts[0], m.pts[m.pts.length - 1]].some(e => Math.hypot(e[0] - tip[0], e[1] - tip[1]) < 1.5));
+    if (!atTip){ cutBack(l, 0); if (l.dead){ l.dead = false; l.pts = keepP.slice(0, k + 1); } }
+    n++; rehashAll(); }
+  rehashAll(); netDirty = widthDirty = true; return n; }
 // (v7) two streets meeting end to end at a sharp turn (and nothing else there) read as a hook: they are one street turning
 // a corner, so the corner is rounded into a bend, each street cut back up to 40 m and the two joined by a curve through
 // the corner, split at its middle so each keeps its own half; not where the curve would leave the land or touch another street
@@ -1753,12 +1782,13 @@ function* growBranching(){
     // (v7) a main street left under 150 m long (a stub where the rest was cut or turned second) is a second street
     for (const l of LINES) if (!l.dead && l.level === 1 && !l.circus && l.born !== 'spoke' && plen(l.pts) < 150 * SIZE_K) l.level = 2;   // (a circus's spoke stays a main street, however short)
     // (v8.28) the finishing passes, a frame apart: the page keeps drawing while they run
-    PHASE = 'the blocks tidied'; holeTrim(); dropSide(); mergeOnTop(); holeTrim(); alignShared(); netDirty = true; yield 1;   // (v8.49) and a street lying on another is merged into it
+    PHASE = 'the blocks tidied'; holeTrim(); dropSide(); mergeOnTop(); foldFix(); holeTrim(); alignShared(); netDirty = true; yield 1;   // (v8.49) and a street lying on another is merged into it
     shoreStreets(maxHa()); netDirty = true; yield 1; splitBlocks(maxHa()); holeTrim(); netDirty = true; yield 1;   // (v8.23) the waterside streets, then the big blocks cut (v8.49: the biggest block slider)
     dropLens(); dropSlivers(); netDirty = true; yield 1;   // (v8.25) no thin lens of a block between two streets, no sliver of a block
     crossJoin(); squareEnds(); netDirty = true; yield 1;   // (v8.23) crossroads across the main streets, and square junctions
-    dropSide(); mergeOnTop(); splitBlocks(maxHa()); holeTrim(); netDirty = true; yield 1;   // (v8.49) the side-by-side check again after the cuts and crossroads, then the big blocks cut again
+    dropSide(); mergeOnTop(); foldFix(); splitBlocks(maxHa()); holeTrim(); netDirty = true; yield 1;   // (v8.49) the side-by-side check again after the cuts and crossroads, then the big blocks cut again
     roundKinks(); smoothBends(); tidyNet();
+    dropSide(); mergeOnTop(); foldFix();   // (v8.49b, our check C) once more: tidyNet() can leave a main street it made a second street beside another
     rehashAll();
     rehashAll(); for (const e of EVENTS) if (!nearB(e.x, e.y, 4, -1, [], null, false, null)) e.gone = true;   // (v8.25) the mark of a street taken away goes with it
     PHASE = 'done'; FINISHED = true; readCells(); markParks(PARK_HA); measures(); finishRun(); return; }
