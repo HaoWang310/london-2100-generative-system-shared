@@ -302,6 +302,9 @@ function buildOnce(site, P, EXCL, RX) {
     const kk = new Float32Array(n).fill(1), kind = new Uint8Array(n); let any = false;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = [x0 + (i + .5) * s, y0 + (j + .5) * s], q = j * nx + i;
       if (inSite(p) && inWater(p)) { kk[q] = kW; kind[q] = 1; any = true; } else if (site.inZone && site.inZone(p)) { kk[q] = kF; kind[q] = 2; any = true; } }
+    // 窄水道（宽不到约 30 m 的溪流、沟渠）不算水面：开运算（先缩 15 m 再放回 15 m），大片水面的形状不变
+    if (any) { const dry = new Uint8Array(n); for (let q = 0; q < n; q++) dry[q] = kind[q] === 1 ? 0 : 1; const dIn = edt(dry, nx, ny), core = new Uint8Array(n); for (let q = 0; q < n; q++) core[q] = kind[q] === 1 && dIn[q] * s >= 15 ? 1 : 0;
+      const dC = edt(core, nx, ny); any = false; for (let q = 0; q < n; q++) { if (kind[q] === 1 && dC[q] * s > 15.5) { kind[q] = site.inZone && site.inZone([x0 + (q % nx + .5) * s, y0 + (((q / nx) | 0) + .5) * s]) ? 2 : 0; kk[q] = kind[q] ? kF : 1; } if (kind[q]) any = true; } }
     if (any && (kW > 1 || kF > 1) && strands.length) { const sm = new Uint8Array(n); for (const S of strands) for (const p of S) { const i = Math.floor((p[0] - x0) / s), j = Math.floor((p[1] - y0) / s); if (i >= 0 && j >= 0 && i < nx && j < ny) sm[j * nx + i] = 1; }
       const dS = edt(sm, nx, ny), zP = P._zP || [0.5, 1];
       for (let q = 0; q < n; q++) { if (kk[q] <= 1) continue; const p = [x0 + (q % nx + .5) * s, y0 + (((q / nx) | 0) + .5) * s], s0 = spacing0(p), t = clamp((dS[q] * s - zP[0] * s0) / ((zP[1] - zP[0]) * s0), 0, 1); kk[q] = 1 + (kk[q] - 1) * t * t * (3 - 2 * t); } }
