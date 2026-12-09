@@ -1038,7 +1038,7 @@ function makePlaza(t, ti, cellPolys, site, P) { const cell = cellPolys.findIndex
 //  5 开敞：层间只有板和柱子（地面柱 6.2 m 不立在路上；L1→L2、L2→L3 各一套约 12 m 的柱网）
 //  7 断头的臂不做（v0.9.33）：辐射路穿出室的那条边外面没有走廊时（室贴着红线），L1 不沿这条路伸臂；塔座在那一侧沿室的边直切
 //  6 红线：三层都只做到场地红线以内（v0.9.32），室伸出红线的部分不铺，在红线处平口截断，和走廊一样
-const TIER = { fillVoid: true, z: [7.2, 11.8, 16.4], thick: 1.0, res: 0.5, step: 8, taper: 40, fr3: 12, frl: 8, open: 4, feetPad: 3, ocKeep: 8, padMax: 40, armMin: 10 };
+const TIER = { fillVoid: true, hole: 4, holeMin: 150, z: [7.2, 11.8, 16.4], thick: 1.0, res: 0.5, step: 8, taper: 40, fr3: 12, frl: 8, open: 4, feetPad: 3, ocKeep: 8, padMax: 40, armMin: 10 };
 function plazaTiers(z, site) { if (z._tiers) return z._tiers;
   const T = TIER, Q = T.res, c = z.c, poly = z.poly, roads = (site && site.snap && site.snap.roads) || [];
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity; for (const p of [...poly, ...z.feet.flat()]) { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
@@ -1103,6 +1103,10 @@ function plazaTiers(z, site) { if (z._tiers) return z._tiers;
       for (let j = Math.max(0, fj - r); j <= Math.min(H - 1, fj + r); j++) for (let i = Math.max(0, fi - r); i <= Math.min(W - 1, fi + r); i++) { const k = L.lab[j * W + i]; if (k) bad.add(k); } }
     for (let i = 0; i < N; i++) { const k = L.lab[i]; if (k && !bad.has(k)) lv[0][i] = 1; } }
   for (let i = 0; i < N; i++) { if (lv[2][i]) lv[1][i] = 1; if (lv[1][i]) lv[0][i] = 1; }
+  // v0.9.57：谷底开洞。L1 仍然铺满，只在三道谷的谷底（只有 L1、上面没有 L2 的地方）各开一个整洞，从谷里能看到地面的路。
+  //   洞离 L2 板边、室边都退 T.hole（4 m），再做 3 m 开运算去掉尖角；小于 T.holeMin（150 m²）的不开，所以不会有碎洞。TIER.hole = 0 不开洞。
+  if (T.fillVoid !== false && T.hole > 0) { const cand = new Uint8Array(N); for (let i = 0; i < N; i++) cand[i] = inner(i) && lv[0][i] && !lv[1][i] && R[i] > z.oc + 6 ? 1 : 0;
+    const h = opening(ero(cand, T.hole), 3), L = label4(h, W, H); for (let i = 0; i < N; i++) { const k = L.lab[i]; if (k && cand[i] && L.sizes[k] * Q * Q >= T.holeMin) lv[0][i] = 0; } }
   // 校验：塔脚离 L3 边
   const dr2 = edt(cell, W, H), sup = new Uint8Array(N); for (let i = 0; i < N; i++) sup[i] = lv[2][i] || (!cell[i] && inS[i] && R[i] > z.oc && dr2[i] * Q <= z.ringW) ? 1 : 0;   // 塔脚的支撑 = L3 + 走廊环（走廊环一律三层，v0.9.28；宽度按 0.8 × 走廊宽算）
   const dIn = edt(not(sup), W, H); let footClear = Infinity; for (let i = 0; i < N; i++) if (feet[i]) footClear = Math.min(footClear, dIn[i] * Q);

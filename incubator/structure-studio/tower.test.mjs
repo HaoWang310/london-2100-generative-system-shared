@@ -82,7 +82,14 @@ test('three levels 7.2 / 11.8 / 16.4, each one smaller than the one below and in
     assert.ok(T.levels[2].area > 6000 && T.levels[0].area < 20000, 'areas ' + T.levels.map(L => Math.round(L.area)));   /* v0.9.55：L1 铺满整个室，原来 < 13000 */
     for (let i = 0; i < T.levels[0].mask.length; i++) { if (T.levels[2].mask[i]) assert.ok(T.levels[1].mask[i]); if (T.levels[1].mask[i]) assert.ok(T.levels[0].mask[i]); if (T.levels[0].mask[i]) assert.ok(T.cell[i]); }
     for (const a of [0, 1, 2, 3, 4, 5]) { const q = cellOf(T, z.c[0] + (z.oc - 1) * Math.cos(a), z.c[1] + (z.oc - 1) * Math.sin(a)); for (const L of T.levels) assert.ok(!L.mask[q], 'oculus open'); }
-    assert.equal(T.voidArea, 0, 'v0.9.55: L1 covers the whole room (one round podium), the three valleys stay on L2 / L3'); });
+    // v0.9.57：L1 仍然铺满，只在三道谷的谷底各开一个整洞（看得到地面的路）；洞离 L2 板边和室边都不少于 4 m，不小于 150 m²
+    const g = T.grid, N = g.W * g.H, L1 = T.levels[0].mask, L2 = T.levels[1].mask, zc = F.plazas[TT.indexOf(T)], open = new Uint8Array(N); let nOpen = 0;
+    for (let i = 0; i < N; i++) if (T.cell[i] && T.inSite[i] && !L1[i] && Math.hypot(g.x0 + (i % g.W + 0.5) * g.res - zc.c[0], g.y0 + (((i / g.W) | 0) + 0.5) * g.res - zc.c[1]) > zc.oc) { open[i] = 1; nOpen++; }
+    assert.ok(Math.abs(nOpen * g.res * g.res - T.voidArea) < 1 && T.voidArea > 1500 && T.voidArea < 0.4 * (T.levels[0].area + T.voidArea), 'the openings: ' + T.voidArea);
+    const seen = new Uint8Array(N), sizes = []; for (let s0 = 0; s0 < N; s0++) { if (!open[s0] || seen[s0]) continue; let n = 0; const st = [s0]; seen[s0] = 1; while (st.length) { const c = st.pop(); n++; for (const d of [1, -1, g.W, -g.W]) { const q = c + d; if (q >= 0 && q < N && open[q] && !seen[q]) { seen[q] = 1; st.push(q); } } } sizes.push(n * g.res * g.res); }
+    assert.ok(sizes.length >= 2 && sizes.length <= 3 && sizes.every(a => a >= 150), 'one whole opening a valley, no scraps: ' + sizes.map(Math.round));
+    const r = Math.round(3.5 / g.res); for (let i = 0; i < N; i += 7) { if (!open[i]) continue; const x = i % g.W, y = (i / g.W) | 0; for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const q = (y + dy) * g.W + x + dx; assert.ok(!L2[q] && T.cell[q], 'an opening keeps 4 m from the L2 edge and from the room edge'); } } });
+  { const z1 = { ...F.plazas[0], _tiers: undefined }; SS.TIER.hole = 0; try { assert.equal(SS.plazaTiers(z1, site).voidArea, 0, 'TIER.hole = 0: L1 covers the whole room, as in v0.9.55'); } finally { SS.TIER.hole = 4; } }
   const z0 = { ...F.plazas[0], _tiers: undefined }; SS.TIER.fillVoid = false; try { const T0 = SS.plazaTiers(z0, site); assert.ok(T0.voidArea > 1500, 'TIER.fillVoid = false: valleys open to the ground again: ' + T0.voidArea); } finally { SS.TIER.fillVoid = true; }
 });
 test('the tower stands on L3: every foot at least 2.5 m inside L3, three valleys between the three shells, apex >= 8 m off the oculus', () => {
@@ -90,7 +97,10 @@ test('the tower stands on L3: every foot at least 2.5 m inside L3, three valleys
     for (const a of T.arcs) { assert.ok(a.depth >= z.oc + 8 - 1e-6, 'apex off the oculus: ' + a.depth); for (const f of z.feet) for (const p of f) assert.ok(Math.hypot(p[0] - a.c[0], p[1] - a.c[1]) >= a.r, 'foot inside a valley'); } });
 });
 test('L1 sends arms along the radial roads to the corridor ring; L2 and L3 reach it through the lobes', () => {
-  TT.forEach(T => { assert.ok(T.spokes.length >= 5, 'spokes ' + T.spokes.length); for (const s of T.spokes) { const p = s.pts.find(q => { const i = cellOf(T, q[0], q[1]); return i >= 0 && T.cell[i] && Math.hypot(q[0] - F.plazas[TT.indexOf(T)].c[0], q[1] - F.plazas[TT.indexOf(T)].c[1]) > 70; }); if (p) assert.ok(T.levels[0].mask[cellOf(T, p[0], p[1])], 'L1 over the spoke near the ring'); } });
+  TT.forEach(T => { assert.ok(T.spokes.length >= 5, 'spokes ' + T.spokes.length); for (const s of T.spokes) { const near = s.pts.filter(q => { const i = cellOf(T, q[0], q[1]); return i >= 0 && T.cell[i] && Math.hypot(q[0] - F.plazas[TT.indexOf(T)].c[0], q[1] - F.plazas[TT.indexOf(T)].c[1]) > 70; }); if (near.length) { const p = near.reduce((m, q) => Math.hypot(q[0] - F.plazas[TT.indexOf(T)].c[0], q[1] - F.plazas[TT.indexOf(T)].c[1]) > Math.hypot(m[0] - F.plazas[TT.indexOf(T)].c[0], m[1] - F.plazas[TT.indexOf(T)].c[1]) ? q : m); let hit = false;
+      /* v0.9.57：谷底的洞可以把臂切短，但靠室边留着 4 m 的板，所以路走到环的地方 5 m 之内一定有 L1 */
+      for (let dx = -5; dx <= 5 && !hit; dx += 0.5) for (let dy = -5; dy <= 5; dy += 0.5) { if (dx * dx + dy * dy > 25) continue; const i = cellOf(T, p[0] + dx, p[1] + dy); if (i >= 0 && T.levels[0].mask[i]) { hit = true; break; } }
+      assert.ok(hit, 'L1 at the ring where the spoke meets it'); } } });
 });
 test('the shells never pass through a base level or a corridor slab', () => {
   const D = SS.deck.buildDeck(F, SS.deck.DEF), dm = SS.deck.deckMesh(D, 1);
@@ -123,7 +133,7 @@ test('base mesh: three levels of faces facing up, areas match the levels (edges 
     assert.ok(Math.abs(top[q + 2] - ([0, 7.2, 11.8, 16.4][M.plaza.lvl[q / 9]] - 0.02)) < 1e-4); }
   for (let li = 1; li <= 3; li++) { const want = TT.reduce((a, T) => a + T.levels[li - 1].area, 0); assert.ok(A[li] >= want && A[li] < want * 1.08, 'level ' + li + ' area ' + A[li] + ' vs ' + want); }
   const O = SS.plazaOutline(F.plazas[0], site); for (const L of O) { const ar = Q => { let a = 0; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) a += (Q[j][0] + Q[i][0]) * (Q[j][1] - Q[i][1]); return -a / 2; };
-    assert.equal(L.rings.filter(r => ar(r) > 0).length, 1, 'one outer ring per level'); assert.equal(L.rings.filter(r => ar(r) < 0).length, 1, 'one hole (the oculus)'); }
+    assert.equal(L.rings.filter(r => ar(r) > 0).length, 1, 'one outer ring per level'); const nh = L.rings.filter(r => ar(r) < 0).length; if (L === O[0]) assert.ok(nh >= 3 && nh <= 4, 'L1: the oculus and one opening a valley (v0.9.57): ' + nh); else assert.equal(nh, 1, 'one hole (the oculus)'); }
 });
 test('the page draws the base: three levels in 3D with the corridor shading, columns from their own level, L1 outline in the plan, tower rises from L3', () => {
   for (const k of ['M.plaza.lvl', 'triMesh(M.plaza.top, MAT.deckLv)', 'M.plaza.cols', 'SS.plazaOutline(z, F.site)', "oc.fill('evenodd')", 'const z0 = c[3] || 0', 'G.towerModel.position.z', "put('plaza_top'", "'tower base L'"]) assert.ok(html.includes(k), k);
