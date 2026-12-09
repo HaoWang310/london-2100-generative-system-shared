@@ -94,7 +94,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
         <div class="cs-row"><label for="src" data-zh="来源" data-en="Source"></label><span></span><select id="src"></select></div>
         <div class="cs-kv" id="kv0"></div></div></section>
     <section class="cs-step" data-step="1"><button type="button"><span class="n">1</span><span class="t" data-zh="功能分区" data-en="Uses"></span><span class="s" id="s1"></span></button>
-      <div class="cs-body"><p class="cs-note" data-zh="三个问题，各一条规则。在哪：聚落中心取步道网上经过最多、靠近主路、周围有地的节点，两两相距不小于间距；种植塔也是中心。多大：靠近张量场吸引点的聚落更大，差多少由集中度决定。是什么：聚落内从中心向外取地，公园、商业、办公按各自靠近的东西依次挑，挨着同类的优先，其余是住宅；没被取走的是农业。" data-en="Three questions, one rule each. Where: a settlement centre is a walkway node that most routes pass, near a main street, with land around it, no closer to another than the spacing; the planting towers are centres too. How large: settlements near the tensor field’s attractors are larger, by as much as the concentration says. What: inside a settlement land is taken from the centre outward; parks, commerce and offices choose theirs in turn, each by what it keeps near, a parcel beside its own kind first; the rest is housing. What no settlement takes is farmland."></p>
+      <div class="cs-body"><p class="cs-note" data-zh="三个问题，各一条规则。在哪：聚落中心取步道网上经过最多、靠近主路、周围有地的节点，两两相距不小于间距；种植塔也是中心。多大：靠近张量场吸引点的聚落更大，差多少由集中度决定。是什么：聚落内从中心向外取地，公园、商业、办公按各自靠近的东西依次挑，挨着同类的优先，其余是住宅；没被取走的是农业。最后，没有同类邻居的地块和大小相近的地块对调，并回同类。" data-en="Three questions, one rule each. Where: a settlement centre is a walkway node that most routes pass, near a main street, with land around it, no closer to another than the spacing; the planting towers are centres too. How large: settlements near the tensor field’s attractors are larger, by as much as the concentration says. What: inside a settlement land is taken from the centre outward; parks, commerce and offices choose theirs in turn, each by what it keeps near, a parcel beside its own kind first; the rest is housing. What no settlement takes is farmland. Last, a parcel with no neighbour of its own kind changes places with one of like size and joins its kind."></p>
         <h5 data-zh="用地比例" data-en="Shares of the land"></h5>
         <div class="cs-bar" id="barT"></div>
         <div class="cs-row cs-auto"><label><i class=cs-dot data-use="farm"></i><span data-zh="农业 · 自动补足" data-en="Farmland · what is left"></span></label><output id="o_farm"></output></div>
@@ -105,7 +105,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
         <p class="cs-hint" id="h_share" hidden></p>
         <h5 data-zh="分布" data-en="Distribution"></h5>
         <div class="cs-row"><label><span data-zh="聚落中心间距" data-en="Spacing of centres"></span></label><output id="o_spacing"></output><input type="range" id="spacing" min="300" max="700" step="20" value="520"></div>
-        <div class="cs-row"><label><span data-zh="集中度" data-en="Concentration"></span></label><output id="o_conc"></output><input type="range" id="conc" min="0" max="100" step="5" value="35"><small><span data-zh="各聚落一样大" data-en="settlements alike"></span><span data-zh="靠近吸引点的更大" data-en="larger near the attractors"></span></small><p class="cs-hint" id="h_conc" hidden></p></div>
+        <div class="cs-row"><label><span data-zh="集中度" data-en="Concentration"></span></label><output id="o_conc"></output><input type="range" id="conc" min="0" max="100" step="5" value="75"><small><span data-zh="各聚落一样大" data-en="settlements alike"></span><span data-zh="靠近吸引点的更大" data-en="larger near the attractors"></span></small><p class="cs-hint" id="h_conc" hidden></p></div>
         <div class="cs-row"><label><span data-zh="成片程度" data-en="Clumping"></span></label><output id="o_clump"></output><input type="range" id="clump" min="0" max="100" step="5" value="60"><small><span data-zh="按位置一块块分" data-en="parcel by parcel"></span><span data-zh="同类连成片" data-en="like beside like"></span></small></div>
         <h5 data-zh="位置：每一类靠近什么" data-en="Position: what each use keeps near"></h5>
         <div class="cs-row cs-pick"><label for="foOffice"><i class=cs-dot data-use="office"></i><span data-zh="办公" data-en="Office"></span></label><select id="foOffice"></select></div>
@@ -153,7 +153,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=5"></script>
+<script src="engine/cluster.js?v=6"></script>
 <script src="engine/site.js?v=3"></script>
 <script src="engine/build.js?v=2"></script>
 <script>

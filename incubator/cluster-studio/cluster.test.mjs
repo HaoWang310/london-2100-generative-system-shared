@@ -55,6 +55,14 @@ test('Station P2: the zoning answers to its controls, one thing each', () => { c
   const more = zone({ share: { office: 0.2 } }); assert.ok(Math.abs(more.shares.office - 0.2) < 0.01 && Math.abs(more.shares.farm - 0.35) < 0.01 && Math.abs(more.shares.housing - Z.shares.housing) < 0.01, 'a larger share of offices is taken from the farmland');
   assert.ok(spread(zone({ conc: 0 })) < spread(Z), 'concentration makes the settlements differ: ' + spread(zone({ conc: 0 })) + ' < ' + spread(Z));
   const loose = zone({ clump: 0 }), n = p => p.public + p.office + p.commercial; assert.ok(n(Z.patches) < n(loose.patches), 'clumping joins parcels of a kind: ' + n(Z.patches) + ' < ' + n(loose.patches));
+  // 2026-12-09：住宅也成片；落单的地块并回同类；成片程度整根滑杆都起作用；不用随机数
+  { const all = p => n(p) + p.housing, half = zone({ clump: 0.3 }), most = zone({ clump: 1 });
+    assert.ok(all(loose.patches) > all(half.patches) && all(half.patches) > all(Z.patches) && all(Z.patches) > all(most.patches), 'more clumping, fewer patches, all the way along: ' + [loose, half, Z, most].map(r => all(r.patches)));
+    assert.ok(Z.patches.housing < loose.patches.housing && Z.patches.housing <= 22, 'housing joins up too: ' + Z.patches.housing);
+    assert.ok(Z.strays <= 3 && Z.strays < loose.strays / 4 && Z.tidied > 0, 'parcels with no neighbour of their own kind: ' + Z.strays + ' (parcel by parcel: ' + loose.strays + ')');
+    const nb = B.nb, shut = r => r.z.filter((u, k) => u === 'farm' && nb[k].length && !nb[k].some(b => r.z[b] === 'farm')).length; assert.ok(shut(Z) <= 1 && shut(loose) <= 2, 'farmland shut in by the city: ' + shut(Z));
+    for (const r of [loose, half, Z, most]) for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(r.shares[u] - r.target[u]) < 0.0045, 'the shares hold after the strays are joined: ' + u + ' ' + r.shares[u]);
+    assert.deepEqual(zone({}).z, Z.z, 'the same input, the same plan'); assert.ok(!/rnd\(|Math\.random/.test(read('cluster-studio/engine/cluster.js').match(/function zone[\s\S]*?function shares/)[0]), 'no random numbers in the zoning'); }
   assert.ok(zone({ spacing: 300 }).cent.length > Z.cent.length, 'a smaller spacing gives more settlements');
   const dOff = Z0 => { let s = 0, a = 0; B.parcels.forEach((u, k) => { if (Z0.z[k] === 'office') { s += Z0.dC[k] * u.a; a += u.a; } }); return s / a; };
   assert.ok(dOff(zone({ follow: { office: 'outer' } })) > dOff(Z) * 1.15, 'offices sent to the edge stand farther from their centres');
