@@ -60,4 +60,6 @@ test('Station P2: the zoning answers to its controls, one thing each', () => { c
   assert.ok(dOff(zone({ follow: { office: 'outer' } })) > dOff(Z) * 1.15, 'offices sent to the edge stand farther from their centres');
   for (const f of CS.FOLLOW) { const z = zone({ follow: { office: f, commercial: f, public: f, housing: f } }); assert.ok(Math.abs(z.shares.farm - z.target.farm) < 0.015, f + ' keeps the shares'); }
   assert.deepEqual(zone({}).z, Z.z, 'the same input gives the same zoning');
+  assert.ok(Z.full >= 1 && Z.full <= 2 && zone({ conc: 0 }).full === 0 && Z.cent.every(c => c.city <= c.land * 0.99), 'the settlements at the towers are full at the default concentration, none when all are alike');
+  assert.match(read('cluster-studio/index.html'), /id="h_conc"[\s\S]*markAttr: \['mark'/, 'the page says when settlements are full and marks the attractors');
 });
