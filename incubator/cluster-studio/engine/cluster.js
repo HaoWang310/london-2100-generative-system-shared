@@ -14,7 +14,7 @@
   'use strict';
   var G = 2, GRID = G, INF = 1e20;
   var DEF = {
-    zone: { spacing: 520, cutoff: 0.30, conc: 0.35, clump: 0.6, share: { housing: 0.22, public: 0.14, office: 0.10, commercial: 0.09 },
+    zone: { spacing: 520, cutoff: 0.30, conc: 0.75, clump: 0.6, share: { housing: 0.22, public: 0.14, office: 0.10, commercial: 0.09 },
             follow: { office: 'main', commercial: 'road', public: 'water', housing: 'even' } },
     parks: { gap: 16, pocket: 5000, neigh: 20000, reach: 400, link: 600, linkOn: true },
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95,
@@ -165,13 +165,14 @@
   /* Three questions, one rule each.
      Where: a settlement centre is a walkway node that most routes pass, near a main street, with land round it, no closer to
        another than the spacing; the planting towers are centres too. Every parcel belongs to its nearest centre.
-     How large: the city land of settlement c is in proportion to  land_c * (0.12 + pull_c) ^ (2.2 * conc),  where pull comes from the
+     How large: the city land of settlement c is in proportion to  land_c * (0.12 + pull_c) ^ conc,  where pull comes from the
        attractors the tensor field was drawn with (a main one counts in full, a secondary one seven tenths, falling with distance).
        conc 0: every settlement equally dense; higher: the settlements near the attractors are larger.
      What: inside a settlement the nearest parcels are taken until its city land is reached; parks, commerce and offices then choose
-       theirs, each by what it follows, a parcel beside one of its own kind first (clump); the rest is housing. What no settlement
-       takes is farmland. Last, parcels of like size swap uses where both gain neighbours of their own kind, and the shares are
-       brought to their targets by passing a use's outermost parcels to the use that is short.                                    */
+       theirs, each by what it follows, a parcel beside its own kind first (clump); the rest is housing. What no settlement
+       takes is farmland. The shares are then brought to their targets by passing a use's outermost parcels to the use that is
+       short. Last the strays: a parcel with no neighbour of its own kind changes places with a parcel of like size where both
+       then sit beside their own (farmland shut in by the city always; the others by the share clump gives). No random numbers. */
   var FOLLOW = ['centre', 'main', 'sec', 'road', 'water', 'outer', 'even'], URBAN = ['housing', 'public', 'office', 'commercial'];
   function neighbours(B) { if (B.nb) return B.nb; var W = B.W, H = B.H, lab = B.label, nb = B.parcels.map(function () { return []; }), seen = new Set(), S = 7, off = [[S, 0], [0, S], [S, S], [S, -S]];   // parcels within 14 m of each other, across a street or a walkway
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var a = lab[y * W + x]; if (a < 0) continue; for (var k = 0; k < 4; k++) { var xx = x + off[k][0], yy = y + off[k][1]; if (xx >= W || yy >= H || yy < 0) continue; var b = lab[yy * W + xx];
@@ -194,34 +195,47 @@
     var fol = {}, key = {}; URBAN.forEach(function (u) { fol[u] = FOLLOW.indexOf(Z.follow[u]) >= 0 ? Z.follow[u] : 'even'; key[u] = keyOf(fol[u]); });
     var sh = {}, sum = 0; URBAN.forEach(function (u) { sh[u] = Math.max(0, +Z.share[u] || 0); sum += sh[u]; }); if (sum > 0.9) { URBAN.forEach(function (u) { sh[u] *= 0.9 / sum; }); sum = 0.9; } sh.farm = 1 - sum;
     var tot = B.landA, land = new Float64Array(nc); for (k = 0; k < n; k++) land[own[k]] += U[k].a;
-    var size = new Float64Array(nc), ss = 0; for (c = 0; c < nc; c++) { size[c] = land[c] * Math.pow(0.12 + att[c], Z.conc * 2.2); ss += size[c]; } for (c = 0; c < nc; c++) size[c] /= ss || 1;
-    var q = {}; URBAN.forEach(function (u) { var w = new Float64Array(nc), ws = 0; for (c = 0; c < nc; c++) { w[c] = size[c] * Math.pow(0.12 + CW[fol[u]][c], Z.conc * 2.4); ws += w[c]; } for (c = 0; c < nc; c++) w[c] = sh[u] * tot * w[c] / (ws || 1); q[u] = w; });
+    var size = new Float64Array(nc), ss = 0; for (c = 0; c < nc; c++) { size[c] = land[c] * Math.pow(0.12 + att[c], Z.conc); ss += size[c]; } for (c = 0; c < nc; c++) size[c] /= ss || 1;
+    var q = {}; URBAN.forEach(function (u) { var w = new Float64Array(nc), ws = 0; for (c = 0; c < nc; c++) { w[c] = size[c] * Math.pow(0.12 + CW[fol[u]][c], Z.conc * 1.1); ws += w[c]; } for (c = 0; c < nc; c++) w[c] = sh[u] * tot * w[c] / (ws || 1); q[u] = w; });
     for (var it = 0; it < 4; it++) { var fit = new Float64Array(nc), room = new Float64Array(nc), rs = 0, os = 0; for (c = 0; c < nc; c++) { var t = 0; URBAN.forEach(function (u) { t += q[u][c]; }); var cap = land[c] * 0.92; fit[c] = t > cap ? cap / t : 1; room[c] = Math.max(0, cap - t); rs += room[c]; os += Math.max(0, t - cap); }
       if (os < 1 || rs < 1) break; URBAN.forEach(function (u) { var moved = 0; for (c = 0; c < nc; c++) { moved += q[u][c] * (1 - fit[c]); q[u][c] *= fit[c]; } for (c = 0; c < nc; c++) q[u][c] += moved * room[c] / rs; }); }   // what a settlement cannot hold goes to those with room
+    var CB = 1.5 * Z.clump * Z.clump;   // clump: what a neighbour of its own kind is worth when a use chooses its parcels (two neighbours: in full)
     function same(k, u) { var m = 0, a = nb[k]; for (var j = 0; j < a.length; j++) if (z[a[j]] === u) m++; return m; }
     for (c = 0; c < nc; c++) { var mine = []; for (k = 0; k < n; k++) if (own[k] === c) mine.push(k); mine.sort(function (a, b) { return dC[a] - dC[b]; });
       var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { S.push(mine[i]); z[mine[i]] = 'housing'; acc += U[mine[i]].a; } cent[c].budget = urb;
       ['public', 'commercial', 'office'].forEach(function (u) { var ky = key[u], lo = Infinity, hi = -Infinity, got = 0; S.forEach(function (k) { if (ky[k] < lo) lo = ky[k]; if (ky[k] > hi) hi = ky[k]; }); var rg = hi - lo + 1;
-        while (got < q[u][c]) { var best = -1, bs = Infinity; for (var j = 0; j < S.length; j++) { var k = S[j]; if (z[k] !== 'housing' || got + U[k].a > q[u][c] * 1.3 + 600) continue; var s = ky[k] - (same(k, u) > 0 ? Z.clump * rg * 0.9 : 0); if (s < bs) { bs = s; best = k; } }
+        while (got < q[u][c]) { var best = -1, bs = Infinity; for (var j = 0; j < S.length; j++) { var k = S[j]; if (z[k] !== 'housing' || got + U[k].a > q[u][c] * 1.3 + 600) continue; var s = ky[k] - CB * rg * Math.min(1, same(k, u) / 2); if (s < bs) { bs = s; best = k; } }
           if (best < 0) break; z[best] = u; got += U[best].a; } }); }
-    // like for like: two parcels of one settlement and of like size swap uses when both end up with more neighbours of their own kind
-    var seed = 12345; function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
     var byC = cent.map(function () { return []; }), rgk = {}; for (k = 0; k < n; k++) byC[own[k]].push(k);
     URBAN.forEach(function (u) { rgk[u] = cent.map(function (_, c) { var lo = Infinity, hi = -Infinity; byC[c].forEach(function (k) { if (key[u][k] < lo) lo = key[u][k]; if (key[u][k] > hi) hi = key[u][k]; }); return hi - lo + 1; }); });
-    for (it = 0; it < Math.round(6000 * Z.clump); it++) { i = Math.floor(rnd() * n); if (z[i] === 'farm') { rnd(); continue; } var L = byC[own[i]], j = L[Math.floor(rnd() * L.length)], a = z[i], b = z[j];
-      if (b === 'farm' || b === a || Math.abs(U[i].a - U[j].a) > 0.3 * Math.max(U[i].a, U[j].a)) continue; var before = same(i, a) + same(j, b); z[i] = b; z[j] = a; var after = same(i, b) + same(j, a) - (nb[i].indexOf(j) >= 0 ? 2 : 0);
-      var loss = (key[b][i] - key[b][j]) / rgk[b][own[i]] + (key[a][j] - key[a][i]) / rgk[a][own[i]]; if (after - before < 1 || loss > 0.35) { z[i] = a; z[j] = b; } }
     // the shares: while a use is over its target, its outermost parcel that fits goes to the use that is most short
-    var USES = URBAN.concat('farm'), ar = {}; USES.forEach(function (u) { ar[u] = 0; }); for (k = 0; k < n; k++) ar[z[k]] += U[k].a;
-    for (it = 0; it < 400; it++) { var o = null, sU = null, od = -1, sd = 1; USES.forEach(function (u) { var d = ar[u] / tot - sh[u]; if (d > od) { od = d; o = u; } if (d < sd) { sd = d; sU = u; } }); if (od < 0.004 && -sd < 0.004) break;
-      var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim) continue;
-        var s = sU === 'farm' ? dC[k] : o === 'farm' ? -dC[k] : same(k, sU) * 10 - same(k, o) * 3 - (sU === 'housing' ? 0 : key[sU][k] / rgk[sU][own[k]]); if (s > ps) { ps = s; pick = k; } }
-      if (pick < 0) break; ar[o] -= U[pick].a; ar[sU] += U[pick].a; z[pick] = sU; }
+    var USES = URBAN.concat('farm'), ar = {};
+    function level() { USES.forEach(function (u) { ar[u] = 0; }); for (k = 0; k < n; k++) ar[z[k]] += U[k].a;
+      for (var t = 0; t < 400; t++) { var o = null, sU = null, od = -1, sd = 1; USES.forEach(function (u) { var d = ar[u] / tot - sh[u]; if (d > od) { od = d; o = u; } if (d < sd) { sd = d; sU = u; } }); if (od < 0.004 && -sd < 0.004) break;
+        var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim) continue;
+          var s = sU === 'farm' ? dC[k] + same(k, 'farm') * 40 : o === 'farm' ? -dC[k] - same(k, 'farm') * 40 : same(k, sU) * 10 - same(k, o) * 3 - (sU === 'housing' ? 0 : key[sU][k] / rgk[sU][own[k]]); if (s > ps) { ps = s; pick = k; } }
+        if (pick >= 0) { ar[o] -= U[pick].a; ar[sU] += U[pick].a; z[pick] = sU; continue; }
+        // no parcel small enough: a parcel of the use that is over changes places with a smaller one of a use that is short
+        var bi = -1, bj = -1, bs2 = -Infinity; for (var i = 0; i < n; i++) { if (z[i] !== o) continue; for (var j = 0; j < n; j++) { var b = z[j]; if (b === o || ar[b] / tot - sh[b] > -0.001) continue; var dA = U[i].a - U[j].a, room = Math.min(od, sh[b] - ar[b] / tot) * 1.6 * tot; if (dA <= 0.0005 * tot || dA > room) continue;
+            var adj = nb[i].indexOf(j) >= 0 ? 1 : 0, sc2 = same(i, b) + same(j, o) - 2 * adj - same(i, o) - same(j, b) + dA / room; if (sc2 > bs2) { bs2 = sc2; bi = i; bj = j; } } }
+        if (bi < 0) break; var d2 = U[bi].a - U[bj].a, ub = z[bj]; ar[o] -= d2; ar[ub] += d2; z[bi] = ub; z[bj] = o; } }
+    // strays: a parcel with no neighbour of its own kind changes places with a parcel of like size (within 40%) at the edge of a kind beside it, where that parcel
+    //   then sits beside its own. Farmland shut in by the city and a city parcel alone in the fields always do; of the city parcels alone among other uses,
+    //   the smallest first, the share that clump gives. Areas hardly change, so the shares hold.
+    function strays() { var o = []; for (var a = 0; a < n; a++) if (nb[a].length && z[a] !== 'farm' && same(a, z[a]) === 0 && same(a, 'farm') < nb[a].length) o.push(a); return o.sort(function (a, b) { return U[a].a - U[b].a || a - b; }); }
+    function rejoin(i) { var a = z[i], best = -1, bg = 0.99; for (var j = 0; j < n; j++) { var b = z[j]; if (b === a || Math.abs(U[i].a - U[j].a) > 0.4 * Math.max(U[i].a, U[j].a)) continue; var adj = nb[i].indexOf(j) >= 0 ? 1 : 0;
+        var gi = same(i, b) - adj, gj = same(j, a) - adj, lose = same(j, b), dA = U[i].a - U[j].a; if (gi < 1 || gj < 1 || lose > 2) continue;
+        if (Math.abs((ar[a] - dA) / tot - sh[a]) > Math.max(0.004, Math.abs(ar[a] / tot - sh[a])) || Math.abs((ar[b] + dA) / tot - sh[b]) > Math.max(0.004, Math.abs(ar[b] / tot - sh[b]))) continue; var g = gi + gj - lose - Math.abs(U[i].a - U[j].a) / Math.max(U[i].a, U[j].a) + (own[i] === own[j] ? 0.5 : 0); if (g > bg) { bg = g; best = j; } }
+      if (best < 0) return false; var d = U[i].a - U[best].a; ar[a] -= d; ar[z[best]] += d; z[i] = z[best]; z[best] = a; return true; }
+    function edge() { for (var t = 0; t < 4; t++) { var m = 0; for (var i = 0; i < n; i++) { var N = nb[i].length, f = same(i, 'farm'); if (N && ((z[i] === 'farm' && f === 0) || (z[i] !== 'farm' && f === N)) && rejoin(i)) m++; } if (!m) break; } }
+    level(); edge(); var budget = Math.round(Math.min(1, Z.clump) * strays().length), tidied = 0;
+    for (it = 0; it < 4 && budget > 0; it++) { var L = strays(), m = 0; for (i = 0; i < L.length && budget > 0; i++) if (same(L[i], z[L[i]]) === 0 && rejoin(L[i])) { budget--; m++; tidied++; } if (!m) break; }
+    level(); edge();  // (edge keeps every share within its 0.4 points)
     var bands = []; for (var lo = 0; lo < 1400; lo += 200) { var ta = 0, fa = 0; U.forEach(function (u, k) { if (u.dT >= lo && u.dT < lo + 200) { ta += u.a; if (z[k] === 'farm') fa += u.a; } }); if (ta > 2e4) bands.push({ d: lo + 100, farm: fa / ta, a: ta }); }
     var patches = {}; URBAN.forEach(function (u) { var seen = new Uint8Array(n), m = 0; for (k = 0; k < n; k++) { if (z[k] !== u || seen[k]) continue; m++; var st = [k]; seen[k] = 1; while (st.length) { var a = st.pop(); nb[a].forEach(function (b) { if (z[b] === u && !seen[b]) { seen[b] = 1; st.push(b); } }); } } patches[u] = m; });
     cent.forEach(function (c, ci) { c.pull = att[ci]; c.city = 0; c.land = land[ci]; }); for (k = 0; k < n; k++) if (z[k] !== 'farm') cent[own[k]].city += U[k].a;
     var full = cent.filter(function (c) { return c.city >= c.land * 0.84; }).length;                                   // settlements within eight points of what their land can hold (92%)
-    return { z: z, own: own, dC: dC, cent: cent, bands: bands, full: full, target: sh, patches: patches, follow: fol, attractors: AT, shares: shares(B, z) }; }
+    return { z: z, own: own, dC: dC, cent: cent, bands: bands, full: full, strays: strays().length, tidied: tidied, target: sh, patches: patches, follow: fol, attractors: AT, shares: shares(B, z) }; }
   function shares(B, z) { var o = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; B.parcels.forEach(function (u, k) { o[z[k]] += u.a; }); var s = {}; for (var k in o) s[k] = o[k] / B.landA; s.area = o; return s; }
 
   // ---- step 2: parks -----------------------------------------------------------------------------------------
@@ -267,6 +281,10 @@
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
   // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
   function ground(B, z) { var out = {}; B.parcels.forEach(function (u, ui) { var S = sdOf(B, u); raise(out, S.f, S.w, S.h, S.x0, S.y0, 0.03, 0, 'g_' + z[ui]); });
+    // the room a planting tower stands in is no parcel: its ground, between the streets, is farmland like the fields round it (seen through the openings of the tower base)
+    if (!B.towerF) { var W = B.W, H = B.H, N = W * H, m = new Uint8Array(N), o = new Uint8Array(N), f = new Float32Array(N), k, any = 0; for (k = 0; k < N; k++) { m[k] = B.room[k] >= 0 && B.rooms[B.room[k]].tower && !B.road[k] && !B.water[k] ? 1 : 0; o[k] = m[k] ? 0 : 1; any += m[k]; }
+      if (any) { var din = edt(o, W, H), dout = edt(m, W, H); for (k = 0; k < N; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); } B.towerF = any ? f : false; }
+    if (B.towerF) raise(out, B.towerF, B.W, B.H, B.ox + G / 2, B.oy + G / 2, 0.03, 0, 'g_farm');
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
 
   // ---- steps 3-4: masses, bridges, meeting the structure -------------------------------------------------------
