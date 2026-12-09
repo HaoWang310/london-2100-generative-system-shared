@@ -28,10 +28,12 @@ test('the page reads Structure Studio as it is: its engine, its defaults, its tw
 test('Station P2: uses, parks, masses and bridges follow the rules', () => { const { B, Z, K, M, A } = run('station-p2');
   assert.ok(B.parcels.length > 250 && B.towers.length === 2, 'the parcels and the two planting towers');
   assert.ok(Z.cent.length >= 5 && Z.cent.filter(c => c.tower).length === 2, 'the towers are centres, and the walkway gives more');
-  for (let a = 0; a < Z.cent.length; a++) for (let b = a + 1; b < Z.cent.length; b++) if (!Z.cent[a].tower || !Z.cent[b].tower) assert.ok(Math.hypot(Z.cent[a].p[0] - Z.cent[b].p[0], Z.cent[a].p[1] - Z.cent[b].p[1]) > 400, 'centres keep their spacing');
+  for (let a = 0; a < Z.cent.length; a++) for (let b = a + 1; b < Z.cent.length; b++) if (!Z.cent[a].tower || !Z.cent[b].tower) assert.ok(Math.hypot(Z.cent[a].p[0] - Z.cent[b].p[0], Z.cent[a].p[1] - Z.cent[b].p[1]) > 520, 'centres keep their spacing');
   assert.ok(Math.abs(sum(Z.shares) - 1) < 1e-6 && Math.abs(sum(K.shares) - 1) < 1e-6, 'every parcel has one use');
   assert.ok(Z.shares.farm > 0.35 && Z.shares.farm < 0.6, 'mostly farmland, not only farmland: ' + Z.shares.farm);
   assert.ok(Z.bands[Z.bands.length - 1].farm > Z.bands[0].farm, 'more farmland farther from the towers');
+  for (const k of ['farm', 'housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(Z.shares[k] - Z.target[k]) < 0.01, k + ' is within one point of its target: ' + Z.shares[k] + ' / ' + Z.target[k]);
+  const city = Z.cent.map(c => c.city), tw = Z.cent.filter(c => c.tower).map(c => c.city); assert.ok(Math.min(...tw) >= Math.max(...city) * 0.8 && Math.max(...city) > 1.5 * Math.min(...city), 'the settlements at the main attractors are the large ones');
   assert.ok(Math.abs(K.shares.public - Z.shares.public) < 0.03, 'the parks keep the public land’s area');
   assert.ok(K.park.n <= Z.cent.length && K.park.links >= 1 && K.shares.agripark > 0, 'one main park a settlement at most, joined along farmland');
   assert.ok(Math.abs((K.shares.farm + K.shares.agripark) - Z.shares.farm) < 0.03, 'the productive landscape is still farmland');
@@ -46,4 +48,16 @@ test('Station P2: uses, parks, masses and bridges follow the rules', () => { con
 
 test('switches: no bridges, and masses that do not reach the structure', () => { const { M } = run('station-p2', { bridges: false, meet: false });
   assert.equal(M.stats.bridgeOffice + M.stats.bridgeHousing, 0); assert.ok(!M.layers.bridgeOffice && !M.layers.bridgeHousing); assert.ok(M.stats.office > 10);
+});
+
+test('Station P2: the zoning answers to its controls, one thing each', () => { const { B, Z } = run('station-p2'), zone = o => CS.zone(B, o), spread = Z0 => { const c = Z0.cent.map(c => c.city); return Math.max(...c) / Math.min(...c); };
+  assert.ok(B.attractors.length === 4 && Z.attractors === B.attractors, 'the attractors of the tensor field are read from the snapshot');
+  const more = zone({ share: { office: 0.2 } }); assert.ok(Math.abs(more.shares.office - 0.2) < 0.01 && Math.abs(more.shares.farm - 0.35) < 0.01 && Math.abs(more.shares.housing - Z.shares.housing) < 0.01, 'a larger share of offices is taken from the farmland');
+  assert.ok(spread(zone({ conc: 0 })) < spread(Z), 'concentration makes the settlements differ: ' + spread(zone({ conc: 0 })) + ' < ' + spread(Z));
+  const loose = zone({ clump: 0 }), n = p => p.public + p.office + p.commercial; assert.ok(n(Z.patches) < n(loose.patches), 'clumping joins parcels of a kind: ' + n(Z.patches) + ' < ' + n(loose.patches));
+  assert.ok(zone({ spacing: 300 }).cent.length > Z.cent.length, 'a smaller spacing gives more settlements');
+  const dOff = Z0 => { let s = 0, a = 0; B.parcels.forEach((u, k) => { if (Z0.z[k] === 'office') { s += Z0.dC[k] * u.a; a += u.a; } }); return s / a; };
+  assert.ok(dOff(zone({ follow: { office: 'outer' } })) > dOff(Z) * 1.15, 'offices sent to the edge stand farther from their centres');
+  for (const f of CS.FOLLOW) { const z = zone({ follow: { office: f, commercial: f, public: f, housing: f } }); assert.ok(Math.abs(z.shares.farm - z.target.farm) < 0.015, f + ' keeps the shares'); }
+  assert.deepEqual(zone({}).z, Z.z, 'the same input gives the same zoning');
 });
