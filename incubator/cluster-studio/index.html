@@ -153,8 +153,8 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=5"></script>
-<script src="engine/site.js?v=3"></script>
+<script src="engine/cluster.js?v=6"></script>
+<script src="engine/site.js?v=4"></script>
 <script src="engine/build.js?v=2"></script>
 <script>
 'use strict';
@@ -169,7 +169,7 @@ const KEY = [['office', '办公', 'Office'], ['commercial', '商业', 'Commerce'
 const SHOW = {}; KEY.forEach(k => SHOW[k[0]] = true);
 // layer -> [key group, colour, first step it shows at, last step]
 const WHITE = '#F7F7F5', EDGE = '#BFC5CC', ROOF = '#8FD66A';
-const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', '#0E5568', 0, 5],
+const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', COL.water, 0, 5],
   // step 0 · Structure Studio's own model and what engine/site.js adds to it
   deck1: ['structure', '#DCDEE1', 0, 5], deck2: ['structure', '#EAEBED', 0, 5], deck3: ['structure', WHITE, 0, 5], deckSide: ['structure', EDGE, 0, 5], deckBottom: ['structure', '#9BA1A8', 0, 5], column: ['structure', '#EDEFEA', 0, 5], parapet: ['structure', WHITE, 0, 5], web: ['structure', '#E6E6E2', 0, 5],
   shell: ['structure', WHITE, 0, 5], plate: ['structure', '#F2F2EE', 0, 5], link: ['structure', '#DBDEE6', 0, 5], strip: ['plant', ROOF, 0, 5], tray: ['plant', '#5E9E55', 0, 5], plateGreen: ['plant', ROOF, 0, 5],

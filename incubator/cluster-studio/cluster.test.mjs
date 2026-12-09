@@ -50,6 +50,13 @@ test('switches: no bridges, and masses that do not reach the structure', () => {
   assert.equal(M.stats.bridgeOffice + M.stats.bridgeHousing, 0); assert.ok(!M.layers.bridgeOffice && !M.layers.bridgeHousing); assert.ok(M.stats.office > 10);
 });
 
+test('Station P2: a lake is water to its middle, not a rim 30 m wide', () => { const { B } = run('station-p2'), C = CS.context(B, {}), w = C.water; let a = 0;
+  for (let q = 0; q < w.length; q += 9) a += Math.abs((w[q + 3] - w[q]) * (w[q + 7] - w[q + 1]) - (w[q + 6] - w[q]) * (w[q + 4] - w[q + 1])) / 2;
+  let all = 0; for (let k = 0; k < B.W * B.H; k++) if (B.water[k]) all++; all *= B.G * B.G;
+  const dS = CS._edt(B.site, B.W, B.H); let rim = 0; for (let k = 0; k < B.W * B.H; k++) if (B.water[k] && dS[k] < 30) rim++; rim *= B.G * B.G;
+  assert.ok(a > 1.5 * rim && a > 0.7 * all && a <= 1.05 * all, 'the water drawn: ' + Math.round(a) + ' m²; the rim alone ' + Math.round(rim) + '; all in the frame, far lakes too, ' + Math.round(all));
+  assert.ok(/water: \['water', COL\.water/.test(read('cluster-studio/index.html')), 'drawn in the colour of its key'); });
+
 test('Station P2: the zoning answers to its controls, one thing each', () => { const { B, Z } = run('station-p2'), zone = o => CS.zone(B, o), spread = Z0 => { const c = Z0.cent.map(c => c.city); return Math.max(...c) / Math.min(...c); };
   assert.ok(B.attractors.length === 4 && Z.attractors === B.attractors, 'the attractors of the tensor field are read from the snapshot');
   const more = zone({ share: { office: 0.2 } }); assert.ok(Math.abs(more.shares.office - 0.2) < 0.01 && Math.abs(more.shares.farm - 0.35) < 0.01 && Math.abs(more.shares.housing - Z.shares.housing) < 0.01, 'a larger share of offices is taken from the farmland');

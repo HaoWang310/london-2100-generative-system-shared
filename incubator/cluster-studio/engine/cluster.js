@@ -259,7 +259,9 @@
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
   function context(B, Min) { var M = merge(DEF.mass, Min), W = B.W, H = B.H, N = W * H, out = {}, k;
     function whole(mask, zTop, zBot, cap, wall) { var o = new Uint8Array(N), f = new Float32Array(N); for (k = 0; k < N; k++) o[k] = mask[k] ? 0 : 1; var din = edt(o, W, H), dout = edt(mask, W, H); for (k = 0; k < N; k++) f[k] = mask[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, zTop, zBot, cap, wall); }
-    var dS = edt(B.site, W, H), wat = new Uint8Array(N); for (k = 0; k < N; k++) wat[k] = B.water[k] && dS[k] < 30 ? 1 : 0;   // the water inside the site and just beyond its edge
+    // the water: all of it within the site's reach (a lake is a hole in the site, and wide: its middle is water too), and what lies just beyond the edge.
+    //   'Within reach' is the site closed by 150 m: not farther than 150 m from the site, and not within 150 m of anywhere that is.
+    var dS = edt(B.site, W, H), far = new Uint8Array(N), wat = new Uint8Array(N); for (k = 0; k < N; k++) far[k] = dS[k] > 150 ? 1 : 0; var dF = edt(far, W, H); for (k = 0; k < N; k++) wat[k] = B.water[k] && (dS[k] < 30 || dF[k] > 150) ? 1 : 0;
     whole(B.site, -0.3, -0.3, 'ground'); whole(wat, 0.05, 0.05, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
     B.towers.forEach(function (t) { drum(out, 'ptower', t[0], t[1], 22, 22, 0, 0, 178, 0.35, 0, 1, 0); });
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
