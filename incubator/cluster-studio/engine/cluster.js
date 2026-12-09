@@ -115,7 +115,7 @@
     var deck = new Uint8Array(N); for (i = 0; i < N; i++) deck[i] = site[i] && room[i] < 0 ? 1 : 0;
     var towers = (F.towers || []).map(function (t) { return [t[0], t[1]]; });
     towers.forEach(function (t) { var c = g(t), r = 42 / G; for (var y = Math.max(0, Math.floor(c[1] - r)); y <= Math.min(H - 1, c[1] + r); y++) for (var x = Math.max(0, Math.floor(c[0] - r)); x <= Math.min(W - 1, c[0] + r); x++) { var id = room[y * W + x]; if (id >= 0 && Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) <= r) rooms[id].tower = true; } });
-    var dWater = edt(water, W, H), dDeck = edt(deck, W, H), dMain = edt(mainL, W, H), dThru = edt(thruL, W, H);
+    var dWater = edt(water, W, H), dDeck = edt(deck, W, H), dRoad = edt(road, W, H), dMain = edt(mainL, W, H), dThru = edt(thruL, W, H);
     function dTower(x, y) { var d = Infinity; for (var t = 0; t < towers.length; t++) d = Math.min(d, Math.hypot(x - towers[t][0], y - towers[t][1])); return d; }
     // parcels: what is left of a cell between the streets and the water
     var label = new Int32Array(N).fill(-1), parcels = [], stack = new Int32Array(N);
@@ -150,7 +150,7 @@
       return { k: k, p: p, bc: bmax ? bc[k] / bmax : 0, acc: acc, land: n ? on / n : 0 }; }).filter(Boolean);
     var siteA = 0; for (i = 0; i < N; i++) siteA += site[i]; siteA *= G * G;
     return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
-      dWater: dWater, dDeck: dDeck, siteA: siteA, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
+      dWater: dWater, dDeck: dDeck, dRoad: dRoad, siteA: siteA, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
 
   // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
   function sdOf(B, p) { if (B.sd[p.id]) return B.sd[p.id]; var pad = 10, i0 = Math.max(0, p.box[0] - pad), j0 = Math.max(0, p.box[1] - pad), i1 = Math.min(B.W - 1, p.box[2] + pad), j1 = Math.min(B.H - 1, p.box[3] + pad), w = i1 - i0 + 1, h = j1 - j0 + 1, m = new Uint8Array(w * h), o = new Uint8Array(w * h), k;
@@ -296,7 +296,7 @@
     var tmpF = null;
     function win(S, fn) { if (!tmpF || tmpF.length < S.w * S.h) tmpF = new Float32Array(S.w * S.h); for (var j = 0; j < S.h; j++) for (var q = 0; q < S.w; q++) tmpF[j * S.w + q] = fn(S.x0 + q * G, S.y0 + j * G, j * S.w + q, (S.j0 + j) * W + S.i0 + q); return tmpF; }
     function deckOut(g) { return B.deck[g] ? -1 : B.dDeck[g] - G / 2; }
-    function meet(S, v, k, g) { if (!M.meet) return v; return Math.min(Math.max(v, Math.min(M.apron + S.f[k], M.apron - B.dDeck[g])), deckOut(g)); }   // the strip toward the deck, up to its edge
+    function meet(S, v, k, g) { if (!M.meet) return v; return Math.min(Math.max(v, Math.min(M.apron + S.f[k], M.apron - B.dDeck[g])), deckOut(g), B.road[g] ? -1 : B.dRoad[g] - G / 2); }   // the strip toward the deck, up to its edge, and never onto a street
     // commercial: terraces stepping back toward the centre, green roofs on the upper two, a court in the large ones
     U.forEach(function (u, ui) { if (z[ui] !== 'commercial') return; var S = sdOf(B, u), c = cent[Pk.own[ui]].p, dx = c[0] - u.x, dy = c[1] - u.y, dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
       var wid = S.max, n = Math.max(2, Math.min(6, Math.round(2 + 4 * field(u.x, u.y) + u.a / 2500))), step = Math.max(3, Math.min(7, wid * 0.9 / n)), sh = step * 0.75, made = 0, top = 0;

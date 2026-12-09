@@ -42,3 +42,12 @@ test('the lowest office terraces and the commerce come up to the structure and s
     for (let i = 0; i < a.length; i += 9) { if (Math.max(a[i + 2], a[i + 5], a[i + 8]) > zmax) continue; const x = (a[i] + a[i + 3] + a[i + 6]) / 3, y = (a[i + 1] + a[i + 4] + a[i + 7]) / 3, g = Math.floor((y - B.oy) / G) * B.W + Math.floor((x - B.ox) / G); n++; let deep = true; for (const d of [-B.W - 1, -B.W, -B.W + 1, -1, 0, 1, B.W - 1, B.W, B.W + 1]) if (!B.deck[g + d]) deep = false; if (deep) on++; }   // on the deck, not merely at its edge
     assert.ok(n > 100 && on / n < 0.01, name + ': ' + on + ' of ' + n + ' wall pieces stand well inside the deck'); }
 });
+
+// 9 Dec 2026: no floor of a building, and no planning mass, over a street; only the sky bridges and the walkway links cross
+test('Station P2: buildings and masses keep off the streets', () => { const N = B.W * B.H, off = new Uint8Array(N); for (let i = 0; i < N; i++) off[i] = B.road[i] ? 0 : 1; const dIn = CS._edt(off, B.W, B.H);
+  const mid = (a, q) => { const x = (a[q] + a[q + 3] + a[q + 6]) / 3, y = (a[q + 1] + a[q + 4] + a[q + 7]) / 3, i = Math.floor((x - B.ox) / B.G), j = Math.floor((y - B.oy) / B.G), c = j * B.W + i; return i >= 0 && j >= 0 && i < B.W && j < B.H && B.road[c] && dIn[c] >= 3 ? (a[q + 2] + a[q + 5] + a[q + 8]) / 3 : null; };   // 3 m inside the street's edge
+  const over = (a, zMax) => { let n = 0; for (let q = 0; q < a.length; q += 9) { const z = mid(a, q); if (z !== null && z < zMax) n++; } return n; };
+  for (const k of ['officeSlab', 'officeGlass', 'officeRoof', 'housingSlab', 'housingGlass', 'housingRoof', 'commercialSlab', 'commercialGlass', 'commercialRoof']) if (L[k]) assert.equal(over(L[k], 20), 0, k + ': a floor under 20 m over a street');
+  for (const k of ['office', 'officeTop', 'commercial', 'commercialTop', 'housing', 'roof', 'terrace1', 'terrace2', 'terrace3']) if (M.layers[k]) assert.equal(over(M.layers[k], 1e9), 0, 'mass ' + k + ' over a street');
+  assert.ok(over(M.layers.bridgeOffice, 1e9) + over(M.layers.bridgeHousing, 1e9) > 0 && over(M.layers.bridgeOffice, 20) === 0, 'the sky bridges do cross, high up');
+  assert.ok(B.dRoad && B.dRoad.length === N && /Math\.min\(v, rd\[q\]\)/.test(read('cluster-studio/engine/build.js'))); });
