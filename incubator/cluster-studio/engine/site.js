@@ -88,8 +88,27 @@
         wall(link, outer, z - 1, z); wall(link, inner, z - 1, z); st.links++; if (st.linkZ.length < 3) st.linkZ.push(Math.round(z * 10) / 10); }); }); }
 
   // ---- the streets ---------------------------------------------------------------------------------------------------
+  // ---- the trunk road ------------------------------------------------------------------------------------------------
+  // The site file holds no line for it: at the scale above (the loops) a trunk road runs between the pieces of the site, and
+  // here it is only the gap they leave. Where two different pieces lie within TRUNK_GAP of each other the road runs midway,
+  // as wide as the gap (a gap that is water is not a road). It is a street of the grade above 'main'; the site's own streets stop at the edge of their piece.
+  var TRUNK_GAP = 46, TRUNK_MIN = 80;
+  function trunk(snap) { var P = (snap.pieces || []).map(function (pc) { var r = pc.outer || [], o = []; for (var i = 0; i < r.length; i++) { var a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (var t = 0; t < n; t++) o.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } return o; }), runs = [];
+    var WAT = (snap.water || []).map(function (w) { var r = typeof w[0][0] === 'number' ? w : w[0], x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; r.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }); return { r: r, b: [x0, y0, x1, y1] }; });
+    function wet(p) { for (var w = 0; w < WAT.length; w++) { var b = WAT[w].b; if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue; var r = WAT[w].r, c = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) return true; } return false; }
+    for (var A = 0; A < P.length; A++) for (var B = A + 1; B < P.length; B++) { var pa = P[A], pb = P[B], n = pa.length, mid = new Array(n), wid = new Float32Array(n), on = new Uint8Array(n), i, j, any = 0;
+      for (i = 0; i < n; i++) { var bd = Infinity, bq = null; for (j = 0; j < pb.length; j++) { var d = (pa[i][0] - pb[j][0]) * (pa[i][0] - pb[j][0]) + (pa[i][1] - pb[j][1]) * (pa[i][1] - pb[j][1]); if (d < bd) { bd = d; bq = pb[j]; } } bd = Math.sqrt(bd); if (bd <= TRUNK_GAP) { var m0 = [(pa[i][0] + bq[0]) / 2, (pa[i][1] + bq[1]) / 2]; if (!wet(m0)) { on[i] = 1; any++; mid[i] = m0; wid[i] = bd; } } }   // a gap that is water is the water's, not a road
+      if (!any || any === n) continue; var start = 0; while (on[start]) start++;
+      for (var k = 1; k <= n; k++) { i = (start + k) % n; if (!on[i]) continue; var run = []; while (on[i] && run.length < n) { run.push(i); k++; i = (start + k) % n; }
+        if (run.length * 4 < TRUNK_MIN) continue; var pts = [], ws = []; for (j = 0; j < run.length; j++) { var x = 0, y = 0, c = 0; for (var q = Math.max(0, j - 3); q <= Math.min(run.length - 1, j + 3); q++) { x += mid[run[q]][0]; y += mid[run[q]][1]; c++; } if (j % 3 === 0 || j === run.length - 1) pts.push([x / c, y / c]); ws.push(wid[run[j]]); }
+        if (line(pts).len < TRUNK_MIN) continue; ws.sort(function (a, b) { return a - b; }); runs.push({ pts: pts, width: Math.max(12, Math.min(40, ws[ws.length >> 1])), grade: 'trunk', id: 'trunk' + runs.length }); } }
+    // where one trunk road ends beside another, it runs on into it
+    runs.forEach(function (r, ri) { [0, 1].forEach(function (end) { var e = end ? r.pts[r.pts.length - 1] : r.pts[0], bd = 70, bp = null; runs.forEach(function (o, oi) { if (oi === ri) return; var l = line(o.pts), nr = near(l, e); if (nr.d < bd) { bd = nr.d; bp = at(l, nr.s).p; } }); if (bp) { if (end) r.pts.push(bp); else r.pts.unshift(bp); } }); });
+    return runs; }
+  function offset(l, d, s0, s1) { var o = []; for (var s = s0; s < s1 + 2; s += 4) { var q = at(l, Math.min(s, s1)); o.push([q.p[0] - q.t[1] * d, q.p[1] + q.t[0] * d]); } return line(o); }
+
   function streets(snap, out, st) { var asph = out.asphalt = [], mark = out.marking = [], med = out.median = [], pole = out.pole = [], head = out.signal = [], R = out.sigRed = [], Am = out.sigAmber = [], Gn = out.sigGreen = [];
-    var ZG = { main: 0.24, through: 0.22, local: 0.2 }, roads = (snap.roads || []).filter(function (r) { return r.pts && r.pts.length > 1; }).map(function (r) { return { l: line(r.pts), w: r.width || 6.5, g: r.grade || 'local' }; });
+    var ZG = { trunk: 0.25, main: 0.24, through: 0.22, local: 0.2 }, roads = (snap.roads || []).filter(function (r) { return r.pts && r.pts.length > 1; }).map(function (r) { return { l: line(r.pts), w: r.width || 6.5, g: r.grade || 'local' }; });
     roads.forEach(function (r) { ribbon(asph, r.l, 0, r.l.len, r.w / 2, ZG[r.g] || 0.2, true); });
     // junctions that get crossings: a main or a through street, three ways or more
     var J = []; (snap.junctions || []).forEach(function (j) { var p = [j.x, j.y], arms = []; roads.forEach(function (r) { var q = near(r.l, p); if (q.d >= 4) return; if (r.l.len - q.s > 14) arms.push({ r: r, s: q.s, sg: 1 }); if (q.s > 14) arms.push({ r: r, s: q.s, sg: -1 }); });
@@ -110,6 +129,12 @@
     roads.forEach(function (r) { var near_ = J.filter(function (j) { return near(r.l, j.p).d < 4; }).map(function (j) { return { s: near(r.l, j.p).s, r: j.w / 2 + 9.5 }; }), clear = function (s) { return !near_.some(function (j) { return Math.abs(j.s - s) < j.r; }); };
       if (r.g === 'main') { var s0 = -1; for (var s = 0; s <= r.l.len + 1; s += 1) { var ok = s <= r.l.len && clear(s) && s > 2 && s < r.l.len - 2; if (ok && s0 < 0) s0 = s; if (!ok && s0 >= 0) { if (s - 1 - s0 >= 8) { ribbon(mark, r.l, s0, s - 1, 1.34, 0.33, true); ribbon(med, r.l, s0, s - 1, 1.2, 0.36, true); st.medians++; } s0 = -1; } }
         for (var i = 0, sl = 20; sl < r.l.len - 20; sl += 42, i++) { if (!clear(sl)) continue; var q = at(r.l, sl), sd = i % 2 ? 1 : -1, n = [-q.t[1] * sd, q.t[0] * sd], pp = [q.p[0] + n[0] * (r.w / 2 + 0.8), q.p[1] + n[1] * (r.w / 2 + 0.8)]; box(pole, pp, q.t, n, 0.2, 0.2, 0, 6.5); box(pole, [pp[0] - n[0] * 0.9, pp[1] - n[1] * 0.9], q.t, n, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }
+      if (r.g === 'trunk' && r.l.len > 12) { var hw = r.w / 2, zt = ZG.trunk, L = r.l.len; st.trunks = (st.trunks || 0) + 1; st.trunkLen = (st.trunkLen || 0) + L;
+        ribbon(asph, r.l, 0, L, hw + 5, 0.19, true);                                                                                       // a shoulder under it, out to the edge of the pieces on either side
+        ribbon(mark, r.l, 3, L - 3, 1.74, zt + 0.09, true); ribbon(med, r.l, 3, L - 3, 1.6, zt + 0.12, true); st.medians++;                        // the planted median, kerbed in white like a main street's
+        [1, -1].forEach(function (sd) { var edge = offset(r.l, sd * (hw - 0.7), 0, L); ribbon(mark, edge, 0, edge.len, 0.09, zt + 0.02, false);          // a solid line at each edge
+          if (hw > 6.5) { var lane = offset(r.l, sd * (1.74 + (hw - 0.7 - 1.74) / 2), 0, L); for (var sl2 = 4; sl2 < lane.len - 7; sl2 += 9) ribbon(mark, lane, sl2, sl2 + 3, 0.09, zt + 0.02, false); }   // two lanes each way
+          for (var sp = 20; sp < L - 20; sp += 42) { var q2 = at(r.l, sp + (sd > 0 ? 0 : 21)), n2 = [-q2.t[1] * sd, q2.t[0] * sd], pp2 = [q2.p[0] + n2[0] * (hw + 0.8), q2.p[1] + n2[1] * (hw + 0.8)]; box(pole, pp2, q2.t, n2, 0.2, 0.2, 0, 6.5); box(pole, [pp2[0] - n2[0] * 0.9, pp2[1] - n2[1] * 0.9], q2.t, n2, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }); }
       if (r.g === 'through') for (s = 4; s < r.l.len - 7; s += 9) if (clear(s) && clear(s + 3)) ribbon(mark, r.l, s, s + 3, 0.09, 0.26, false); }); }
 
   // ---- the structure as Structure Studio makes it, and the planting factory in it -----------------------------------------
@@ -134,7 +159,7 @@
     function raster(buf, tri, val) { var ax = (top[tri] - x0) / g, ay = (top[tri + 1] - y0) / g, bx = (top[tri + 3] - x0) / g, by = (top[tri + 4] - y0) / g, cx = (top[tri + 6] - x0) / g, cy = (top[tri + 7] - y0) / g, d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) return;
       for (var y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= Math.min(H - 1, Math.floor(Math.max(ay, by, cy))); y++) for (var x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= Math.min(W - 1, Math.floor(Math.max(ax, bx, cx))); x++) { var px = x + 0.5, py = y + 0.5, w0 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d, w1 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d; if (w0 >= -0.02 && w1 >= -0.02 && w0 + w1 <= 1.02) buf[y * W + x] = val; } }
     for (i = 0; i < n; i++) if (!flat[i]) raster(ramp, 9 * i, 1);
-    var road = new Uint8Array(N); (snap.roads || []).forEach(function (r) { var p = r.pts || [], rad = 8 / g; for (var s = 0; s + 1 < p.length; s++) { var a = [(p[s][0] - x0) / g, (p[s][1] - y0) / g], b = [(p[s + 1][0] - x0) / g, (p[s + 1][1] - y0) / g], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+    var road = new Uint8Array(N); (snap.roads || []).forEach(function (r) { var p = r.pts || [], rad = Math.max(8, (r.width || 0) / 2 + 3) / g; for (var s = 0; s + 1 < p.length; s++) { var a = [(p[s][0] - x0) / g, (p[s][1] - y0) / g], b = [(p[s + 1][0] - x0) / g, (p[s + 1][1] - y0) / g], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
         for (var y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - rad)); y <= Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + rad)); y++) for (var x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - rad)); x <= Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + rad)); x++) { var t = Math.max(0, Math.min(1, ((x + 0.5 - a[0]) * dx + (y + 0.5 - a[1]) * dy) / L2)); if (Math.hypot(x + 0.5 - a[0] - t * dx, y + 0.5 - a[1] - t * dy) <= rad) road[y * W + x] = 1; } } });
     var dRamp = edt(ramp, W, H, g), dRoad = edt(road, W, H, g), mask = new Uint8Array(N), d = new Float32Array(N), f = new Float32Array(N), CAP = 14; st.stripA = 0; st.trayA = 0;
     // under the deck: a web along the mid-line of every walkway, four tiers of trays on each side of it. The mid-line is the line
@@ -212,7 +237,10 @@
     for (var pass = 0; pass < 2; pass++) { for (y = 0; y < H; y++) for (x = 0; x < W; x++) { s = 0; c = 0; for (k = Math.max(0, x - r); k <= Math.min(W - 1, x + r); k++) { s += a[y * W + k]; c++; } b[y * W + x] = s / c; }
       for (y = 0; y < H; y++) for (x = 0; x < W; x++) { s = 0; c = 0; for (k = Math.max(0, y - r); k <= Math.min(H - 1, y + r); k++) { s += b[k * W + x]; c++; } a[y * W + x] = s / c; } } return a; }
 
-  function build(SS, CS, snap, F, P, opt) { opt = opt || {}; var out = {}, st = {}; structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
+  function build(SS, CS, snap, F, P, opt) { opt = opt || {}; var out = {}, st = {}, tr = trunk(snap); st.trunk = tr; st.trunkJoins = 0;
+    if (tr.length) { var TL = tr.map(function (r) { return line(r.pts); });   // a street of the site that ends at the edge of its piece beside the trunk road runs on to the road's shoulder
+      var own = (snap.roads || []).map(function (r) { var pts = (r.pts || []).slice(); if (pts.length < 2) return r; [0, 1].forEach(function (end) { var e = end ? pts[pts.length - 1] : pts[0]; for (var k = 0; k < tr.length; k++) { var nr = near(TL[k], e), hw = tr[k].width / 2; if (nr.d > hw + 18 || nr.d < hw + 1.5 || nr.s < 4 || nr.s > TL[k].len - 4) continue; var c = at(TL[k], nr.s).p, f = (hw + 1) / nr.d, q = [c[0] + (e[0] - c[0]) * f, c[1] + (e[1] - c[1]) * f]; if (end) pts.push(q); else pts.unshift(q); st.trunkJoins++; break; } }); return Object.assign({}, r, { pts: pts }); });
+      snap = Object.assign({}, snap, { roads: own.concat(tr) }); } structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
     var layers = {}; for (var k in out) if (out[k] && out[k].length) layers[k] = out[k] instanceof Float32Array ? out[k] : new Float32Array(out[k]); return { layers: layers, stats: st }; }
 
   var API = { build: build, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };

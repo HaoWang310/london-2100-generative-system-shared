@@ -50,6 +50,12 @@ test('switches: no bridges, and masses that do not reach the structure', () => {
   assert.equal(M.stats.bridgeOffice + M.stats.bridgeHousing, 0); assert.ok(!M.layers.bridgeOffice && !M.layers.bridgeHousing); assert.ok(M.stats.office > 10);
 });
 
+test('Station P2: a lake is water to its middle, not a rim 30 m wide', () => { const { B } = run('station-p2'), C = CS.context(B, {}), w = C.water; let a = 0;
+  for (let q = 0; q < w.length; q += 9) a += Math.abs((w[q + 3] - w[q]) * (w[q + 7] - w[q + 1]) - (w[q + 6] - w[q]) * (w[q + 4] - w[q + 1])) / 2;
+  let all = 0; for (let k = 0; k < B.W * B.H; k++) if (B.water[k]) all++; all *= B.G * B.G;
+  const dS = CS._edt(B.site, B.W, B.H); let rim = 0; for (let k = 0; k < B.W * B.H; k++) if (B.water[k] && dS[k] < 30) rim++; rim *= B.G * B.G;
+  assert.ok(a > 1.5 * rim && a > 0.7 * all && a <= 1.05 * all, 'the water drawn: ' + Math.round(a) + ' m²; the rim alone ' + Math.round(rim) + '; all in the frame, far lakes too, ' + Math.round(all));
+  assert.ok(/water: \['water', COL\.water/.test(read('cluster-studio/index.html')), 'drawn in the colour of its key'); });
 test('Station P2: the ground of a tower’s room is farmland, though the room is no parcel', () => { const { B } = run('station-p2');
   const g = CS.ground(B, B.parcels.map(() => 'housing')); assert.ok(g.g_farm && g.g_farm.length > 0, 'farmland under the tower base, whatever the parcels are');
   let inRoom = 0, onRoad = 0; for (let q = 0; q < g.g_farm.length; q += 9) { const x = (g.g_farm[q] + g.g_farm[q + 3] + g.g_farm[q + 6]) / 3, y = (g.g_farm[q + 1] + g.g_farm[q + 4] + g.g_farm[q + 7]) / 3, i = Math.floor((x - B.ox) / B.G), j = Math.floor((y - B.oy) / B.G), k = j * B.W + i;
