@@ -50,6 +50,13 @@ test('switches: no bridges, and masses that do not reach the structure', () => {
   assert.equal(M.stats.bridgeOffice + M.stats.bridgeHousing, 0); assert.ok(!M.layers.bridgeOffice && !M.layers.bridgeHousing); assert.ok(M.stats.office > 10);
 });
 
+test('Station P2: the ground of a tower’s room is farmland, though the room is no parcel', () => { const { B } = run('station-p2');
+  const g = CS.ground(B, B.parcels.map(() => 'housing')); assert.ok(g.g_farm && g.g_farm.length > 0, 'farmland under the tower base, whatever the parcels are');
+  let inRoom = 0, onRoad = 0; for (let q = 0; q < g.g_farm.length; q += 9) { const x = (g.g_farm[q] + g.g_farm[q + 3] + g.g_farm[q + 6]) / 3, y = (g.g_farm[q + 1] + g.g_farm[q + 4] + g.g_farm[q + 7]) / 3, i = Math.floor((x - B.ox) / B.G), j = Math.floor((y - B.oy) / B.G), k = j * B.W + i;
+    if (B.room[k] >= 0 && B.rooms[B.room[k]].tower) inRoom++; if (B.road[k]) onRoad++; }
+  const tris = g.g_farm.length / 9; assert.ok(inRoom > tris * 0.95 && onRoad < tris * 0.1, 'inside the rooms of the towers and off the streets (edge triangles apart): ' + inRoom + ' / ' + tris + ', on a street ' + onRoad);
+  assert.ok(B.parcels.every(u => !B.rooms[B.room[u.cells[0]]].tower), 'still no parcel there, so the shares are as before'); });
+
 test('Station P2: the zoning answers to its controls, one thing each', () => { const { B, Z } = run('station-p2'), zone = o => CS.zone(B, o), spread = Z0 => { const c = Z0.cent.map(c => c.city); return Math.max(...c) / Math.min(...c); };
   assert.ok(B.attractors.length === 4 && Z.attractors === B.attractors, 'the attractors of the tensor field are read from the snapshot');
   const more = zone({ share: { office: 0.2 } }); assert.ok(Math.abs(more.shares.office - 0.2) < 0.01 && Math.abs(more.shares.farm - 0.35) < 0.01 && Math.abs(more.shares.housing - Z.shares.housing) < 0.01, 'a larger share of offices is taken from the farmland');

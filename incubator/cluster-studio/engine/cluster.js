@@ -265,6 +265,10 @@
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
   // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
   function ground(B, z) { var out = {}; B.parcels.forEach(function (u, ui) { var S = sdOf(B, u); raise(out, S.f, S.w, S.h, S.x0, S.y0, 0.03, 0, 'g_' + z[ui]); });
+    // the room a planting tower stands in is no parcel: its ground, between the streets, is farmland like the fields round it (seen through the openings of the tower base)
+    if (!B.towerF) { var W = B.W, H = B.H, N = W * H, m = new Uint8Array(N), o = new Uint8Array(N), f = new Float32Array(N), k, any = 0; for (k = 0; k < N; k++) { m[k] = B.room[k] >= 0 && B.rooms[B.room[k]].tower && !B.road[k] && !B.water[k] ? 1 : 0; o[k] = m[k] ? 0 : 1; any += m[k]; }
+      if (any) { var din = edt(o, W, H), dout = edt(m, W, H); for (k = 0; k < N; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); } B.towerF = any ? f : false; }
+    if (B.towerF) raise(out, B.towerF, B.W, B.H, B.ox + G / 2, B.oy + G / 2, 0.03, 0, 'g_farm');
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
 
   // ---- steps 3-4: masses, bridges, meeting the structure -------------------------------------------------------
