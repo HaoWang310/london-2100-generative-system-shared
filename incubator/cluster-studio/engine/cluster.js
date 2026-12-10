@@ -290,7 +290,7 @@
     B.towers.forEach(function (t) { drum(out, 'ptower', t[0], t[1], 22, 22, 0, 0, 178, 0.35, 0, 1, 0); });
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
   // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
-  function ground(B, z) { var out = {}; B.parcels.forEach(function (u, ui) { var S = sdOf(B, u); raise(out, S.f, S.w, S.h, S.x0, S.y0, 0.03, 0, 'g_' + z[ui]); });
+  function ground(B, z, court) { var out = {}, isC = {}; (court || []).forEach(function (k) { isC[k] = 1; }); B.parcels.forEach(function (u, ui) { var S = sdOf(B, u); raise(out, S.f, S.w, S.h, S.x0, S.y0, 0.03, 0, 'g_' + (isC[ui] ? 'court_' : '') + z[ui]); });
     // the room a planting tower stands in is no parcel: its ground, between the streets, is farmland like the fields round it (seen through the openings of the tower base)
     if (!B.towerF) { var W = B.W, H = B.H, N = W * H, m = new Uint8Array(N), o = new Uint8Array(N), f = new Float32Array(N), k, any = 0; for (k = 0; k < N; k++) { m[k] = B.room[k] >= 0 && B.rooms[B.room[k]].tower && !B.road[k] && !B.water[k] ? 1 : 0; o[k] = m[k] ? 0 : 1; any += m[k]; }
       if (any) { var din = edt(o, W, H), dout = edt(m, W, H); for (k = 0; k < N; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); } B.towerF = any ? f : false; }
@@ -365,7 +365,12 @@
       [[5.4, 5], [3.6, 11], [1.8, 18]].forEach(function (tz, n) { for (k = 0; k < N; k++) f[k] = Math.min(tz[1] - d0[k], deckOut(k), B.road[k] ? -1 : dRoad[k] - G / 2, 3 - dHP[k]); raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, tz[0], 0, 'terrace' + (n + 1), 'terrace' + (n + 1)); }); }
     if (!isFinite(st.hHousingMin)) st.hHousingMin = 0; if (!isFinite(st.lowBridge)) st.lowBridge = 0;
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]);
-    return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, params: M }; }
+    // courts: a parcel of offices, housing or shops too small or too narrow for one of their buildings carries none. It keeps its use (the shares are as set) and is
+    //   the planted court of the buildings of its kind beside it: lawn and trees, open to them, no floor area.
+    var hasO = {}, hasH = {}, court = []; towersO.forEach(function (t) { hasO[t.parcel] = 1; }); towersH.forEach(function (t) { hasH[t.parcel] = 1; });
+    U.forEach(function (u, ui) { var zz = z[ui]; if ((zz === 'office' && !hasO[ui]) || (zz === 'housing' && !hasH[ui]) || (zz === 'commercial' && (u.a < 700 || sdOf(B, u).max < 9))) court.push(ui); });
+    st.court = court.length; st.courtA = court.reduce(function (a, k) { return a + U[k].a; }, 0);
+    return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, court: court, params: M }; }
 
   // ---- step 5: the clusters ----------------------------------------------------------------------------------
   function account(B, Pk, Ms, Ain) { var A = merge(DEF.account, Ain), U = B.parcels, rows = Pk.cent.map(function (c, ci) { return { id: ci, tower: !!c.tower, p: c.p, land: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }, a: 0 }; });

@@ -112,9 +112,13 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
         <div class="cs-row cs-pick"><label for="foCommercial"><i class=cs-dot data-use="commercial"></i><span data-zh="商业" data-en="Commerce"></span></label><select id="foCommercial"></select></div>
         <div class="cs-row cs-pick"><label for="foPublic"><i class=cs-dot data-use="public"></i><span data-zh="公园" data-en="Parks"></span></label><select id="foPublic"></select></div>
         <div class="cs-row cs-pick"><label for="foHousing"><i class=cs-dot data-use="housing"></i><span data-zh="住宅" data-en="Housing"></span></label><select id="foHousing"></select></div>
+        <h5 data-zh="日照和风 · 只读图，不改分区" data-en="Sun and wind · a reading, the plan is not changed"></h5>
+        <div class="cs-seg" id="envSeg"><button type="button" data-env="" data-zh="不显示" data-en="Off"></button><button type="button" data-env="sun" data-zh="日照" data-en="Sun"></button><button type="button" data-env="wind" data-zh="风" data-en="Wind"></button></div>
+        <p class="cs-hint" id="h_env" hidden></p>
+        <div class="cs-kv" id="kvEnv" hidden></div>
         <div class="cs-kv" id="kv1"></div></div></section>
     <section class="cs-step" data-step="2"><button type="button"><span class="n">2</span><span class="t" data-zh="城市公园" data-en="Parks"></span><span class="s" id="s2"></span></button>
-      <div class="cs-body"><p class="cs-note" data-zh="每个聚落的公共用地并成一座主公园，面积不变，从水边或最大的一块长出；让出的地块改为住宅。相邻的主公园沿农田连起来，成为连续生产性景观：对公众开放，仍然是农田。不拆建筑：要穿过一块以上建成地块的连接不做。" data-en="Each settlement’s public land is gathered into one main park of the same area, grown from the waterside or from its largest parcel; the parcels given up become housing. Neighbouring main parks are joined along farmland as a continuous productive landscape: open to the public and still farmland. Nothing is demolished: a link that would cross more than one built parcel is left out."></p>
+      <div class="cs-body"><p class="cs-note" data-zh="每个聚落的公共用地并成一座主公园，面积不变：从水边或最大的一块长出，先沿第 1 步选的地块长，只在更接近原面积时才加地块；长不动时在第 1 步选的另一处再起一块。让出的地块改为住宅。相邻的主公园沿农田连起来，成为连续生产性景观：对公众开放，仍然是农田。不拆建筑：要穿过一块以上建成地块的连接不做。" data-en="Each settlement’s public land is gathered into one main park of the same area: grown from the waterside or from its largest parcel, first through the parcels step 1 chose, a parcel added only if it brings the park nearer its area; where it can grow no nearer, a second piece starts at another of the parcels step 1 chose. The parcels given up become housing. Neighbouring main parks are joined along farmland as a continuous productive landscape: open to the public and still farmland. Nothing is demolished: a link that would cross more than one built parcel is left out."></p>
         <label class="cs-check"><input type="checkbox" id="linkOn" checked><span data-zh="沿农田连接主公园" data-en="Join the main parks along farmland"></span></label>
         <div class="cs-kv" id="kv2"></div></div></section>
     <section class="cs-step" data-step="3"><button type="button"><span class="n">3</span><span class="t" data-zh="建筑体量" data-en="Masses"></span><span class="s" id="s3"></span></button>
@@ -153,7 +157,8 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=8"></script>
+<script src="engine/cluster.js?v=9"></script>
+<script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=4"></script>
 <script src="engine/build.js?v=3"></script>
 <script>
@@ -179,10 +184,11 @@ const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', COL.water, 0, 
   commercialSlab: ['commercial', WHITE, 3, 5], commercialGlass: ['commercial', COL.commercial, 3, 5], commercialRoof: ['commercial', ROOF, 3, 5],
   markAttr: ['mark', '#FF6A00', 1, 2], markCent: ['mark', '#FFFFFF', 1, 2],                                      // steps 1-2 · what the zoning is drawn by: the attractors with their reach, the settlement centres sized by their city land
   bridgeHousing: ['bridge', WHITE, 4, 5], walk: ['walk', EDGE, 4, 5], terrace1: ['walk', '#CFD3D8', 4, 5], terrace2: ['walk', '#BFC5CC', 4, 5], terrace3: ['walk', '#AEB4BB', 4, 5] };
+const COURT = '#4E8F47';   // a parcel too small for a building of its use: the planted court of the buildings beside it
 const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, housing: COL.housing, commercial: COL.commercial, office: COL.office }, DIM = { farm: '#1F4A2E', agripark: '#2A5C36', public: '#3F7F45', housing: '#173822', commercial: '#132E1C', office: '#132E1C' };
 
 // ---- the model ---------------------------------------------------------------------------------------------
-let STEP = 0, SNAP = null, F = null, B = null, Z = null, K = null, M = null, BUILD = null, A = null, CTX = null, GZ = null, GK = null, SITE = null, NAME = '';
+let STEP = 0, SNAP = null, F = null, B = null, Z = null, K = null, M = null, BUILD = null, A = null, CTX = null, GZ = null, GK = null, GC = null, SITE = null, NAME = '', ENV = '', CLIM = null, ENVM = null;
 const PHONE = document.documentElement.classList.contains('l2phone');
 const P = { zone: {}, parks: {}, mass: {} };
 const SHARE = ['housing', 'public', 'office', 'commercial'], FOLLOWS = [['foOffice', 'office'], ['foCommercial', 'commercial'], ['foPublic', 'public'], ['foHousing', 'housing']];
@@ -218,7 +224,8 @@ async function run(from) { if (running) { again = again < 0 ? from : Math.min(ag
       busy(L('切出地块…', 'Cutting the parcels…')); await tick(); B = CS.base(SNAP, F); CTX = CS.context(B, P.mass); from = 0; fitOnce = true; }
     if (from <= 1) { busy(L('功能分区…', 'Setting the uses…')); await tick(); Z = CS.zone(B, P.zone); GZ = CS.ground(B, Z.z); }
     if (from <= 2) { K = CS.parks(B, Z, P.parks); GK = CS.ground(B, K.z); }
-    if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass); busy(L('逐层生成建筑…', 'Drawing the buildings floor by floor…')); await tick(); BUILD = CSBuild.build(CS, B, K, M, { cell: PHONE ? 1.6 : 1, every: PHONE ? 2 : 1 }); }
+    if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass); busy(L('逐层生成建筑…', 'Drawing the buildings floor by floor…')); await tick(); BUILD = CSBuild.build(CS, B, K, M, { cell: PHONE ? 1.6 : 1, every: PHONE ? 2 : 1 }); GC = CS.ground(B, K.z, M.court); }
+    CLIM = null; if (ENV) climate();
     A = CS.account(B, K, M); buildScene(); texts(); busy('');
   } catch (e) { fail(e); }
   running = false; $('runBtn').disabled = false; if (again >= 0) { const f = again; again = -1; run(f); } }
@@ -246,11 +253,24 @@ function buildScene() { for (const k in MESH) { scene.remove(MESH[k]); MESH[k].g
   for (const k in CTX) if (LAYER[k]) add(k, CTX[k], LAYER[k][1]);          // the site and the water; the deck and the towers come from Structure Studio's own model
   for (const k in SITE.layers) if (LAYER[k]) add(k, SITE.layers[k], LAYER[k][1]); for (const k in M.layers) if (LAYER[k]) add(k, M.layers[k], LAYER[k][1]); for (const k in BUILD.layers) if (LAYER[k]) add(k, BUILD.layers[k], LAYER[k][1]);
   { const mk = marks(); add('markAttr', mk.attr, LAYER.markAttr[1]); add('markCent', mk.cent, LAYER.markCent[1]); }
-  for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff');
+  for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff'); for (const k in GC) add('C' + k, GC[k], '#fff');   // the ground by use: after the zoning, after the parks, and with the courts once the masses are known
+  envMesh();
   if (fitOnce) { cam.t.set(0, 0, 0); cam.zoom = 1; fitOnce = false; } show(); }
+// ---- sun and wind: a reading of the plan (engine/climate.js); computed when asked for, kept until the plan changes ----
+function climate() { if (!B || !M) return; if (!CLIM) { const R = CSClimate.run(B, F, K, M, { C: PHONE ? 4 : 3, origin: SNAP && SNAP.origin }); CLIM = { R, S: CSClimate.score(B, K.z, R) }; } envMesh(); envText(); }
+function envMesh() { if (ENVM) { scene.remove(ENVM); ENVM.geometry.dispose(); ENVM.material.map.dispose(); ENVM.material.dispose(); ENVM = null; } if (!ENV || !CLIM || !B) return;
+  const p = CSClimate.paint(B, CLIM.R, ENV), cv = document.createElement('canvas'); cv.width = p.w; cv.height = p.h; cv.getContext('2d').putImageData(new ImageData(p.data, p.w, p.h), 0, 0);
+  const tx = new THREE.CanvasTexture(cv); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter; const R = CLIM.R, w = R.cw * R.cg, h = R.ch * R.cg;
+  ENVM = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); ENVM.position.set(B.ox + w / 2 - CX, B.oy + h / 2 - CY, 0.12); ENVM.renderOrder = 1; scene.add(ENVM); dirty = true; }
+function envText() { const box = $('kvEnv'), hint = $('h_env'); document.querySelectorAll('#envSeg button').forEach(b => b.classList.toggle('active', b.dataset.env === ENV)); if (!CLIM) { box.hidden = true; hint.hidden = true; return; }
+  const S = CLIM.S, by = S.by, nm = { public: L('公园', 'Parks'), housing: L('住宅', 'Housing'), farm: L('农业', 'Farmland'), office: L('办公', 'Office') }, f = S.fail;
+  kv('kvEnv', [[L('3 月 21 日晒够 2 小时的地面', 'Ground with 2 h of sun on 21 March'), `<em>${L('导则', 'guidance')} ≥ 50%</em>`]].concat(['public', 'housing', 'farm', 'office'].filter(u => by[u]).map(u => [`${nm[u]}<em>${fmt(by[u].hours, 1)} / ${fmt(S.pot, 1)} h</em>`, pct(by[u].sun2h)]))
+    .concat([[L('不达标的公园 · 住宅地块', 'Parcels that fail · parks · housing'), `${f.public[0]} / ${f.public[1]} · ${f.housing[0]} / ${f.housing[1]}`], [L('迎风程度 · 公园 / 住宅', 'Open to the wind · parks / housing'), `${by.public ? fmt(by.public.exposure, 2) : '–'} / ${by.housing ? fmt(by.housing.exposure, 2) : '–'}<em>0 ${L('背风', 'sheltered')} – 1 ${L('迎风', 'open')}</em>`]]));
+  box.hidden = false; hint.hidden = false; hint.textContent = ENV === 'wind' ? L('西南风（主导风）。障碍物后面 10 倍高度以内算背风：一个估计，不是气流模拟。', 'South-west wind, the prevailing one. Shelter reaches ten heights behind an obstacle: an estimate, not a simulation of the flow.')
+    : L('结构、种植塔和建筑的影子都算；步道结构按实体算，影子偏多。算的是做完体量之后的结果。', 'The shadows of the structure, the planting towers and the buildings; the walkways count as solid, so their shadow is overstated. Read with the masses in place.'); }
 function show() { for (const k in MESH) { const m = MESH[k]; let on, col = null;
-    if (k[0] === 'Z' || k[0] === 'K') { const use = k.slice(3), set = k[0]; on = set === 'Z' ? STEP <= 1 : STEP >= 2; const grp = use === 'housing' || use === 'commercial' || use === 'office' ? use : use;
-      col = STEP === 0 ? '#173822' : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[grp] !== false; }
+    if (k[0] === 'Z' || k[0] === 'K' || (k[0] === 'C' && k[1] === 'g')) { const court = k.slice(3, 9) === 'court_', use = k.slice(court ? 9 : 3), set = k[0]; on = set === 'Z' ? STEP <= 1 : set === 'K' ? STEP === 2 : STEP >= 3;
+      col = STEP === 0 ? '#173822' : court ? COURT : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[use] !== false; }
     else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); }
     m.visible = !!on; if (col) m.material.color.set(col); }
   dirty = true; }
@@ -285,7 +305,7 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   for (const id of ['shHousing', 'shPublic', 'shOffice', 'shCommercial', 'conc', 'clump']) $('o_' + id).textContent = $(id).value + '%'; $('o_spacing').textContent = $('spacing').value + ' m';
   { const sh = P.zone.share || {}, farm = 1 - SHARE.reduce((a, k) => a + (sh[k] || 0), 0); $('o_farm').textContent = Math.round(farm * 100) + '%'; $('barT').innerHTML = [['farm', farm]].concat(SHARE.map(k => [k, sh[k] || 0])).map(([k, v]) => `<i style="width:${v * 100}%;background:${COL[k]}"></i>`).join('');
     document.querySelectorAll('.cs-dot').forEach(e => { e.style.background = COL[e.dataset.use]; }); for (const [id, k] of FOLLOWS) { const el = $(id), cur = el.value || (P.zone.follow || CS.DEFAULTS.zone.follow)[k]; el.innerHTML = CS.FOLLOW.map(f => `<option value="${f}">${FOLLOW_NAME[f][LANG === 'zh' ? 0 : 1]}</option>`).join(''); el.value = cur; } } $('o_clear').textContent = fmt($('clear').value, 1) + ' m';
-  if (!A) return; const s = K.shares, zs = Z.shares, st = M.stats, T = A.total;
+  if (!A) return; envText(); const s = K.shares, zs = Z.shares, st = M.stats, T = A.total;
   $('s0').textContent = L(`${B.parcels.length} 块地`, `${B.parcels.length} parcels`); $('s1').textContent = L(`农业 ${pct(zs.farm)}`, `farm ${pct(zs.farm)}`); $('s2').textContent = L(`${K.park.n} 座公园`, `${K.park.n} parks`);
   $('s3').textContent = L(`${st.office + st.housing} 座塔`, `${st.office + st.housing} towers`); $('s4').textContent = L(`${st.bridgeOffice + st.bridgeHousing} 条桥`, `${st.bridgeOffice + st.bridgeHousing} bridges`); $('s5').textContent = L(`${A.clusters.length} 个组团`, `${A.clusters.length} clusters`);
   { const s0 = SITE.stats, dk = s0.deck || {}; kv('kv0', [[L('场地', 'Site'), NAME], [L('场地面积', 'Site area'), ha(B.siteA)], [L('室', 'Cells'), B.rooms.length], [L('地块', 'Parcels'), `${B.parcels.length} · ${ha(B.landA)}`],
@@ -309,6 +329,7 @@ function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setIte
 
 // ---- controls ---------------------------------------------------------------------------------------------------
 $('langSw').addEventListener('click', e => { const b = e.target.closest('button[data-language]'); if (b) setLang(b.dataset.language); });
+$('envSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ENV = b.dataset.env; if (ENV) { busy(L('算日照和风…', 'Reading the sun and the wind…')); setTimeout(() => { try { climate(); } catch (err) { fail(err); } busy(''); }, 30); } else { envMesh(); envText(); dirty = true; } });
 $('steps').addEventListener('click', e => { const h = e.target.closest('.cs-step > button'); if (!h) return; STEP = +h.parentNode.dataset.step; texts(); show(); });
 $('viewSeg').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (!b) return; cam.view = b.dataset.view; texts(); dirty = true; });
 $('key').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; SHOW[k] = e.target.checked; show(); });
