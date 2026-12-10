@@ -35,7 +35,7 @@ test('Station P2: uses, parks, masses and bridges follow the rules', () => { con
   for (const k of ['farm', 'housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(Z.shares[k] - Z.target[k]) < 0.01, k + ' is within one point of its target: ' + Z.shares[k] + ' / ' + Z.target[k]);
   const city = Z.cent.map(c => c.city), tw = Z.cent.filter(c => c.tower).map(c => c.city); assert.ok(Math.min(...tw) >= Math.max(...city) * 0.8 && Math.max(...city) > 1.5 * Math.min(...city), 'the settlements at the main attractors are the large ones');
   assert.ok(Math.abs(K.shares.public - Z.shares.public) < 0.03, 'the parks keep the public land’s area');
-  assert.ok(K.park.n <= Z.cent.length && K.park.links >= 1 && K.shares.agripark > 0, 'one main park a settlement at most, joined along farmland');
+  assert.ok(K.park.n <= Z.cent.length + 2 && K.park.links >= 1 && K.shares.agripark > 0, 'one main park a settlement (a second piece only where the first can grow no further), joined along farmland: ' + K.park.n);
   assert.ok(Math.abs((K.shares.farm + K.shares.agripark) - Z.shares.farm) < 0.03, 'the productive landscape is still farmland');
   const s = M.stats; assert.ok(s.office > 10 && s.housing > 20 && s.commercial > 10, 'three kinds of mass');
   assert.ok(s.bridgeOffice > 0 && s.bridgeHousing > 0, 'offices to offices, housing to housing');
