@@ -199,8 +199,14 @@
     var q = {}; URBAN.forEach(function (u) { var w = new Float64Array(nc), ws = 0; for (c = 0; c < nc; c++) { w[c] = size[c] * Math.pow(0.12 + CW[fol[u]][c], Z.conc * 1.1); ws += w[c]; } for (c = 0; c < nc; c++) w[c] = sh[u] * tot * w[c] / (ws || 1); q[u] = w; });
     for (var it = 0; it < 4; it++) { var fit = new Float64Array(nc), room = new Float64Array(nc), rs = 0, os = 0; for (c = 0; c < nc; c++) { var t = 0; URBAN.forEach(function (u) { t += q[u][c]; }); var cap = land[c] * 0.92; fit[c] = t > cap ? cap / t : 1; room[c] = Math.max(0, cap - t); rs += room[c]; os += Math.max(0, t - cap); }
       if (os < 1 || rs < 1) break; URBAN.forEach(function (u) { var moved = 0; for (c = 0; c < nc; c++) { moved += q[u][c] * (1 - fit[c]); q[u][c] *= fit[c]; } for (c = 0; c < nc; c++) q[u][c] += moved * room[c] / rs; }); }   // what a settlement cannot hold goes to those with room
+    var USES0 = URBAN.concat('farm');
     var PROV = 1500, provided = 0, CB = 1.5 * Z.clump * Z.clump;   // clump: what a neighbour of its own kind is worth when a use chooses its parcels (two neighbours: in full)
     function same(k, u) { var m = 0, a = nb[k]; for (var j = 0; j < a.length; j++) if (z[a[j]] === u) m++; return m; }
+    // carried on (Z.from, the uses of the plan before): when only a share has moved, the parcels are not chosen afresh. The plan before is kept and the steps below
+    //   (level the shares, rejoin the strays) change only what the new shares ask for: about one point of the land for one point of a share, where choosing afresh
+    //   moves six to fourteen. The price is that the plan then depends on how the shares were reached; chosen afresh (no Z.from) it depends on the input alone.
+    var carried = !!(Z.from && Z.from.length === n);
+    if (carried) { for (k = 0; k < n; k++) z[k] = Z.from[k] === 'agripark' ? 'farm' : USES0.indexOf(Z.from[k]) >= 0 ? Z.from[k] : 'farm'; for (c = 0; c < nc; c++) { var ub = 0; URBAN.forEach(function (u) { ub += q[u][c]; }); cent[c].budget = ub; } } else
     for (c = 0; c < nc; c++) { var mine = []; for (k = 0; k < n; k++) if (own[k] === c) mine.push(k); mine.sort(function (a, b) { return dC[a] - dC[b]; });
       var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { S.push(mine[i]); z[mine[i]] = 'housing'; acc += U[mine[i]].a; } cent[c].budget = urb;
       ['public', 'commercial', 'office'].forEach(function (u) { var ky = key[u], lo = Infinity, hi = -Infinity, got = 0; S.forEach(function (k) { if (ky[k] < lo) lo = ky[k]; if (ky[k] > hi) hi = ky[k]; }); var rg = hi - lo + 1;
@@ -239,7 +245,7 @@
     var patches = {}; URBAN.forEach(function (u) { var seen = new Uint8Array(n), m = 0; for (k = 0; k < n; k++) { if (z[k] !== u || seen[k]) continue; m++; var st = [k]; seen[k] = 1; while (st.length) { var a = st.pop(); nb[a].forEach(function (b) { if (z[b] === u && !seen[b]) { seen[b] = 1; st.push(b); } }); } } patches[u] = m; });
     cent.forEach(function (c, ci) { c.pull = att[ci]; c.city = 0; c.land = land[ci]; }); for (k = 0; k < n; k++) if (z[k] !== 'farm') cent[own[k]].city += U[k].a;
     var full = cent.filter(function (c) { return c.city >= c.land * 0.84; }).length;                                   // settlements within eight points of what their land can hold (92%)
-    return { z: z, own: own, dC: dC, cent: cent, bands: bands, full: full, strays: strays().length, tidied: tidied, provided: provided, target: sh, patches: patches, follow: fol, attractors: AT, shares: shares(B, z) }; }
+    return { z: z, own: own, dC: dC, cent: cent, bands: bands, full: full, strays: strays().length, tidied: tidied, provided: provided, carried: carried, target: sh, patches: patches, follow: fol, attractors: AT, shares: shares(B, z) }; }
   function shares(B, z) { var o = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; B.parcels.forEach(function (u, k) { o[z[k]] += u.a; }); var s = {}; for (var k in o) s[k] = o[k] / B.landA; s.area = o; return s; }
 
   // ---- step 2: parks -----------------------------------------------------------------------------------------

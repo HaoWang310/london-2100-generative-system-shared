@@ -114,3 +114,16 @@ test('Station P2: sun and wind are a reading of the plan and change nothing of i
   { const flat = { h: new Float32Array(R.cw * R.ch), cw: R.cw, ch: R.ch, cg: R.cg, C: R.C }, s = CSClimate.sun(flat, 52, 0), w = CSClimate.wind(flat, 225); assert.ok(s.hrs.every(v => v === s.pot) && w.every(v => v === 1), 'an empty site: full sun, open to the wind'); }
   const pic = CSClimate.paint(B, R, 'sun'); assert.ok(pic.w === R.cw && pic.h === R.ch && pic.data.length === R.cw * R.ch * 4);
   assert.ok(/engine\/climate\.js\?v=\d+/.test(page) && /id="envSeg"/.test(page) && !/CSClimate/.test(read('cluster-studio/engine/cluster.js')), 'the page offers it; the zoning does not read it'); });
+
+// 10 Dec 2026: a share slider carries the plan on; Generate again, and every other control, choose afresh
+test('Station P2: when a share moves, the plan carries on from the one before and changes about as much as the share did', () => { const { B, Z } = run('station-p2'), U = B.parcels, D = CS.DEFAULTS.zone, URB = ['housing', 'public', 'office', 'commercial'];
+  const diff = (a, b) => { let d = 0; for (let k = 0; k < U.length; k++) if (a[k] !== b[k]) d += U[k].a; return d / B.landA; }, sh = i => ({ ...D.share, housing: D.share.housing + i * 0.01 });
+  let prev = Z, worst = 0, sum = 0; for (let i = 1; i <= 6; i++) { const next = CS.zone(B, { share: sh(i), from: prev.z }), d = diff(prev.z, next.z); worst = Math.max(worst, d); sum += d; assert.equal(next.carried, true);
+    for (const u of URB) assert.ok(Math.abs(next.shares[u] - next.target[u]) < 0.0045, 'step ' + i + ': ' + u + ' ' + next.shares[u] + ' for ' + next.target[u]); prev = next; }
+  const fresh = CS.zone(B, { share: sh(6) }), all = r => URB.reduce((s, u) => s + r.patches[u], 0);
+  assert.ok(sum / 6 < 0.025 && worst < 0.05, 'a point of housing moves ' + (sum / 6 * 100).toFixed(1) + '% of the land a step (the most ' + (worst * 100).toFixed(1) + '%)');
+  assert.ok(diff(Z.z, fresh.z) > 0.08, 'chosen afresh the same six points move far more: ' + (diff(Z.z, fresh.z) * 100).toFixed(1) + '%');
+  assert.ok(all(prev) <= all(fresh) + 6 && prev.strays <= fresh.strays + 4, 'and it is as tidy: patches ' + all(prev) + ' / ' + all(fresh) + ', strays ' + prev.strays + ' / ' + fresh.strays);
+  assert.equal(fresh.carried, false); assert.deepEqual(CS.zone(B, { share: sh(6) }).z, fresh.z, 'chosen afresh, the plan depends on the input alone');
+  assert.equal(CS.zone(B, { from: ['farm'] }).carried, false, 'a plan of another site is not carried on');
+  assert.ok(/from: prev/.test(page) && /id="h_carry"/.test(page) && /carried: !!Z\.carried/.test(page) && /bind\(id, P\.zone\.share, k, v => v \/ 100, 1, true\)/.test(page), 'the page: the share sliders carry on, says so, and the export records it'); });
