@@ -62,9 +62,9 @@
       var ps = []; tw.forEach(function (t) { if (ps.indexOf(t.parcel) < 0) ps.push(t.parcel); }); var S = ps.map(function (p) { return CS._sd(B, B.parcels[p]); });
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(function (s) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x0 + s.w * G); y1 = Math.max(y1, s.y0 + s.h * G); });
       tw.forEach(function (t) { x0 = Math.min(x0, t.x - t.r * 2.2); y0 = Math.min(y0, t.y - t.r * 2.2); x1 = Math.max(x1, t.x + t.r * 2.2); y1 = Math.max(y1, t.y + t.r * 2.2); });
-      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), i, j;
+      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), rd = new Float32Array(N), i, j;
       for (j = 0; j < gr.h; j++) for (i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, m = -50; for (var q = 0; q < S.length; q++) m = Math.max(m, CS._samp(S[q], x, y)); land[j * gr.w + i] = m - 3;
-        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; dk[j * gr.w + i] = gi < 0 ? -1 : B.deck[gi] ? -1 : B.dDeck[gi] - 1; dd[j * gr.w + i] = gi < 0 ? 99 : B.dDeck[gi]; }
+        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; dk[j * gr.w + i] = gi < 0 ? -1 : B.deck[gi] ? -1 : B.dDeck[gi] - 1; dd[j * gr.w + i] = gi < 0 ? 99 : B.dDeck[gi]; rd[j * gr.w + i] = gi < 0 ? 99 : B.road[gi] ? -1.5 : B.dRoad[gi] - 1.5; }   // rd: off the streets, 1.5 m back from their edge
       // a wing of terraces from the tallest tower's parcel-mates out to the far corner of each parcel; bridges where the massing joined two towers
       var tall = tw.reduce(function (a, b) { return b.n > a.n ? b : a; }), tails = [], links = [];
       ps.forEach(function (p, pi) { var u = B.parcels[p]; if (u.a < 800) return; var far = null, fd = -1; for (var q = 0; q < u.cells.length; q += 7) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G, d = Math.hypot(cx - tall.x, cy - tall.y); if (d > fd) { fd = d; far = [cx, cy]; } }
@@ -79,8 +79,9 @@
         for (var j = j0; j < j1; j++) for (var i = i0; i < i1; i++) { var q = j * gr.w + i; if (k < TER && land[q] < -ap - 4) continue; var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, v = -1e3, t, d;
           for (var a = 0; a < tw.length; a++) { t = tw[a]; if (k >= t.n) continue; d = Math.hypot(x - t.x, y - t.y); if (d > t.r * 2.4 + (k < TER ? 30 : 0)) continue; v = smax(v, f(t, k, x - t.x, y - t.y), soft); if (k < TER) v = smax(v, t.r + 24 - 6.5 * k - d, soft); }   // terraces ringing every foot
           if (k < TER) for (a = 0; a < tails.length; a++) v = smax(v, Math.max(2, 16 - 3.4 * k) - dline(x, y, tails[a]), soft);
+          v = Math.min(v, rd[q]);                                                                                                                              // no floor of a building over a street; only the bridges cross
           for (a = 0; a < links.length; a++) { var l = links[a], w = W4[k - l.k + 1]; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge four floors deep, grown out of the floors
-          if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, ap - dd[q])); v = Math.min(v, dk[q]); }                                                   // inside its parcels; the lowest two reach to the structure
+          if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, ap - dd[q])); v = Math.min(v, dk[q], rd[q]); }                                                   // inside its parcels; the lowest two reach to the structure
           F[q] = v; Gl[q] = v - 0.8; }
         return { garden: kind !== 'B' && kind !== 'A' && k % 9 === 8 && k >= TER }; }, { slab: 2.3, green: 2.0, every: o.every, under: true });
       st.officeKinds[kind] = (st.officeKinds[kind] || 0) + 1; }); }

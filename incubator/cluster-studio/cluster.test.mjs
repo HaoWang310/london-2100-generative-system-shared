@@ -35,7 +35,7 @@ test('Station P2: uses, parks, masses and bridges follow the rules', () => { con
   for (const k of ['farm', 'housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(Z.shares[k] - Z.target[k]) < 0.01, k + ' is within one point of its target: ' + Z.shares[k] + ' / ' + Z.target[k]);
   const city = Z.cent.map(c => c.city), tw = Z.cent.filter(c => c.tower).map(c => c.city); assert.ok(Math.min(...tw) >= Math.max(...city) * 0.8 && Math.max(...city) > 1.5 * Math.min(...city), 'the settlements at the main attractors are the large ones');
   assert.ok(Math.abs(K.shares.public - Z.shares.public) < 0.03, 'the parks keep the public land’s area');
-  assert.ok(K.park.n <= Z.cent.length && K.park.links >= 1 && K.shares.agripark > 0, 'one main park a settlement at most, joined along farmland');
+  assert.ok(K.park.n <= Z.cent.length + 2 && K.park.links >= 1 && K.shares.agripark > 0, 'one main park a settlement (a second piece only where the first can grow no further), joined along farmland: ' + K.park.n);
   assert.ok(Math.abs((K.shares.farm + K.shares.agripark) - Z.shares.farm) < 0.03, 'the productive landscape is still farmland');
   const s = M.stats; assert.ok(s.office > 10 && s.housing > 20 && s.commercial > 10, 'three kinds of mass');
   assert.ok(s.bridgeOffice > 0 && s.bridgeHousing > 0, 'offices to offices, housing to housing');
@@ -84,3 +84,33 @@ test('Station P2: the zoning answers to its controls, one thing each', () => { c
   assert.ok(Z.full >= 1 && Z.full <= 2 && zone({ conc: 0 }).full === 0 && Z.cent.every(c => c.city <= c.land * 0.99), 'the settlements at the towers are full at the default concentration, none when all are alike');
   assert.match(read('cluster-studio/index.html'), /id="h_conc"[\s\S]*markAttr: \['mark'/, 'the page says when settlements are full and marks the attractors');
 });
+
+// 10 Dec 2026: every settlement its own park and shops; the parks step keeps the shares; courts; sun and wind as a reading
+const CSClimate = load('cluster-studio/engine/climate.js', 'CSClimate');
+test('Station P2: every settlement has its park and its shops, and the parks step keeps the shares that were set', () => { const { B } = run('station-p2'), URB = ['housing', 'public', 'office', 'commercial'];
+  for (const share of [undefined, { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 }]) { const Z = CS.zone(B, share ? { share } : undefined), K = CS.parks(B, Z), U = B.parcels;
+    const per = Z.cent.map(() => ({ city: 0, public: 0, commercial: 0 })); U.forEach((u, k) => { const c = Z.own[k]; if (K.z[k] !== 'farm' && K.z[k] !== 'agripark') per[c].city += u.a; if (per[c][K.z[k]] !== undefined) per[c][K.z[k]] += u.a; });
+    for (const p of per) if (p.city > 20000) assert.ok(p.public > 0 && p.commercial > 0, 'a settlement of ' + Math.round(p.city / 1e4) + ' ha: park ' + Math.round(p.public) + ' m², shops ' + Math.round(p.commercial) + ' m²');
+    for (const u of URB) { assert.ok(Math.abs(Z.shares[u] - Z.target[u]) < 0.0045, 'the zoning: ' + u + ' ' + Z.shares[u]); assert.ok(Math.abs(K.shares[u] - Z.target[u]) < 0.011, 'after the parks: ' + u + ' ' + K.shares[u] + ' for ' + Z.target[u]); }
+    assert.ok(K.park.n <= Z.cent.length + 2, 'a second piece of park only where the first can grow no nearer its area: ' + K.park.n + ' for ' + Z.cent.length + ' settlements'); }
+  assert.ok(/function sole\(k\)/.test(read('cluster-studio/engine/cluster.js')), 'the one park of a settlement is not passed on when the shares are levelled'); });
+
+test('Station P2: a parcel too small for a building of its use is a court; its use and the shares stay', () => { const { B, K, M } = run('station-p2'), U = B.parcels, has = new Set(M.office.concat(M.housing).map(t => t.parcel));
+  assert.ok(M.court.length > 5 && M.stats.court === M.court.length && M.stats.courtA > 0, 'courts: ' + M.court.length);
+  for (const k of M.court) { assert.ok(['office', 'housing', 'commercial'].includes(K.z[k]), 'a court keeps its use: ' + K.z[k]); assert.ok(!has.has(k), 'no tower on a court'); }
+  for (let k = 0; k < U.length; k++) if ((K.z[k] === 'office' || K.z[k] === 'housing') && !has.has(k)) assert.ok(M.court.includes(k), 'a parcel of ' + K.z[k] + ' without a building is a court');
+  const g = CS.ground(B, K.z, M.court), plain = CS.ground(B, K.z), tris = o => Object.values(o).reduce((a, v) => a + v.length, 0);
+  assert.ok(Object.keys(g).some(k => /^g_court_/.test(k)) && !Object.keys(plain).some(k => /court/.test(k)) && tris(g) === tris(plain), 'the same ground, the courts on layers of their own');
+  assert.ok(/const COURT = /.test(page) && /GC = CS\.ground\(B, K\.z, M\.court\)/.test(page), 'the page draws them as gardens once the masses are known'); });
+
+test('Station P2: sun and wind are a reading of the plan and change nothing of it', () => { const { snap, B, K, M } = run('station-p2'), P0 = Function('return ' + m[1])(), F = SS.buildStructure(SS.prepareSite(snap), P0, new Set());
+  const before = K.z.join(), R = CSClimate.run(B, F, K, M, { C: 4, origin: snap.origin }), S = CSClimate.score(B, K.z, R), by = S.by; assert.equal(K.z.join(), before, 'the uses are as they were');
+  assert.ok(Math.abs(R.lat - 52) < 0.3 && R.pot === 10.5 && R.bearing === 225, 'the site’s latitude, the equinox day, the south-west wind: ' + R.lat.toFixed(2) + ' ' + R.pot);
+  for (let i = 0; i < R.hrs.length; i += 37) assert.ok(R.hrs[i] >= 0 && R.hrs[i] <= R.pot && R.wind[i] >= 0 && R.wind[i] <= 1);
+  assert.ok(by.public.sun2h > 0.75 && by.farm.sun2h > 0.75 && by.public.sun2h > by.housing.sun2h && by.housing.sun2h > by.office.sun2h, 'open land is sunnier than built land: parks ' + by.public.sun2h.toFixed(2) + ', housing ' + by.housing.sun2h.toFixed(2) + ', office ' + by.office.sun2h.toFixed(2));
+  assert.ok(S.fail.public[1] > 0 && S.fail.public[0] < S.fail.public[1] / 3 && S.fail.housing[0] < S.fail.housing[1] / 3, 'parcels that fail the two-hour test: ' + JSON.stringify(S.fail));
+  // a planting tower: the ground due north of it has less sun than the ground due south; and nothing tall, full sun and an open wind
+  { const t = F.towers[0], at = (dx, dy) => R.hrs[Math.floor((t[1] + dy - B.oy) / R.cg) * R.cw + Math.floor((t[0] + dx - B.ox) / R.cg)]; assert.ok(at(0, 120) < at(0, -120), 'the shadow falls to the north: ' + at(0, 120) + ' < ' + at(0, -120)); }
+  { const flat = { h: new Float32Array(R.cw * R.ch), cw: R.cw, ch: R.ch, cg: R.cg, C: R.C }, s = CSClimate.sun(flat, 52, 0), w = CSClimate.wind(flat, 225); assert.ok(s.hrs.every(v => v === s.pot) && w.every(v => v === 1), 'an empty site: full sun, open to the wind'); }
+  const pic = CSClimate.paint(B, R, 'sun'); assert.ok(pic.w === R.cw && pic.h === R.ch && pic.data.length === R.cw * R.ch * 4);
+  assert.ok(/engine\/climate\.js\?v=\d+/.test(page) && /id="envSeg"/.test(page) && !/CSClimate/.test(read('cluster-studio/engine/cluster.js')), 'the page offers it; the zoning does not read it'); });
