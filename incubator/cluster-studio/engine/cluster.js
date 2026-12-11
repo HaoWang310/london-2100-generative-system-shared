@@ -221,7 +221,7 @@
     var carried = !!(Z.from && Z.from.length === n);
     if (carried) { for (k = 0; k < n; k++) z[k] = Z.from[k] === 'agripark' ? 'farm' : USES0.indexOf(Z.from[k]) >= 0 ? Z.from[k] : 'farm'; for (c = 0; c < nc; c++) { var ub = 0; URBAN.forEach(function (u) { ub += q[u][c]; }); cent[c].budget = ub; } } else
     for (c = 0; c < nc; c++) { var mine = []; for (k = 0; k < n; k++) if (own[k] === c) mine.push(k); mine.sort(function (a, b) { return dC[a] - dC[b]; });
-      var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { S.push(mine[i]); z[mine[i]] = FREE; acc += U[mine[i]].a; } cent[c].budget = urb;
+      var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { if (acc + U[mine[i]].a - urb > urb - acc) break; S.push(mine[i]); z[mine[i]] = FREE; acc += U[mine[i]].a; }   // (11 Dec 2026: the last parcel only if it brings the settlement nearer its size) cent[c].budget = urb;
       ORDER.forEach(function (u) { var ky = key[u], lo = Infinity, hi = -Infinity, got = 0; S.forEach(function (k) { if (ky[k] < lo) lo = ky[k]; if (ky[k] > hi) hi = ky[k]; }); var rg = hi - lo + 1;
         var QQ = q[u][c] * (u === 'housing' ? HFIRST : 1);   // housing takes 85% of its quota first; what the others leave makes up the rest
         while (got < QQ) { var best = -1, bs = Infinity; for (var j = 0; j < S.length; j++) { var k = S[j]; if (z[k] !== FREE || got + U[k].a > QQ * 1.3 + 600) continue; var s = ky[k] - CB * rg * Math.min(1, same(k, u) / 2); if (s < bs) { bs = s; best = k; } }
@@ -288,7 +288,7 @@
       for (var guard = 0; guard < 400 && tot < q; guard++) { var adj = mine.filter(function (k) { return (z[k] === 'housing' || z[k] === 'farm') && park.some(function (p) { return B.near[p].has(k); }); }), cand = adj.filter(function (k) { return wasPub[k]; });
         var fits = function (L) { return L.filter(function (k) { return Math.abs(tot + U[k].a - q) < Math.abs(tot - q); }); };
         cand = fits(cand); if (!cand.length) cand = fits(adj.filter(function (k) { return z[k] === 'housing'; })); if (!cand.length) cand = fits(adj);
-        if (!cand.length) { var rest = fits(pub.filter(function (k) { return z[k] !== 'public' && U[k].a >= 2000; })); if (rest.length) cand = [rest.sort(function (a, b) { return U[b].a - U[a].a; })[0]]; }   // it can grow no nearer its area here: a second piece (2,000 m2 or more), where the zoning had one
+        if (!cand.length) { var rest = fits(pub.filter(function (k) { return z[k] !== 'public'; })); if (rest.length) cand = [rest.sort(function (a, b) { return U[b].a - U[a].a; })[0]]; }   // it can grow no nearer its area here: a second piece, where the zoning had one (11 Dec 2026: of any size; it was 2,000 m2 or more, and the smaller ones became housing)
         if (!cand.length) break;
         var u = cand.sort(function (a, b) { return ((wasPub[b] || 0) - (wasPub[a] || 0)) || ((U[a].dW >= 12) - (U[b].dW >= 12)) || U[a].a - U[b].a; })[0]; was[u] = z[u]; z[u] = 'public'; park.push(u); tot += U[u].a; }
       var taken = park.reduce(function (s, k) { return s + (was[k] === 'farm' ? U[k].a : 0); }, 0);   // farmland taken is given back from the far housing
