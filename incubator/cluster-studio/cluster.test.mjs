@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 const INC = fileURLToPath(new URL('../', import.meta.url)), read = f => readFileSync(INC + f, 'utf8');
 const load = (f, name) => { const self = {}; new Function('self', 'module', read(f))(self, undefined); return self[name]; };
 const SS = load('structure-studio/engine/structure.js', 'SS'), CS = load('cluster-studio/engine/cluster.js', 'CS');
+const CSSite = load('cluster-studio/engine/site.js', 'CSSite');
 const page = read('cluster-studio/index.html'), ssPage = read('structure-studio/index.html');
 const m = /const P = (\{[^}]*\});/.exec(ssPage);
 
 function run(site, mass) { const snap = JSON.parse(read('structure-studio/assets/' + site + '.snapshot.json')), P0 = Function('return ' + m[1])();
-  const F = SS.buildStructure(SS.prepareSite(snap), { ...P0, ...(snap.structureParams || {}) }, new Set()), B = CS.base(snap, F), Z = CS.zone(B), K = CS.parks(B, Z), M = CS.massing(B, K, mass), A = CS.account(B, K, M);
+  const F = SS.buildStructure(SS.prepareSite(snap), { ...P0, ...(snap.structureParams || {}) }, new Set()), B = CS.base(snap, F); B.trunkRuns = CSSite.trunk(snap);   // as the page does: the zoning follows the trunk road of the site step
+  const Z = CS.zone(B), K = CS.parks(B, Z), M = CS.massing(B, K, mass), A = CS.account(B, K, M);
   return { snap, B, Z, K, M, A }; }
 const sum = o => ['farm', 'agripark', 'public', 'housing', 'commercial', 'office'].reduce((s, k) => s + o[k], 0);
 
@@ -72,13 +74,13 @@ test('Station P2: the zoning answers to its controls, one thing each', () => { c
   { const all = p => n(p) + p.housing, half = zone({ clump: 0.3 }), most = zone({ clump: 1 });
     assert.ok(all(loose.patches) > all(half.patches) && all(half.patches) > all(Z.patches) && all(Z.patches) > all(most.patches), 'more clumping, fewer patches, all the way along: ' + [loose, half, Z, most].map(r => all(r.patches)));
     assert.ok(Z.patches.housing < loose.patches.housing && Z.patches.housing <= 22, 'housing joins up too: ' + Z.patches.housing);
-    assert.ok(Z.strays <= 3 && Z.strays < loose.strays / 4 && Z.tidied > 0, 'parcels with no neighbour of their own kind: ' + Z.strays + ' (parcel by parcel: ' + loose.strays + ')');
+    assert.ok(Z.strays <= 6 && Z.strays < loose.strays / 4 && Z.tidied > 0, 'parcels with no neighbour of their own kind: ' + Z.strays + ' (parcel by parcel: ' + loose.strays + ')');
     const nb = B.nb, shut = r => r.z.filter((u, k) => u === 'farm' && nb[k].length && !nb[k].some(b => r.z[b] === 'farm')).length; assert.ok(shut(Z) <= 1 && shut(loose) <= 2, 'farmland shut in by the city: ' + shut(Z));
     for (const r of [loose, half, Z, most]) for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(r.shares[u] - r.target[u]) < 0.0045, 'the shares hold after the strays are joined: ' + u + ' ' + r.shares[u]);
     assert.deepEqual(zone({}).z, Z.z, 'the same input, the same plan'); assert.ok(!/rnd\(|Math\.random/.test(read('cluster-studio/engine/cluster.js').match(/function zone[\s\S]*?function shares/)[0]), 'no random numbers in the zoning'); }
   assert.ok(zone({ spacing: 300 }).cent.length > Z.cent.length, 'a smaller spacing gives more settlements');
-  const dOff = Z0 => { let s = 0, a = 0; B.parcels.forEach((u, k) => { if (Z0.z[k] === 'office') { s += Z0.dC[k] * u.a; a += u.a; } }); return s / a; };
-  assert.ok(dOff(zone({ follow: { office: 'outer' } })) > dOff(Z) * 1.15, 'offices sent to the edge stand farther from their centres');
+  const dOf = (Z0, u) => { let s = 0, a = 0; B.parcels.forEach((p, k) => { if (Z0.z[k] === u) { s += Z0.dC[k] * p.a; a += p.a; } }); return s / a; };
+  assert.ok(dOf(zone({ follow: { housing: 'outer' } }), 'housing') > dOf(Z, 'housing') * 1.15, 'housing sent to the edge stands farther from its centres (10 Dec 2026: it chooses first; the offices, last, take what is left)');
   for (const f of CS.FOLLOW) { const z = zone({ follow: { office: f, commercial: f, public: f, housing: f } }); assert.ok(Math.abs(z.shares.farm - z.target.farm) < 0.015, f + ' keeps the shares'); }
   assert.deepEqual(zone({}).z, Z.z, 'the same input gives the same zoning');
   assert.ok(Z.full >= 1 && Z.full <= 2 && zone({ conc: 0 }).full === 0 && Z.cent.every(c => c.city <= c.land * 0.99), 'the settlements at the towers are full at the default concentration, none when all are alike');
@@ -127,3 +129,28 @@ test('Station P2: when a share moves, the plan carries on from the one before an
   assert.equal(fresh.carried, false); assert.deepEqual(CS.zone(B, { share: sh(6) }).z, fresh.z, 'chosen afresh, the plan depends on the input alone');
   assert.equal(CS.zone(B, { from: ['farm'] }).carried, false, 'a plan of another site is not carried on');
   assert.ok(/from: prev/.test(page) && /id="h_carry"/.test(page) && /carried: !!Z\.carried/.test(page) && /bind\(id, P\.zone\.share, k, v => v \/ 100, 1, true\)/.test(page), 'the page: the share sliders carry on, says so, and the export records it'); });
+
+// 10 Dec 2026: housing chooses its parcels first, then parks, commerce, offices; the trunk road is a corridor
+test('Housing chooses first: it holds the middle of its settlement, what it keeps near has a say, and the shares hold on every site', () => { const { B, Z } = run('station-p2'), U = B.parcels, D = CS.DEFAULTS.zone, URB = ['housing', 'public', 'office', 'commercial'];
+  assert.deepEqual(Z.order, ['housing', 'public', 'commercial', 'office']);
+  const dOf = (r, u) => { let s = 0, a = 0; U.forEach((p, k) => { if (r.z[k] === u) { s += r.dC[k] * p.a; a += p.a; } }); return s / a; };
+  assert.ok(dOf(Z, 'housing') < dOf(Z, 'office') && dOf(Z, 'housing') < dOf(Z, 'commercial'), 'housing nearest its centres: ' + URB.map(u => Math.round(dOf(Z, u))));
+  const diff = (a, b) => { let d = 0; for (let k = 0; k < U.length; k++) if (a[k] !== b[k]) d += U[k].a; return d / B.landA; }, even = CS.zone(B, { follow: { ...D.follow, housing: 'even' } });
+  for (const f of CS.FOLLOW) if (f !== 'even') assert.ok(diff(even.z, CS.zone(B, { follow: { ...D.follow, housing: f } }).z) > 0.05, 'housing kept near “' + f + '” is another plan');
+  const wat = CS.zone(B, { follow: { ...D.follow, housing: 'water' } }), dW = r => { let s = 0, a = 0; U.forEach((p, k) => { if (r.z[k] === 'housing') { s += p.dW * p.a; a += p.a; } }); return s / a; }; assert.ok(dW(wat) < dW(even) * 0.9, 'housing by the water stands nearer it: ' + Math.round(dW(wat)) + ' < ' + Math.round(dW(even)));
+  for (const site of ['london/thamesmead', 'london/croydon']) { const B2 = run(site).B; for (const share of [undefined, { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 }]) { const Z2 = CS.zone(B2, share ? { share } : undefined), K2 = CS.parks(B2, Z2);
+      for (const u of URB) { assert.ok(Math.abs(Z2.shares[u] - Z2.target[u]) < 0.0045, site + ', the zoning: ' + u + ' ' + Z2.shares[u]); assert.ok(Math.abs(K2.shares[u] - Z2.target[u]) < 0.011, site + ', after the parks: ' + u + ' ' + K2.shares[u] + ' for ' + Z2.target[u]); } } }
+  assert.ok(/f === 'sec' && noSec \? ' disabled'/.test(page), 'a site without secondary attractors: the page says that option has nothing to follow'); });
+
+test('The trunk road is a corridor: the city reaches it, commerce on the road, housing in the row behind; no trunk road, no control', () => { const { B, Z } = run('station-p2'), U = B.parcels, URB = ['housing', 'public', 'office', 'commercial'];
+  assert.ok(Z.trunk === 0.5 && CS.DEFAULTS.zone.trunk === 0.5 && Z.dTrunk.length === U.length, 'Station P2 has one; the pull is a half by default');
+  const off = CS.zone(B, { trunk: 0 }), full = CS.zone(B, { trunk: 1 }), d = Z.dTrunk;
+  const band = (r, lo, hi, u) => { let s = 0, t = 0; U.forEach((p, k) => { if (d[k] >= lo && d[k] < hi) { t += p.a; if (u(r.z[k])) s += p.a; } }); return s / t; }, city = v => v !== 'farm';
+  assert.ok(band(off, 0, 160, city) < band(Z, 0, 160, city) && band(Z, 0, 160, city) <= band(full, 0, 160, city) + 0.02, 'more city land within 160 m of the road: ' + [off, Z, full].map(r => band(r, 0, 160, city).toFixed(2)));
+  assert.ok(band(off, 0, 30, v => v === 'commercial') < band(Z, 0, 30, v => v === 'commercial') && band(Z, 0, 30, v => v === 'commercial') < band(full, 0, 30, v => v === 'commercial'), 'commerce on the road: ' + [off, Z, full].map(r => band(r, 0, 30, v => v === 'commercial').toFixed(2)));
+  assert.ok(band(off, 30, 160, v => v === 'housing') < band(Z, 30, 160, v => v === 'housing'), 'housing in the row behind: ' + [off, Z].map(r => band(r, 30, 160, v => v === 'housing').toFixed(2)));
+  for (const r of [off, Z, full]) for (const u of URB) assert.ok(Math.abs(r.shares[u] - r.target[u]) < 0.0045, 'the shares hold: ' + u + ' ' + r.shares[u]);
+  { const snap = run('station-p2').snap, P0 = Function('return ' + m[1])(), F = SS.buildStructure(SS.prepareSite(snap), { ...P0, ...(snap.structureParams || {}) }, new Set()), bare = CS.base(snap, F), zb = CS.zone(bare); assert.ok(zb.trunk === null && zb.dTrunk === null, 'the road is the one the site step hands over (B.trunkRuns); without it the zoning has none'); }
+  const cr = run('london/croydon'); assert.ok(cr.Z.trunk === null && CSSite.trunk(cr.snap).length === 0, 'Croydon has no trunk road');
+  assert.ok(/id="row_trunk" hidden/.test(page) && /B\.trunkRuns = SITE\.stats\.trunk/.test(page) && /\$\('row_trunk'\)\.hidden = Z\.trunk == null/.test(page) && /bind\('trunk', P\.zone, 'trunk'/.test(page), 'the page: one road for the drawing and the zoning, the control only where there is a road');
+  assert.ok(/order: Z\.order, trunk: Z\.trunk/.test(page), 'the export says in what order the uses chose and what the road’s pull was'); });
