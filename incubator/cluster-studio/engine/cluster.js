@@ -237,7 +237,7 @@
     var USES = URBAN.concat('farm'), ar = {};
     function level() { USES.forEach(function (u) { ar[u] = 0; }); for (k = 0; k < n; k++) ar[z[k]] += U[k].a;
       for (var t = 0; t < 400; t++) { var o = null, sU = null, od = -1, sd = 1; USES.forEach(function (u) { var d = ar[u] / tot - sh[u]; if (d > od) { od = d; o = u; } if (d < sd) { sd = d; sU = u; } }); if (od < 0.004 && -sd < 0.004) break;
-        var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim || sole(k)) continue;
+        var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim || sole(k) || (LOCK && LOCK[k])) continue;
           var s = sU === 'farm' ? dC[k] + same(k, 'farm') * 40 : o === 'farm' ? -dC[k] - same(k, 'farm') * 40 : same(k, sU) * 10 - same(k, o) * 3 - (sU === 'housing' ? 0 : key[sU][k] / rgk[sU][own[k]]); if (s > ps) { ps = s; pick = k; } }
         if (pick >= 0) { ar[o] -= U[pick].a; ar[sU] += U[pick].a; z[pick] = sU; continue; }
         // no parcel small enough: a parcel of the use that is over changes places with a smaller one of a use that is short
@@ -259,11 +259,12 @@
     // joined: a stray still alone after the exchanges, no larger than 3% of the land and not a park (a small park among houses is a pocket park), takes the use
     //   most of its neighbours have (farmland apart); the shares are then levelled again elsewhere. All of them from a clump of a half up, fewer below, none at 0.
     function shutIn() { var o = []; for (var a = 0; a < n; a++) if (z[a] === 'farm' && nb[a].length && same(a, 'farm') === 0) o.push(a); return o; }   // farmland shut in by the city
+    var LOCK = {};   // parcels joined below: the levelling leaves them be (11 Dec 2026: it gave a joined parcel back to its old use, and the stray was back)
     var joined = 0, JF = Math.min(1, 2 * Math.max(0, Z.clump));
     for (it = 0; it < 3 && JF > 0; it++) { var L3 = strays(), m3 = 0, jb = Math.round(JF * L3.length); for (i = 0; i < L3.length && jb > 0; i++) { var k3 = L3[i], a3 = z[k3]; if (a3 === 'public' || same(k3, a3) !== 0 || sole(k3) || U[k3].a > 0.03 * tot) continue;
         var cnt = {}, b3 = null, bc = 0; nb[k3].forEach(function (j) { var u = z[j]; if (u !== 'farm' && u !== a3) cnt[u] = (cnt[u] || 0) + 1; });
         USES.forEach(function (u) { if (cnt[u] && (cnt[u] > bc || (cnt[u] === bc && sh[u] - ar[u] / tot > sh[b3] - ar[b3] / tot))) { bc = cnt[u]; b3 = u; } }); if (!b3) continue;
-        ar[a3] -= U[k3].a; ar[b3] += U[k3].a; z[k3] = b3; m3++; jb--; joined++; } if (!m3) break; level(); edge(); }
+        ar[a3] -= U[k3].a; ar[b3] += U[k3].a; z[k3] = b3; LOCK[k3] = 1; m3++; jb--; joined++; } if (!m3) break; level(); edge(); }
     // a scrap of farmland (0.2% of the land or less) still shut in by the city after that is taken by the use around it, where the shares stay within 0.4 points
     //   (levelling again would only shut in another one elsewhere)
     if (JF > 0) shutIn().forEach(function (k) { if (U[k].a > 0.002 * tot) return; var cnt = {}, b = null, bc = 0; nb[k].forEach(function (j) { cnt[z[j]] = (cnt[z[j]] || 0) + 1; }); USES.forEach(function (u) { if (cnt[u] > bc) { bc = cnt[u]; b = u; } });
@@ -293,7 +294,7 @@
         var u = cand.sort(function (a, b) { return ((wasPub[b] || 0) - (wasPub[a] || 0)) || ((U[a].dW >= 12) - (U[b].dW >= 12)) || U[a].a - U[b].a; })[0]; was[u] = z[u]; z[u] = 'public'; park.push(u); tot += U[u].a; }
       var taken = park.reduce(function (s, k) { return s + (was[k] === 'farm' ? U[k].a : 0); }, 0);   // farmland taken is given back from the far housing
       mine.filter(function (k) { return z[k] === 'housing'; }).sort(function (a, b) { return dC[b] - dC[a]; }).forEach(function (k) { if (taken > 0 && Math.abs(taken - U[k].a) < taken) { z[k] = 'farm'; taken -= U[k].a; } }); });   // (only a parcel that brings the housing nearer its area)
-    var mains = groups(['public']), links = 0;
+    var mains = groups(['public']), links = 0, opened = 0;
     function pts(grp, cap) { var o = []; grp.forEach(function (k) { var c = U[k].cells, st = Math.max(1, Math.floor(c.length / Math.max(4, Math.floor(cap / grp.length)))); for (var q = 0; q < c.length; q += st) o.push([B.ox + (c[q] % B.W + 0.5) * G, B.oy + (((c[q] / B.W) | 0) + 0.5) * G]); }); return o; }
     function gap(A, Bp) { var m = Infinity; for (var a = 0; a < A.length; a++) for (var b = 0; b < Bp.length; b++) { var d = Math.hypot(A[a][0] - Bp[b][0], A[a][1] - Bp[b][1]); if (d < m) m = d; } return m; }
     if (K.linkOn && mains.length > 1) { var MP = mains.map(function (g) { return pts(g, 160); }), pairs = {};
@@ -306,12 +307,15 @@
         if (!isFinite(dist[t])) return; var path = []; for (var k2 = t; k2 >= 0; k2 = prev[k2]) path.push(k2);
         if (path.filter(built).length > 1) return;                                        // no demolition: a link that would cross more than one built parcel is left out
         links++; path.forEach(function (k) { if (z[k] === 'farm') z[k] = 'agripark'; }); }); }
+    // 11 Dec 2026: housing with no park within reach opens the nearest field as an agripark (still farmed, open to walk in; counted with the farmland)
+    U.forEach(function (u, k) { if (z[k] !== 'housing') return; var near = false; for (var j = 0; j < n && !near; j++) if ((z[j] === 'public' || z[j] === 'agripark') && Math.hypot(u.x - U[j].x, u.y - U[j].y) <= K.reach) near = true; if (near) return;
+      var bj = -1, bd = Infinity; for (var j2 = 0; j2 < n; j2++) { if (z[j2] !== 'farm') continue; var d = Math.hypot(u.x - U[j2].x, u.y - U[j2].y); if (d < bd) { bd = d; bj = j2; } } if (bj >= 0 && bd <= K.reach) { z[bj] = 'agripark'; opened++; } });
     var pk = groups(['public']), areas = pk.map(function (g) { return g.reduce(function (s, k) { return s + U[k].a; }, 0); }), bigPts = []; pk.forEach(function (g, gi) { if (areas[gi] >= K.pocket) bigPts = bigPts.concat(pts(g, 120)); });
     var bu = 0, cov = 0; U.forEach(function (u, k) { if (z[k] !== 'housing' && z[k] !== 'office' && z[k] !== 'commercial') return; bu += u.a; if (gap([[u.x, u.y]], bigPts) < K.reach + Math.sqrt(u.a) / 2) cov += u.a; });
     var net = groups(['public', 'agripark']).filter(function (g) { return g.some(function (k) { return z[k] === 'public'; }); }).length;
     return { z: z, own: own, dC: dC, cent: Zn.cent, bands: Zn.bands, shares: shares(B, z),
       park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh; }).length,
-        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, areas: areas } }; }
+        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, areas: areas } }; }
 
   // ---- what is drawn under the masses ----------------------------------------------------------------------------
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers

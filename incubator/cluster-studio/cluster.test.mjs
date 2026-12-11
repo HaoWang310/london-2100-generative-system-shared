@@ -161,7 +161,7 @@ test('The trunk road is a corridor: the city reaches it, commerce on the road, h
 // 11 Dec 2026: housing takes 85% first; a small stray still alone after the exchanges joins the use around it; a small park alone is a pocket park
 test('Strays: after the exchanges a small one joins the use around it, a park alone stays; none at a clump of 0; the shares hold', () => { const URB = ['housing', 'public', 'office', 'commercial'];
   for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const { B, Z } = run(site), U = B.parcels;
-    assert.ok(Z.strays <= (site === 'london/croydon' ? 2 : 0), site + ': no stray left at the defaults, ' + Z.strays);   // (11 Dec 2026: Croydon keeps two, one 5.5% of the land, over the 3% a stray may join)
+    assert.ok(Z.strays === 0, site + ': no stray left at the defaults, ' + Z.strays);   // (11 Dec 2026: a joined parcel is no longer given back by the levelling)
     assert.ok(Z.pockets <= 2, site + ': pocket parks ' + Z.pockets);
     for (const u of URB) assert.ok(Math.abs(Z.shares[u] - Z.target[u]) < 0.0045, site + ': the shares hold, ' + u + ' ' + Z.shares[u]);
     if (site === 'station-p2') { const loose = CS.zone(B, { clump: 0 }); assert.ok(loose.joined === 0 && loose.strays > 20, 'parcel by parcel: nothing joined, ' + loose.strays + ' strays'); assert.ok(Z.joined > 0, 'at the defaults some are joined'); } } });
@@ -172,3 +172,11 @@ test('Settlement size: the last parcel only if it brings the settlement nearer i
     assert.ok(Math.min(...tw) >= 1.4 * Math.max(...rest), site + ': the tower settlements well above the rest, ' + (Math.min(...tw) / Math.max(...rest)).toFixed(2));
     for (const u of URB) assert.ok(Math.abs(K.shares[u] - Z.target[u]) < 0.0045, site + ': after the parks, ' + u + ' ' + K.shares[u] + ' for ' + Z.target[u]); }
   assert.ok(/acc \+ U\[mine\[i\]\]\.a - urb > urb - acc\) break;/.test(read('cluster-studio/engine/cluster.js')), 'the rule is in the engine'); });
+
+// 11 Dec 2026: housing with no park within reach opens the nearest field as an agripark; the shares do not move
+test('Every home within reach of a park: the nearest field opens as an agripark, counted with the farmland', () => { const US = { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 };
+  for (const [site, share] of [['station-p2'], ['london/croydon', US], ['london/thamesmead', US]]) { const B = run(site).B, U = B.parcels, Z = CS.zone(B, share ? { share } : undefined), K = CS.parks(B, Z);
+    let far = 0; U.forEach((p, k) => { if (K.z[k] !== 'housing') return; if (!U.some((v, j) => (K.z[j] === 'public' || K.z[j] === 'agripark') && Math.hypot(p.x - v.x, p.y - v.y) <= 400)) far += p.a; });
+    assert.equal(far, 0, site + ': housing beyond 400 m of any park');
+    for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(K.shares[u] - Z.target[u]) < 0.008, site + ': an agripark is farmland, the other shares hold: ' + u + ' ' + K.shares[u]); }
+  assert.ok(run('station-p2').K.park.opened >= 1, 'Station P2 opens one'); });
