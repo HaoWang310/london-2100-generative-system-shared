@@ -185,6 +185,13 @@
   function trunkOf(B) { if (B.dTr !== undefined) return B.dTr; var R = (B.trunkRuns || []).filter(function (r) { return r.pts && r.pts.length > 1; }); if (!R.length) return (B.dTr = null);
     function dist(x, y) { var m = Infinity; for (var r = 0; r < R.length; r++) { var P = R[r].pts, hw = (R[r].width || 12) / 2; for (var i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1e-9))), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) - hw; if (d < m) m = d; } } return m; }
     return (B.dTr = B.parcels.map(function (u) { if (dist(u.x, u.y) > 600) return Infinity; var m = Infinity; for (var a = 0; a < u.cells.length; a += 3) { var c = u.cells[a], d = dist(B.ox + (c % B.W + 0.5) * G, B.oy + (((c / B.W) | 0) + 0.5) * G); if (d < m) m = d; } return Math.max(0, m); })); }
+  // 11 Dec 2026: the pull of the trunk road chosen for the site and the shares on screen. Every tenth from 0 to 1 is tried; the one with the most of the commerce on
+  //   the road (within 30 m of it) wins, among those that keep every share within 0.8 points after the parks; a tie goes to the smaller pull. null: no trunk road.
+  function trunkAuto(B, Zin, Kin) { if (!trunkOf(B)) return null; var d = B.dTr, best = null, tries = [];
+    for (var i = 0; i <= 10; i++) { var t = i / 10, Zo = merge(Zin || {}, { trunk: t }); delete Zo.from; var Z = zone(B, Zo), K = parks(B, Z, Kin), on = 0, all = 0, err = 0;
+      B.parcels.forEach(function (u, k) { if (Z.z[k] === 'commercial') { all += u.a; if (d[k] < 30) on += u.a; } }); URBAN.forEach(function (u) { err = Math.max(err, Math.abs(K.shares[u] - Z.target[u])); });
+      var r = { trunk: t, onRoad: all ? on / all : 0, err: err }; tries.push(r); if (err <= 0.008 && (!best || r.onRoad > best.onRoad + 1e-9)) best = r; }
+    if (!best) best = tries.reduce(function (a, b) { return b.err < a.err ? b : a; }); return { trunk: best.trunk, onRoad: best.onRoad, tries: tries }; }
   function zone(B, Zin) { var Z = merge(DEF.zone, Zin), U = B.parcels, n = U.length, i, k, c;
     var sc = B.nodes.map(function (n) { return { n: n, s: (0.3 + 0.7 * Math.sqrt(n.bc)) * (0.5 + 0.5 * n.acc) * Math.min(1, n.land / 0.45) }; }).sort(function (a, b) { return b.s - a.s; }), smax = sc.length ? sc[0].s : 0;
     var cent = B.towers.map(function (t) { return { p: t, tower: true }; });
@@ -294,6 +301,18 @@
         var u = cand.sort(function (a, b) { return ((wasPub[b] || 0) - (wasPub[a] || 0)) || ((U[a].dW >= 12) - (U[b].dW >= 12)) || U[a].a - U[b].a; })[0]; was[u] = z[u]; z[u] = 'public'; park.push(u); tot += U[u].a; }
       var taken = park.reduce(function (s, k) { return s + (was[k] === 'farm' ? U[k].a : 0); }, 0);   // farmland taken is given back from the far housing
       mine.filter(function (k) { return z[k] === 'housing'; }).sort(function (a, b) { return dC[b] - dC[a]; }).forEach(function (k) { if (taken > 0 && Math.abs(taken - U[k].a) < taken) { z[k] = 'farm'; taken -= U[k].a; } }); });   // (only a parcel that brings the housing nearer its area)
+    // 11 Dec 2026: the housing back to the zoning's area, first in each settlement, then over the site. Growing back to its area the main park takes housing next to it,
+    //   and the zoning's park parcels it does not reach become housing: the two seldom match. Too much: the outermost housing beside the fields goes to farmland;
+    //   too little: the field nearest the centre beside housing comes back; only a parcel that brings the housing nearer its area.
+    var BAL = !(Kin && Kin.balance === false); if (BAL) Zn.cent.forEach(function (c, ci) { var mine = []; for (var k = 0; k < n; k++) if (own[k] === ci) mine.push(k);
+      var before = 0, after = 0; mine.forEach(function (k) { if (Zn.z[k] === 'housing') before += U[k].a; if (z[k] === 'housing') after += U[k].a; }); var need = before - after;
+      for (var g2 = 0; g2 < 60 && Math.abs(need) > 0; g2++) { var from = need > 0 ? 'farm' : 'housing', to = need > 0 ? 'housing' : 'farm';
+        var cand = mine.filter(function (k) { return z[k] === from && Math.abs(Math.abs(need) - U[k].a) < Math.abs(need) && B.nb[k].some(function (j) { return z[j] === to || (to === 'housing' && z[j] !== 'farm' && z[j] !== 'agripark'); }); });
+        if (!cand.length) break; cand.sort(function (a, b) { return need > 0 ? dC[a] - dC[b] : dC[b] - dC[a]; }); var k2 = cand[0]; z[k2] = to; need += need > 0 ? -U[k2].a : U[k2].a; } });
+    if (BAL) { var hb = 0, ha = 0; for (var k5 = 0; k5 < n; k5++) { if (Zn.z[k5] === 'housing') hb += U[k5].a; if (z[k5] === 'housing') ha += U[k5].a; } var need5 = hb - ha;
+      for (var g5 = 0; g5 < 80 && Math.abs(need5) > 0; g5++) { var from5 = need5 > 0 ? 'farm' : 'housing', to5 = need5 > 0 ? 'housing' : 'farm', c5 = [];
+        for (var k6 = 0; k6 < n; k6++) if (z[k6] === from5 && Math.abs(Math.abs(need5) - U[k6].a) < Math.abs(need5) && B.nb[k6].some(function (j) { return z[j] === to5; })) c5.push(k6);
+        if (!c5.length) break; c5.sort(function (a, b) { return need5 > 0 ? dC[a] - dC[b] : dC[b] - dC[a]; }); var k7 = c5[0]; z[k7] = to5; need5 += need5 > 0 ? -U[k7].a : U[k7].a; } }
     var mains = groups(['public']), links = 0, opened = 0;
     function pts(grp, cap) { var o = []; grp.forEach(function (k) { var c = U[k].cells, st = Math.max(1, Math.floor(c.length / Math.max(4, Math.floor(cap / grp.length)))); for (var q = 0; q < c.length; q += st) o.push([B.ox + (c[q] % B.W + 0.5) * G, B.oy + (((c[q] / B.W) | 0) + 0.5) * G]); }); return o; }
     function gap(A, Bp) { var m = Infinity; for (var a = 0; a < A.length; a++) for (var b = 0; b < Bp.length; b++) { var d = Math.hypot(A[a][0] - Bp[b][0], A[a][1] - Bp[b][1]); if (d < m) m = d; } return m; }
@@ -418,6 +437,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.1.0', G: G, DEFAULTS: DEF, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

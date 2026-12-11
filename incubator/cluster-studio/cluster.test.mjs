@@ -180,3 +180,15 @@ test('Every home within reach of a park: the nearest field opens as an agripark,
     assert.equal(far, 0, site + ': housing beyond 400 m of any park');
     for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(K.shares[u] - Z.target[u]) < 0.008, site + ': an agripark is farmland, the other shares hold: ' + u + ' ' + K.shares[u]); }
   assert.ok(run('station-p2').K.park.opened >= 1, 'Station P2 opens one'); });
+
+// 11 Dec 2026: the parks step gives the housing back its area; the trunk road's pull is chosen for the site
+test('Parks keep the shares at every clump, on every site, both sets of shares', () => { const URB = ['housing', 'public', 'office', 'commercial'], US = { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 };
+  for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const B = run(site).B;
+    for (const share of [undefined, US]) for (const clump of [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1]) { const Z = CS.zone(B, share ? { share, clump } : { clump }), K = CS.parks(B, Z);
+      for (const u of URB) assert.ok(Math.abs(K.shares[u] - Z.target[u]) <= 0.008, site + (share ? ' (other shares)' : '') + ', clump ' + clump + ': ' + u + ' ' + K.shares[u].toFixed(4) + ' for ' + Z.target[u]); } } });
+
+test('The trunk road pull: auto picks the most commerce on the road for the site and the shares; no road, nothing', () => { const B = run('station-p2').B, a = CS.trunkAuto(B, {}), b = CS.trunkAuto(B, { share: { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 } });
+  assert.equal(a.tries.length, 11); assert.ok(a.tries.every(t => a.onRoad >= t.onRoad - 1e-9 || t.err > 0.008), 'the most commerce on the road among the tries that keep the shares');
+  for (const r of [a, b]) { const ok = r.tries.filter(t => t.err <= 0.008), top = Math.max(...ok.map(t => t.onRoad)); assert.equal(r.trunk, ok.find(t => t.onRoad === top).trunk, 'the smallest pull with the most commerce on the road'); }
+  assert.ok(a.trunk !== 0.5 || b.trunk !== 0.5, 'not a fixed value'); assert.equal(CS.trunkAuto(run('london/croydon').B, {}), null);
+  assert.ok(/id="trunkAuto"/.test(page) && /let carryNext = false, trunkAuto = true;/.test(page) && /if \(trunkAuto && !prev\) \{ const ta = CS\.trunkAuto\(B, P\.zone, P\.parks\)/.test(page), 'the page starts on auto and asks the engine'); });
