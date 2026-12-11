@@ -285,7 +285,7 @@
   function shares(B, z) { var o = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; B.parcels.forEach(function (u, k) { o[z[k]] += u.a; }); var s = {}; for (var k in o) s[k] = o[k] / B.landA; s.area = o; return s; }
 
   // ---- step 2: parks -----------------------------------------------------------------------------------------
-  function parks(B, Zn, Kin) { var K = merge(DEF.parks, Kin), U = B.parcels, z = Zn.z.slice(), own = Zn.own, dC = Zn.dC, n = U.length, i;
+  function parks(B, Zn, Kin) { var K = merge(DEF.parks, Kin), U = B.parcels, z = Zn.z.slice(), own = Zn.own, dC = Zn.dC, n = U.length, i, swapped = 0;
     function groups(keys) { var seen = new Uint8Array(n), out = []; for (var s = 0; s < n; s++) { if (seen[s] || keys.indexOf(z[s]) < 0) continue; var grp = [], st = [s]; seen[s] = 1; while (st.length) { var a = st.pop(); grp.push(a); B.near[a].forEach(function (b) { if (!seen[b] && keys.indexOf(z[b]) >= 0) { seen[b] = 1; st.push(b); } }); } out.push(grp); } return out; }
     // one main park a settlement, the same area, grown from the waterside (or the largest) parcel
     Zn.cent.forEach(function (c, ci) { var mine = []; for (var k = 0; k < n; k++) if (own[k] === ci) mine.push(k); var pub = mine.filter(function (k) { return z[k] === 'public'; }); if (!pub.length) return;
@@ -301,6 +301,13 @@
         var u = cand.sort(function (a, b) { return ((wasPub[b] || 0) - (wasPub[a] || 0)) || ((U[a].dW >= 12) - (U[b].dW >= 12)) || U[a].a - U[b].a; })[0]; was[u] = z[u]; z[u] = 'public'; park.push(u); tot += U[u].a; }
       var taken = park.reduce(function (s, k) { return s + (was[k] === 'farm' ? U[k].a : 0); }, 0);   // farmland taken is given back from the far housing
       mine.filter(function (k) { return z[k] === 'housing'; }).sort(function (a, b) { return dC[b] - dC[a]; }).forEach(function (k) { if (taken > 0 && Math.abs(taken - U[k].a) < taken) { z[k] = 'farm'; taken -= U[k].a; } }); });   // (only a parcel that brings the housing nearer its area)
+    // 11 Dec 2026: housing left alone among parks (the main park grew round it, or it was a zoning park parcel the park did not reach) changes places with a park
+    //   parcel of the same settlement that lies beside other housing and is within 40% of its size; the areas hardly move. Kin.swapStrays = false turns it off.
+    if (!(Kin && Kin.swapStrays === false)) for (var r8 = 0; r8 < 3; r8++) { var m8 = 0; for (var k8 = 0; k8 < n; k8++) { if (z[k8] !== 'housing') continue; var nb8 = B.nb[k8];
+        if (!nb8.length || nb8.some(function (j) { return z[j] === 'housing'; }) || !nb8.some(function (j) { return z[j] === 'public'; })) continue; var best8 = -1, bd8 = Infinity;
+        for (var j8 = 0; j8 < n; j8++) { if (z[j8] !== 'public' || own[j8] !== own[k8]) continue; var dA8 = Math.abs(U[j8].a - U[k8].a); if (dA8 > 0.4 * Math.max(U[j8].a, U[k8].a)) continue;
+          if (!B.nb[j8].some(function (q) { return q !== k8 && z[q] === 'housing'; })) continue; if (dA8 < bd8) { bd8 = dA8; best8 = j8; } }
+        if (best8 < 0) continue; z[k8] = 'public'; z[best8] = 'housing'; swapped++; m8++; } if (!m8) break; }
     // 11 Dec 2026: the housing back to the zoning's area, first in each settlement, then over the site. Growing back to its area the main park takes housing next to it,
     //   and the zoning's park parcels it does not reach become housing: the two seldom match. Too much: the outermost housing beside the fields goes to farmland;
     //   too little: the field nearest the centre beside housing comes back; only a parcel that brings the housing nearer its area.
@@ -334,7 +341,7 @@
     var net = groups(['public', 'agripark']).filter(function (g) { return g.some(function (k) { return z[k] === 'public'; }); }).length;
     return { z: z, own: own, dC: dC, cent: Zn.cent, bands: Zn.bands, shares: shares(B, z),
       park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh; }).length,
-        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, areas: areas } }; }
+        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, swapped: swapped, areas: areas } }; }
 
   // ---- what is drawn under the masses ----------------------------------------------------------------------------
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
