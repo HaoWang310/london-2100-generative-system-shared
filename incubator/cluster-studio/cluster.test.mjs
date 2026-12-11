@@ -35,7 +35,7 @@ test('Station P2: uses, parks, masses and bridges follow the rules', () => { con
   assert.ok(Z.shares.farm > 0.35 && Z.shares.farm < 0.6, 'mostly farmland, not only farmland: ' + Z.shares.farm);
   assert.ok(Z.bands[Z.bands.length - 1].farm > Z.bands[0].farm, 'more farmland farther from the towers');
   for (const k of ['farm', 'housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(Z.shares[k] - Z.target[k]) < 0.01, k + ' is within one point of its target: ' + Z.shares[k] + ' / ' + Z.target[k]);
-  const city = Z.cent.map(c => c.city), tw = Z.cent.filter(c => c.tower).map(c => c.city); assert.ok(Math.min(...tw) >= Math.max(...city) * 0.8 && Math.max(...city) > 1.5 * Math.min(...city), 'the settlements at the main attractors are the large ones');
+  const city = Z.cent.map(c => c.city), tw = Z.cent.filter(c => c.tower).map(c => c.city); const rest = Z.cent.filter(c => !c.tower).map(c => c.city); assert.ok(Math.min(...tw) >= Math.max(...rest) * 1.3 && Math.max(...city) > 1.5 * Math.min(...city), 'the settlements at the main attractors are the large ones: ' + city.map(v => Math.round(v / 1000)));   // (11 Dec 2026: was min(tower) >= 0.8 max(all); with housing taking 85% first the levelling takes more from the largest)
   assert.ok(Math.abs(K.shares.public - Z.shares.public) < 0.03, 'the parks keep the public land’s area');
   assert.ok(K.park.n <= Z.cent.length + 2 && K.park.links >= 1 && K.shares.agripark > 0, 'one main park a settlement (a second piece only where the first can grow no further), joined along farmland: ' + K.park.n);
   assert.ok(Math.abs((K.shares.farm + K.shares.agripark) - Z.shares.farm) < 0.03, 'the productive landscape is still farmland');
@@ -147,10 +147,20 @@ test('The trunk road is a corridor: the city reaches it, commerce on the road, h
   const off = CS.zone(B, { trunk: 0 }), full = CS.zone(B, { trunk: 1 }), d = Z.dTrunk;
   const band = (r, lo, hi, u) => { let s = 0, t = 0; U.forEach((p, k) => { if (d[k] >= lo && d[k] < hi) { t += p.a; if (u(r.z[k])) s += p.a; } }); return s / t; }, city = v => v !== 'farm';
   assert.ok(band(off, 0, 160, city) < band(Z, 0, 160, city) && band(Z, 0, 160, city) <= band(full, 0, 160, city) + 0.02, 'more city land within 160 m of the road: ' + [off, Z, full].map(r => band(r, 0, 160, city).toFixed(2)));
-  assert.ok(band(off, 0, 30, v => v === 'commercial') < band(Z, 0, 30, v => v === 'commercial') && band(Z, 0, 30, v => v === 'commercial') < band(full, 0, 30, v => v === 'commercial'), 'commerce on the road: ' + [off, Z, full].map(r => band(r, 0, 30, v => v === 'commercial').toFixed(2)));
+  const onRoad = r => { let s = 0, t = 0; U.forEach((p, k) => { if (r.z[k] === 'commercial') { t += p.a; if (d[k] < 30) s += p.a; } }); return s / t; };
+  assert.ok(onRoad(off) < onRoad(Z) && onRoad(Z) < onRoad(full), 'more of the commerce on the road: ' + [off, Z, full].map(r => onRoad(r).toFixed(2)));
+  assert.ok(band(Z, 0, 30, v => v === 'housing') < band(off, 0, 30, v => v === 'housing') && band(full, 0, 30, v => v === 'housing') < 0.1, 'housing leaves the row on the road: ' + [off, Z, full].map(r => band(r, 0, 30, v => v === 'housing').toFixed(2)));
   assert.ok(band(off, 30, 160, v => v === 'housing') < band(Z, 30, 160, v => v === 'housing'), 'housing in the row behind: ' + [off, Z].map(r => band(r, 30, 160, v => v === 'housing').toFixed(2)));
   for (const r of [off, Z, full]) for (const u of URB) assert.ok(Math.abs(r.shares[u] - r.target[u]) < 0.0045, 'the shares hold: ' + u + ' ' + r.shares[u]);
   { const snap = run('station-p2').snap, P0 = Function('return ' + m[1])(), F = SS.buildStructure(SS.prepareSite(snap), { ...P0, ...(snap.structureParams || {}) }, new Set()), bare = CS.base(snap, F), zb = CS.zone(bare); assert.ok(zb.trunk === null && zb.dTrunk === null, 'the road is the one the site step hands over (B.trunkRuns); without it the zoning has none'); }
   const cr = run('london/croydon'); assert.ok(cr.Z.trunk === null && CSSite.trunk(cr.snap).length === 0, 'Croydon has no trunk road');
   assert.ok(/id="row_trunk" hidden/.test(page) && /B\.trunkRuns = SITE\.stats\.trunk/.test(page) && /\$\('row_trunk'\)\.hidden = Z\.trunk == null/.test(page) && /bind\('trunk', P\.zone, 'trunk'/.test(page), 'the page: one road for the drawing and the zoning, the control only where there is a road');
   assert.ok(/order: Z\.order, trunk: Z\.trunk/.test(page), 'the export says in what order the uses chose and what the road’s pull was'); });
+
+// 11 Dec 2026: housing takes 85% first; a small stray still alone after the exchanges joins the use around it; a small park alone is a pocket park
+test('Strays: after the exchanges a small one joins the use around it, a park alone stays; none at a clump of 0; the shares hold', () => { const URB = ['housing', 'public', 'office', 'commercial'];
+  for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const { B, Z } = run(site), U = B.parcels;
+    assert.ok(Z.strays === 0, site + ': no stray left at the defaults, ' + Z.strays);
+    assert.ok(Z.pockets <= 2, site + ': pocket parks ' + Z.pockets);
+    for (const u of URB) assert.ok(Math.abs(Z.shares[u] - Z.target[u]) < 0.0045, site + ': the shares hold, ' + u + ' ' + Z.shares[u]);
+    if (site === 'station-p2') { const loose = CS.zone(B, { clump: 0 }); assert.ok(loose.joined === 0 && loose.strays > 20, 'parcel by parcel: nothing joined, ' + loose.strays + ' strays'); assert.ok(Z.joined > 0, 'at the defaults some are joined'); } } });
