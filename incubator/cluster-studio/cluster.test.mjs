@@ -192,3 +192,10 @@ test('The trunk road pull: auto picks the most commerce on the road for the site
   for (const r of [a, b]) { const ok = r.tries.filter(t => t.err <= 0.008), top = Math.max(...ok.map(t => t.onRoad)); assert.equal(r.trunk, ok.find(t => t.onRoad === top).trunk, 'the smallest pull with the most commerce on the road'); }
   assert.ok(a.trunk !== 0.5 || b.trunk !== 0.5, 'not a fixed value'); assert.equal(CS.trunkAuto(run('london/croydon').B, {}), null);
   assert.ok(/id="trunkAuto"/.test(page) && /let carryNext = false, trunkAuto = true;/.test(page) && /if \(trunkAuto && !prev\) \{ const ta = CS\.trunkAuto\(B, P\.zone, P\.parks\)/.test(page), 'the page starts on auto and asks the engine'); });
+
+// 11 Dec 2026: housing left alone among parks after the parks step changes places with a park parcel
+test('Parks step: housing alone among parks changes places with a park parcel beside housing', () => { const { B, Z } = run('station-p2'), nb = B.nb;
+  const alone = K => K.z.filter((u, k) => u === 'housing' && nb[k].length && !nb[k].some(j => K.z[j] === 'housing') && nb[k].some(j => K.z[j] !== 'farm' && K.z[j] !== 'agripark')).length;
+  const off = CS.parks(B, Z, { swapStrays: false }), on = CS.parks(B, Z);
+  assert.ok(on.park.swapped > 0 && alone(on) < alone(off), 'fewer housing strays: ' + alone(off) + ' -> ' + alone(on));
+  for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(on.shares[u] - Z.target[u]) <= 0.008, u + ' ' + on.shares[u]); });
