@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('index.html', import.meta.url), 'utf8');
 
-test('card thumbnails wait for the plan base: none is drawn while it is still empty', () => {
-  assert.match(html, /const step = \(\) => \{ if \(i >= imgs\.length \|\| imgs\[0\]\.parentNode !== host \|\| F !== F0 \|\| DEMO\.on \|\| !planBase\) return;/, 'the thumbnail loop stops while planBase is empty');
+test('card thumbnails wait for the plan base: none is cut from it while it is still empty', () => {
+  assert.match(html, /const step = \(\) => \{ if \(i >= imgs\.length \|\| imgs\[0\]\.parentNode !== host \|\| F !== F0 \|\| DEMO\.on\) return; if \(!planBase\) \{ setTimeout\(step, 250\); return; \}/, 'the thumbnail loop waits while planBase is empty');
   assert.ok(/function thumb\(c\)[\s\S]{0,600}drawImage\(planBase/.test(html) && /function overviewThumb\(\)[^\n]*planBase/.test(html), 'both thumbnails are cut from the plan base, so one guard covers them');
   // the base is drawn, and the cards built again, wherever the plan is shown after the opening
   assert.match(html, /makePlanBase\(\); buildCards\(\); buildNextBtns\(\);/, 'leaving the demo draws the base, then the cards');

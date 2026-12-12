@@ -973,8 +973,8 @@ function buildCards() {
     el.onclick = () => focusCell(c);
     host.appendChild(el); });
   const imgs = [...host.querySelectorAll('.card.cell')], F0 = F; let i = 0;
-  // 底图还没画好（开场：结构算完就进演示，退出演示时才画底图，那时会重画卡片）就先不画缩略图
-  const step = () => { if (i >= imgs.length || imgs[0].parentNode !== host || F !== F0 || DEMO.on || !planBase) return; const el = imgs[i++], img = el.querySelector('img'); img.src = el.id === 'card_all' ? overviewThumb() : thumb(F.cells.find(c => c.id == el.dataset.id)); setTimeout(step, 0); };
+  // 底图还没画好（开场：结构算完就进演示，底图稍后才画）就等一等再画缩略图（与私人库 #93 相同）
+  const step = () => { if (i >= imgs.length || imgs[0].parentNode !== host || F !== F0 || DEMO.on) return; if (!planBase) { setTimeout(step, 250); return; } const el = imgs[i++], img = el.querySelector('img'); img.src = el.id === 'card_all' ? overviewThumb() : thumb(F.cells.find(c => c.id == el.dataset.id)); setTimeout(step, 0); };
   setTimeout(step, 20);
 }
 function focusCell(c) {
