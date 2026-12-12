@@ -254,3 +254,32 @@ test('The loop: its 17 stations as Loop City step 1 has them; a site takes the s
     for (const u of URB) { assert.ok(Math.abs(Z.target[u] - L.share[pl.kind][u]) < 1e-9, id + ': the shares of its kind'); assert.ok(Math.abs(K.shares[u] - Z.target[u]) <= 0.008, id + ': ' + u + ' ' + K.shares[u].toFixed(4)); }
     assert.deepEqual(K.park.unmet, { shops: 0, parks: 0 }, id + ': every home within 400 m'); }
   assert.ok(/CS\.loopPlace\(SNAP, STATIONS, B\.landA\); if \(!shareManual\) setShares/.test(page) && /id="h_loop"/.test(page), 'the page sets the shares from the station until one is moved by hand, and says so'); });
+
+test('Carried on (a share slider moved), the parks change only at their edges: no more pieces than the plan before had, the shares still hold', () => { const { B, Z } = run('station-p2'), n = B.parcels.length;
+  const pieces = z => { const seen = new Uint8Array(n); let p = 0; for (let s = 0; s < n; s++) { if (seen[s] || z[s] !== 'public') continue; p++; const st = [s]; seen[s] = 1; while (st.length) { const a = st.pop(); B.near[a].forEach(b => { if (!seen[b] && z[b] === 'public') { seen[b] = 1; st.push(b); } }); } } return p; };
+  const p0 = pieces(Z.z); for (const v of [0.10, 0.16, 0.19]) { const sh = { ...CS.DEFAULTS.zone.share, public: v }, C = CS.zone(B, { share: sh, from: Z.z });
+    assert.ok(C.carried && pieces(C.z) <= p0, `public ${v}: the parks in ${pieces(C.z)} pieces, the plan before in ${p0} (before 12 Dec 2026, 15 at 0.19)`);
+    assert.ok(Math.abs(C.shares.public - C.target.public) <= 0.004, `public ${v}: ${C.shares.public.toFixed(4)}`); } });
+
+test('A trunk road of the scale above (loop.trunk): cut 30 m wide where it runs through the site, the road where it runs along it; a site without one is left as it is', () => {
+  const sq = { pieces: [{ outer: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], holes: [[[100, 100], [100, 200], [200, 200], [200, 100]]] }], loop: { trunk: [[[500, -100], [500, 1100]], [[0, 700], [1000, 720]]] } };
+  const c = CSSite.cutTrunk(sq), area = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a / 2); };
+  assert.equal(c.pieces.length, 4, 'two roads across a square: four pieces'); assert.equal(c.pieces.reduce((s, p) => s + p.holes.length, 0), 1, 'the hole is kept, in its own piece');
+  const land = c.pieces.reduce((s, p) => s + area(p.outer) - p.holes.reduce((t, h) => t + area(h), 0), 0), road = 1e6 - 1e4 - land; assert.ok(Math.abs(road - 59100) < 3000, 'what goes is the road: ' + Math.round(road) + ' m²');
+  const T = CSSite.trunk(c); assert.ok(T.length >= 2 && T.every(r => r.width === 30 && r.verge <= 2), 'the road is the lines, 30 m wide, no verge where they cross');
+  { const s0 = { pieces: sq.pieces }; assert.equal(CSSite.cutTrunk(s0), s0, 'no loop.trunk: the same site'); }
+  { const s1 = { pieces: [{ outer: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], holes: [] }], loop: { trunk: [[[0, -50], [1000, -50]]] } }; assert.equal(CSSite.cutTrunk(s1), s1, 'a road along the edge cuts nothing');
+    const R = CSSite.trunk(s1); assert.ok(R.length === 1 && R[0].verge === 35, 'it is the road, 50 m out: a verge of 35 m to the site (' + (R[0] && R[0].verge) + ')'); }
+  const IX = JSON.parse(read('cluster-studio/assets/loop/index.json')), withT = IX.sites.filter(s => s.file).map(s => JSON.parse(read('cluster-studio/assets/loop/' + s.file))).filter(s => s.loop.trunk && s.loop.trunk.length);
+  assert.ok(withT.length >= 1, 'the sites made by rule bring the wool’s trunk roads'); const P0 = Function('return ' + m[1])();
+  { const snap = CSSite.cutTrunk(withT[0]), F = SS.buildStructure(SS.prepareSite(snap), { ...P0 }, new Set()), B = CS.base(snap, F); B.trunkRuns = CSSite.trunk(snap);
+    assert.ok(B.trunkRuns.length && CS.trunkAuto(B, {}), withT[0].loop.station + ': its trunk road is one for the zoning'); }
+  assert.ok(/SNAP = CSSite\.cutTrunk\(r\.snap\)/.test(page) && /CSSite\.cutTrunk\(d\.snap\)/.test(read('cluster-studio/loop-worker.js')), 'the page and the loop view cut the road before Structure Studio reads the site'); });
+
+test('The loop sites: every station has one, in one piece, its file’s hash in the index; the loop view keeps a result under that hash; the clump slider’s full travel is 0.6', async () => {
+  const { createHash } = await import('node:crypto'), IX = JSON.parse(read('cluster-studio/assets/loop/index.json'));
+  assert.equal(IX.sites.filter(s => s.file).length, 17, 'all 17 stations: ' + IX.sites.filter(s => !s.file).map(s => s.station + ' ' + s.error).join('; '));
+  for (const s of IX.sites) { const txt = read('cluster-studio/assets/loop/' + s.file), snap = JSON.parse(txt); assert.equal(createHash('sha1').update(txt).digest('hex').slice(0, 12), s.hash, s.station + ': the hash in the index');
+    assert.equal(snap.loop.rings, 1, s.station + ': the line sends Tensor Studio one outline, so the parcels taken make one'); }
+  const lp = read('cluster-studio/loop.html'); assert.ok(/fp: x\.hash/.test(lp) && /const ckey = s => s\.key \+ '\|' \+ \(s\.fp/.test(lp) && !/cache\[s\.key \+ '\|' \+ CS\.VERSION\]/.test(lp), 'a site made again is worked out again');
+  assert.ok(/id="clump" min="0" max="100" step="5" value="100"/.test(page) && /const CLUMP_TOP = 0\.6;/.test(page) && CS.DEFAULTS.zone.clump === 0.6, 'the slider at 100% is the default clump of 0.6'); });

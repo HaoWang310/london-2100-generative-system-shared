@@ -89,7 +89,7 @@ html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;displ
 </aside>
 <div class="lp-zoom"><button type="button" id="zIn" aria-label="zoom in">+</button><button type="button" id="zOut" aria-label="zoom out">−</button><button type="button" id="zFit" aria-label="fit">⤢</button></div>
 
-<script src="engine/cluster.js?v=18"></script>
+<script src="engine/cluster.js?v=19"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -104,6 +104,10 @@ const CACHE_KEY = 'clusterStudio.loop';   // results kept in this browser for th
 // ---- the sites: those made by rule at the stations (assets/loop), the built-in example, and what Structure Studio keeps (read only)
 let STATIONS = [], SITES = [], P0 = null, SEL = null, busy = false;
 const cache = (() => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+// a result is kept under its site's fingerprint: the file's hash written in assets/loop/index.json, or one taken here from the snapshot itself, with Structure Studio's
+//   defaults and the engine's version; a site made again, or new defaults, are worked out afresh
+const fnv = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); };
+const ckey = s => s.key + '|' + (s.fp || '') + '|' + fnv(JSON.stringify(P0) + JSON.stringify(s.extra || null)) + '|' + CS.VERSION;
 const keep = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* full or private: work them out again next time */ } };
 async function ssDefaults() { const html = await (await fetch('../structure-studio/index.html')).text(), m = /const P = (\{[^}]*\});/.exec(html); if (!m) throw new Error('Structure Studio’s defaults could not be read'); return Function('return ' + m[1])(); }
 function ssAll() { return new Promise(res => { let rq; try { rq = indexedDB.open('structureStudio', 1); } catch (e) { return res([]); }
@@ -116,25 +120,27 @@ async function load() {
   const [st, ix, P] = await Promise.all([fetch('assets/loop-stations.json').then(r => r.json()), fetch('assets/loop/index.json').then(r => r.json()), ssDefaults()]);
   STATIONS = st.stations; P0 = P;
   const S = [];
-  ix.sites.filter(x => x.file).forEach(x => S.push({ key: 'loop:' + x.station, open: 'loop:' + x.station, file: 'assets/loop/' + x.file, made: 'rule', name: () => L(`车站 ${x.station}`, `Station ${x.station}`), origin: x.origin, w: x.w, h: x.h }));
+  ix.sites.filter(x => x.file).forEach(x => S.push({ key: 'loop:' + x.station, open: 'loop:' + x.station, file: 'assets/loop/' + x.file, fp: x.hash || null, made: 'rule', name: () => L(`车站 ${x.station}`, `Station ${x.station}`), origin: x.origin, w: x.w, h: x.h }));
   ix.sites.filter(x => !x.file).forEach(x => S.push({ key: 'loop:' + x.station, made: 'rule', failed: x.error, station0: x.station, name: () => L(`车站 ${x.station}`, `Station ${x.station}`) }));
   S.push({ key: 'builtin', open: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', made: 'designed', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') });
   (await ssAll()).forEach(r => S.push({ key: 'ss:' + r.id, snap: r.snap, extra: r.meta && r.meta.P, made: 'designed', name: () => (r.meta && r.meta.name) || L('结构工作室的场地', 'A Structure Studio site') }));
   for (const s of S) if (s.file && !s.origin) { s.snap = await fetch(s.file).then(r => r.json()); }
+  for (const s of S) if (s.snap && !s.fp) s.fp = fnv(JSON.stringify(s.snap));
   for (const s of S) { const sn = s.snap || { origin: s.origin, w: s.w, h: s.h, loop: s.key.startsWith('loop:') ? { station: s.key.slice(5) } : undefined }; if (sn.loop && !sn.loop.station_E) { const t = STATIONS.find(x => x.id === sn.loop.station); if (t) { sn.loop.station_E = t.E; sn.loop.station_N = t.N; } }
     if (s.failed) { s.place = { station: s.station0, onLoop: true }; continue; }
     s.place = CS.loopPlace(sn, STATIONS, Infinity); s.box = [sn.origin[0], sn.origin[1], sn.origin[0] + sn.w, sn.origin[1] + sn.h]; }
   // one site a station: yours (built-in or Structure Studio's) before one made by rule; a site more than 5 km from every station is not on the loop
   const by = {}; S.forEach(s => { if (!s.place.onLoop || s.failed) return; const c = by[s.place.station]; if (!c || (c.made === 'rule' && s.made === 'designed')) by[s.place.station] = s; });
-  S.forEach(s => { s.counted = !s.failed && s.place.onLoop && by[s.place.station] === s; s.res = cache[s.key + '|' + CS.VERSION] || null; });
+  S.forEach(s => { s.counted = !s.failed && s.place.onLoop && by[s.place.station] === s; s.res = cache[ckey(s)] || null; });
+  { const live = new Set(S.map(ckey)); let gone = 0; Object.keys(cache).forEach(k => { if (!live.has(k)) { delete cache[k]; gone++; } }); if (gone) keep(); }   // what no site here can use any more
   SITES = S; fit(); texts(); draw(); }
 
 // ---- working them out, one at a time, in the worker
-let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=1'); const snap = s.snap || (s.snap = await fetch(s.file).then(r => r.json()));
+let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=2'); const snap = s.snap || (s.snap = await fetch(s.file, { cache: 'no-cache' }).then(r => r.json()));
   W.onmessage = e => res(e.data); W.postMessage({ id: s.key, snap, P0, stations: STATIONS, extra: s.extra || null }); });
 async function runAll() { if (busy) return; busy = true; $('runAll').disabled = true; const todo = SITES.filter(s => s.counted && !s.res); let i = 0;
   for (const s of todo) { i++; $('state').textContent = L(`正在算 ${s.name()}（${i} / ${todo.length}）…`, `Working out ${s.name()} (${i} of ${todo.length})…`); $('prog').style.width = (i - 1) / todo.length * 100 + '%';
-    const r = await work(s); if (r.ok) { s.res = r; cache[s.key + '|' + CS.VERSION] = r; keep(); } else s.error = r.error; texts(); draw(); }
+    const r = await work(s); if (r.ok) { s.res = r; cache[ckey(s)] = r; keep(); } else s.error = r.error; texts(); draw(); }
   $('prog').style.width = '100%'; setTimeout(() => { $('prog').style.width = '0'; }, 800); busy = false; $('runAll').disabled = false; texts(); }
 
 // ---- the panel
