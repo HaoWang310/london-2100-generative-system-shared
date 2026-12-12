@@ -199,3 +199,17 @@ test('Parks step: housing alone among parks changes places with a park parcel be
   const off = CS.parks(B, Z, { swapStrays: false }), on = CS.parks(B, Z);
   assert.ok(on.park.swapped > 0 && alone(on) < alone(off), 'fewer housing strays: ' + alone(off) + ' -> ' + alone(on));
   for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(on.shares[u] - Z.target[u]) <= 0.008, u + ' ' + on.shares[u]); });
+
+// 11 Dec 2026: every home within 400 m of shops and of a park; the parks step keeps the shares for every 'keeps near' choice
+test('Every home within reach of shops and of a park, on every site, both share sets, three clumps', () => { const US = { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 }, URB = ['housing', 'public', 'office', 'commercial'];
+  for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const B = run(site).B, U = B.parcels;
+    for (const share of [undefined, US]) for (const clump of [0.3, 0.6, 1]) { const Z = CS.zone(B, share ? { share, clump } : { clump }), K = CS.parks(B, Z), z = K.z, tag = site + (share ? ' (other shares)' : '') + ', clump ' + clump;
+      assert.ok(Z.cent.every(c => c.budget > 0 || c.land === 0), tag + ': every settlement has its size');
+      U.forEach((p, k) => { if (z[k] !== 'housing') return; const near = uses => U.some((v, j) => uses.includes(z[j]) && Math.hypot(p.x - v.x, p.y - v.y) <= 400);
+        assert.ok(near(['commercial']), tag + ': home ' + k + ' has shops within 400 m'); assert.ok(near(['public', 'agripark']), tag + ': home ' + k + ' has a park within 400 m'); });
+      for (const u of URB) assert.ok(Math.abs(K.shares[u] - Z.target[u]) <= 0.008, tag + ': ' + u + ' ' + K.shares[u]); } } });
+
+test('The parks step keeps the shares for every use and every choice of what it keeps near', () => { const URB = ['housing', 'public', 'office', 'commercial'];
+  for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const B = run(site).B, D = CS.DEFAULTS.zone;
+    for (const u of URB) for (const f of CS.FOLLOW) { const Z = CS.zone(B, { follow: { ...D.follow, [u]: f } }), K = CS.parks(B, Z);
+      for (const v of URB) assert.ok(Math.abs(K.shares[v] - Z.target[v]) <= 0.008, site + ', ' + u + ' keeps near ' + f + ': ' + v + ' ' + K.shares[v].toFixed(4)); } } });

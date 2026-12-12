@@ -228,7 +228,7 @@
     var carried = !!(Z.from && Z.from.length === n);
     if (carried) { for (k = 0; k < n; k++) z[k] = Z.from[k] === 'agripark' ? 'farm' : USES0.indexOf(Z.from[k]) >= 0 ? Z.from[k] : 'farm'; for (c = 0; c < nc; c++) { var ub = 0; URBAN.forEach(function (u) { ub += q[u][c]; }); cent[c].budget = ub; } } else
     for (c = 0; c < nc; c++) { var mine = []; for (k = 0; k < n; k++) if (own[k] === c) mine.push(k); mine.sort(function (a, b) { return dC[a] - dC[b]; });
-      var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { if (acc + U[mine[i]].a - urb > urb - acc) break; S.push(mine[i]); z[mine[i]] = FREE; acc += U[mine[i]].a; }   // (11 Dec 2026: the last parcel only if it brings the settlement nearer its size) cent[c].budget = urb;
+      var urb = 0; URBAN.forEach(function (u) { urb += q[u][c]; }); var S = [], acc = 0; for (i = 0; i < mine.length && acc < urb; i++) { if (acc + U[mine[i]].a - urb > urb - acc) break; S.push(mine[i]); z[mine[i]] = FREE; acc += U[mine[i]].a; } cent[c].budget = urb;   // (11 Dec 2026: the last parcel only if it brings the settlement nearer its size)
       ORDER.forEach(function (u) { var ky = key[u], lo = Infinity, hi = -Infinity, got = 0; S.forEach(function (k) { if (ky[k] < lo) lo = ky[k]; if (ky[k] > hi) hi = ky[k]; }); var rg = hi - lo + 1;
         var QQ = q[u][c] * (u === 'housing' ? HFIRST : 1);   // housing takes 85% of its quota first; what the others leave makes up the rest
         while (got < QQ) { var best = -1, bs = Infinity; for (var j = 0; j < S.length; j++) { var k = S[j]; if (z[k] !== FREE || got + U[k].a > QQ * 1.3 + 600) continue; var s = ky[k] - CB * rg * Math.min(1, same(k, u) / 2); if (s < bs) { bs = s; best = k; } }
@@ -294,7 +294,7 @@
       //   if it brings the park nearer its area; only where it can grow no nearer does it start a second piece, at the largest of the zoning's park parcels left.
       var wasPub = {}; pub.forEach(function (k) { z[k] = 'housing'; wasPub[k] = 1; }); z[seed] = 'public'; var park = [seed], tot = U[seed].a;
       for (var guard = 0; guard < 400 && tot < q; guard++) { var adj = mine.filter(function (k) { return (z[k] === 'housing' || z[k] === 'farm') && park.some(function (p) { return B.near[p].has(k); }); }), cand = adj.filter(function (k) { return wasPub[k]; });
-        var fits = function (L) { return L.filter(function (k) { return Math.abs(tot + U[k].a - q) < Math.abs(tot - q); }); };
+        var fits = function (L) { return L.filter(function (k) { return Math.abs(tot + U[k].a - q) < Math.abs(tot - q) && tot + U[k].a - q <= 0.003 * B.landA; }); };   // (11 Dec 2026: and no more than 0.3% of the land over it)
         cand = fits(cand); if (!cand.length) cand = fits(adj.filter(function (k) { return z[k] === 'housing'; })); if (!cand.length) cand = fits(adj);
         if (!cand.length) { var rest = fits(pub.filter(function (k) { return z[k] !== 'public'; })); if (rest.length) cand = [rest.sort(function (a, b) { return U[b].a - U[a].a; })[0]]; }   // it can grow no nearer its area here: a second piece, where the zoning had one (11 Dec 2026: of any size; it was 2,000 m2 or more, and the smaller ones became housing)
         if (!cand.length) break;
@@ -303,11 +303,12 @@
       mine.filter(function (k) { return z[k] === 'housing'; }).sort(function (a, b) { return dC[b] - dC[a]; }).forEach(function (k) { if (taken > 0 && Math.abs(taken - U[k].a) < taken) { z[k] = 'farm'; taken -= U[k].a; } }); });   // (only a parcel that brings the housing nearer its area)
     // 11 Dec 2026: housing left alone among parks (the main park grew round it, or it was a zoning park parcel the park did not reach) changes places with a park
     //   parcel of the same settlement that lies beside other housing and is within 40% of its size; the areas hardly move. Kin.swapStrays = false turns it off.
+    var pubZ = 0, pubA = 0; for (var k9 = 0; k9 < n; k9++) { if (Zn.z[k9] === 'public') pubZ += U[k9].a; if (z[k9] === 'public') pubA += U[k9].a; }
     if (!(Kin && Kin.swapStrays === false)) for (var r8 = 0; r8 < 3; r8++) { var m8 = 0; for (var k8 = 0; k8 < n; k8++) { if (z[k8] !== 'housing') continue; var nb8 = B.nb[k8];
         if (!nb8.length || nb8.some(function (j) { return z[j] === 'housing'; }) || !nb8.some(function (j) { return z[j] === 'public'; })) continue; var best8 = -1, bd8 = Infinity;
-        for (var j8 = 0; j8 < n; j8++) { if (z[j8] !== 'public' || own[j8] !== own[k8]) continue; var dA8 = Math.abs(U[j8].a - U[k8].a); if (dA8 > 0.4 * Math.max(U[j8].a, U[k8].a)) continue;
+        for (var j8 = 0; j8 < n; j8++) { if (z[j8] !== 'public' || own[j8] !== own[k8]) continue; var dA8 = Math.abs(U[j8].a - U[k8].a); if (dA8 > 0.4 * Math.max(U[j8].a, U[k8].a)) continue; if (Math.abs(pubA + U[k8].a - U[j8].a - pubZ) > 0.004 * B.landA && Math.abs(pubA + U[k8].a - U[j8].a - pubZ) > Math.abs(pubA - pubZ)) continue;
           if (!B.nb[j8].some(function (q) { return q !== k8 && z[q] === 'housing'; })) continue; if (dA8 < bd8) { bd8 = dA8; best8 = j8; } }
-        if (best8 < 0) continue; z[k8] = 'public'; z[best8] = 'housing'; swapped++; m8++; } if (!m8) break; }
+        if (best8 < 0) continue; pubA += U[k8].a - U[best8].a; z[k8] = 'public'; z[best8] = 'housing'; swapped++; m8++; } if (!m8) break; }
     // 11 Dec 2026: the housing back to the zoning's area, first in each settlement, then over the site. Growing back to its area the main park takes housing next to it,
     //   and the zoning's park parcels it does not reach become housing: the two seldom match. Too much: the outermost housing beside the fields goes to farmland;
     //   too little: the field nearest the centre beside housing comes back; only a parcel that brings the housing nearer its area.
@@ -336,12 +337,33 @@
     // 11 Dec 2026: housing with no park within reach opens the nearest field as an agripark (still farmed, open to walk in; counted with the farmland)
     U.forEach(function (u, k) { if (z[k] !== 'housing') return; var near = false; for (var j = 0; j < n && !near; j++) if ((z[j] === 'public' || z[j] === 'agripark') && Math.hypot(u.x - U[j].x, u.y - U[j].y) <= K.reach) near = true; if (near) return;
       var bj = -1, bd = Infinity; for (var j2 = 0; j2 < n; j2++) { if (z[j2] !== 'farm') continue; var d = Math.hypot(u.x - U[j2].x, u.y - U[j2].y); if (d < bd) { bd = d; bj = j2; } } if (bj >= 0 && bd <= K.reach) { z[bj] = 'agripark'; opened++; } });
+    // 11 Dec 2026: housing still with no park within reach and no field to open: the small housing parcel (0.4% of the land or less) that brings the most of it
+    //   within reach becomes a pocket park; the housing lost comes back from the field nearest the centre beside housing
+    var pocketsAdded = 0, cornerShops = {}; { for (var s7 = 0; s7 < 20; s7++) { var far7 = []; U.forEach(function (u, k) { if (z[k] !== 'housing') return; for (var j = 0; j < n; j++) if ((z[j] === 'public' || z[j] === 'agripark') && Math.hypot(u.x - U[j].x, u.y - U[j].y) <= K.reach) return; far7.push(k); });
+        if (!far7.length) break; var b7 = -1, bs7 = 0; for (var j7 = 0; j7 < n; j7++) { if (z[j7] !== 'housing' || U[j7].a > 0.004 * B.landA) continue; var sc7 = 0; far7.forEach(function (k) { if (Math.hypot(U[k].x - U[j7].x, U[k].y - U[j7].y) <= K.reach) sc7 += U[k].a; }); sc7 -= U[j7].a * 0.5; if (sc7 > bs7) { bs7 = sc7; b7 = j7; } }
+        if (b7 < 0) break; z[b7] = 'public'; pocketsAdded++; }
+      if (pocketsAdded) { var hb8 = 0, ha8 = 0; for (var k8b = 0; k8b < n; k8b++) { if (Zn.z[k8b] === 'housing') hb8 += U[k8b].a; if (z[k8b] === 'housing') ha8 += U[k8b].a; } var need8 = hb8 - ha8;
+        for (var g8 = 0; g8 < 80 && need8 > 0; g8++) { var c8 = []; for (var k9b = 0; k9b < n; k9b++) if (z[k9b] === 'farm' && Math.abs(need8 - U[k9b].a) < need8 && B.nb[k9b].some(function (j) { return z[j] === 'housing'; })) c8.push(k9b); if (!c8.length) break; c8.sort(function (a, b) { return dC[a] - dC[b]; }); z[c8[0]] = 'housing'; need8 -= U[c8[0]].a; } } }
+    // 11 Dec 2026: shops within reach of every home (K.reach, 400 m between parcel centres). For the homes without, the small housing parcel (0.6% of the land or
+    //   less) that brings the most of them within reach takes shops: a shop no home needs (its homes have others within reach), within 40% of its size and not the
+    //   last of its settlement, moves there; failing that one is added while the commerce stays within 0.4 points. A corner shop is not counted as a stray.
+    var shopsMoved = 0, shopsAdded2 = 0; { var R6 = K.reach, comZ = 0, comA = 0; for (var k0 = 0; k0 < n; k0++) { if (Zn.z[k0] === 'commercial') comZ += U[k0].a; if (z[k0] === 'commercial') comA += U[k0].a; }
+      var near6 = function (a, b) { return Math.hypot(U[a].x - U[b].x, U[a].y - U[b].y) <= R6; };
+      for (var s6 = 0; s6 < 20; s6++) { var far6 = []; for (var k1 = 0; k1 < n; k1++) { if (z[k1] !== 'housing') continue; var ok = false; for (var j1 = 0; j1 < n && !ok; j1++) if (z[j1] === 'commercial' && near6(k1, j1)) ok = true; if (!ok) far6.push(k1); } if (!far6.length) break;
+        var b6 = -1, bs6 = 0; for (var j6 = 0; j6 < n; j6++) { if (z[j6] !== 'housing' || U[j6].a > 0.006 * B.landA) continue; var sc6 = 0; far6.forEach(function (k) { if (k !== j6 && near6(k, j6)) sc6 += U[k].a; }); sc6 -= U[j6].a * 0.5; if (sc6 > bs6) { bs6 = sc6; b6 = j6; } } if (b6 < 0) break;
+        // a shop that no home needs, of like size, moves there; otherwise one is added if the commerce stays within 0.4 points
+        var r6 = -1, rd6 = Infinity; for (var r = 0; r < n; r++) { if (z[r] !== 'commercial' || Math.abs(U[r].a - U[b6].a) > 0.4 * Math.max(U[r].a, U[b6].a)) continue; var others = 0; for (var o = 0; o < n; o++) if (o !== r && z[o] === 'commercial' && own[o] === own[r]) others++; if (!others) continue;
+          var need = false; for (var h = 0; h < n && !need; h++) { if (z[h] !== 'housing' || !near6(h, r)) continue; var cov = near6(h, b6); for (var o2 = 0; o2 < n && !cov; o2++) if (o2 !== r && z[o2] === 'commercial' && near6(h, o2)) cov = true; if (!cov) need = true; } if (need) continue; var dd = Math.abs(U[r].a - U[b6].a); if (dd < rd6) { rd6 = dd; r6 = r; } }
+        if (r6 >= 0) { comA += U[b6].a - U[r6].a; z[b6] = 'commercial'; z[r6] = 'housing'; cornerShops[b6] = 1; shopsMoved++; continue; }
+        if (comA + U[b6].a - comZ > 0.004 * B.landA) break; comA += U[b6].a; z[b6] = 'commercial'; cornerShops[b6] = 1; shopsAdded2++; } }
+    var nb2 = B.nb, left2 = 0; for (var k2b = 0; k2b < n; k2b++) { var u2 = z[k2b]; if (u2 === 'farm' || u2 === 'agripark' || u2 === 'public' || cornerShops[k2b] || !nb2[k2b].length) continue;   // strays after this step: not pocket parks, corner shops or the one shop of a settlement
+      if (nb2[k2b].some(function (j) { return z[j] === u2; }) || !nb2[k2b].some(function (j) { return z[j] !== 'farm' && z[j] !== 'agripark'; })) continue; if (u2 === 'commercial') { var one = true; for (var j2b = 0; j2b < n && one; j2b++) if (j2b !== k2b && z[j2b] === 'commercial' && own[j2b] === own[k2b]) one = false; if (one) continue; } left2++; }
     var pk = groups(['public']), areas = pk.map(function (g) { return g.reduce(function (s, k) { return s + U[k].a; }, 0); }), bigPts = []; pk.forEach(function (g, gi) { if (areas[gi] >= K.pocket) bigPts = bigPts.concat(pts(g, 120)); });
     var bu = 0, cov = 0; U.forEach(function (u, k) { if (z[k] !== 'housing' && z[k] !== 'office' && z[k] !== 'commercial') return; bu += u.a; if (gap([[u.x, u.y]], bigPts) < K.reach + Math.sqrt(u.a) / 2) cov += u.a; });
     var net = groups(['public', 'agripark']).filter(function (g) { return g.some(function (k) { return z[k] === 'public'; }); }).length;
     return { z: z, own: own, dC: dC, cent: Zn.cent, bands: Zn.bands, shares: shares(B, z),
       park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh; }).length,
-        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, swapped: swapped, areas: areas } }; }
+        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, swapped: swapped, pocketsAdded: pocketsAdded, shopsMoved: shopsMoved, shopsAdded: shopsAdded2, corner: Object.keys(cornerShops).map(Number), strays: left2, areas: areas } }; }
 
   // ---- what is drawn under the masses ----------------------------------------------------------------------------
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
