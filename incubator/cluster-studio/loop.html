@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>组团工作室 · 环线 · Cluster Studio · The loop</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>(function(){var d=document.documentElement;d.classList.add("l2ui");try{var h=location.hash||"";if(!/[#&]nophone\b/.test(h)&&(/[#&]phone\b/.test(h)||((navigator.maxTouchPoints||0)>0&&!!window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||9999,screen.height||9999)<600)))d.classList.add("l2phone");}catch(e){}try{if(!d.classList.contains("l2phone")&&window.matchMedia&&matchMedia("(pointer: coarse)").matches&&Math.min(screen.width||0,screen.height||0)>=600)d.classList.add("cstablet");}catch(e){}})();</script>
+<link rel="stylesheet" href="../../shared/ui/tokens.css?v=1"><link rel="stylesheet" href="../../shared/ui/phone.css?v=2">
+<style>
+/* Cluster Studio · the loop (12 Dec 2026): every site along Loop City's loop on one plan, worked out with the zoning
+   page's rules and summed. Black, white and white at lower opacity; colour only in the key to the plan. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--l2-bg);color:var(--l2-ink);font-family:var(--l2-font);font-size:13px;overflow:hidden;-webkit-font-smoothing:antialiased}
+#map{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+.lp-panel{position:fixed;top:var(--l2-gap);bottom:var(--l2-gap);left:var(--l2-gap);width:380px;background:rgba(0,0,0,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--l2-bd);border-radius:var(--l2-r-panel);box-shadow:var(--l2-shadow);display:flex;flex-direction:column;overflow:hidden;z-index:10}
+.lp-head{padding:20px 22px 8px}
+.lp-back{color:var(--l2-ink3);text-decoration:none;font-size:12px;display:inline-block;min-height:24px}
+.lp-back:hover{color:var(--l2-ink)}
+.lp-title{font-size:21px;font-weight:600;letter-spacing:-.01em;margin-top:6px}
+.lp-sub{color:var(--l2-ink3);margin-top:4px;line-height:1.55}
+.lp-scroll{overflow:auto;padding:4px 22px 16px;flex:1;-webkit-overflow-scrolling:touch}
+.lp-scroll h4{margin:18px 0 8px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--l2-ink3)}
+.lp-note{color:var(--l2-ink2);line-height:1.6;margin:0 0 8px}
+.lp-hint{margin:6px 0 0;color:#FFB347;font-size:12px;line-height:1.5}
+.lp-hint::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#FF6A00;margin-right:7px;vertical-align:1px}
+.lp-kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px}
+.lp-kv span{color:var(--l2-ink3)} .lp-kv b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.lp-kv em{font-style:normal;color:var(--l2-ink3);margin-left:8px}
+.lp-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0;background:var(--l2-fill)}
+.lp-bar i{display:block;height:100%}
+.lp-key{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--l2-ink2);font-size:12px;margin:6px 0}
+.lp-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lp-site{all:unset;display:block;width:100%;box-sizing:border-box;border:1px solid var(--l2-line);border-radius:var(--l2-r);padding:12px 14px;margin:8px 0;cursor:pointer}
+.lp-site.on{border-color:var(--l2-ink)}
+.lp-site.off{opacity:.45}
+.lp-site .h{display:flex;align-items:baseline;gap:8px}
+.lp-site .h b{font-size:15px;font-weight:600}
+.lp-site .h span{color:var(--l2-ink3);font-size:12px}
+.lp-site .h small{margin-left:auto;color:var(--l2-ink3);font-size:11px;border:1px solid var(--l2-bd);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.lp-site .h small.designed{color:#000;background:#fff;border-color:#fff}
+.lp-site .m{color:var(--l2-ink2);margin-top:6px;font-variant-numeric:tabular-nums;line-height:1.55}
+.lp-site .m em{font-style:normal;color:#FFB347}
+.lp-site a{color:var(--l2-ink);font-size:12px;display:inline-block;margin-top:6px;min-height:22px}
+.lp-foot{padding:12px 22px 18px;border-top:1px solid var(--l2-line);display:grid;gap:8px}
+.lp-btn{all:unset;display:block;text-align:center;background:#fff;color:#000;border-radius:var(--l2-r);padding:13px 16px;font-weight:600;cursor:pointer;width:100%;box-sizing:border-box}
+.lp-btn.ghost{background:transparent;color:#fff;border:1px solid var(--l2-bd);font-weight:500;padding:10px 12px}
+.lp-btn[disabled]{opacity:.4;pointer-events:none}
+.lp-ex{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lp-prog{height:2px;background:var(--l2-fill);border-radius:1px;overflow:hidden;margin-top:2px}
+.lp-prog i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+.lp-zoom{position:fixed;right:var(--l2-gap);bottom:var(--l2-gap);display:flex;flex-direction:column;gap:6px;z-index:9}
+.lp-zoom button{all:unset;width:44px;height:44px;display:grid;place-items:center;background:rgba(0,0,0,.86);border:1px solid var(--l2-bd);border-radius:12px;font-size:18px;cursor:pointer}
+#langSw{display:flex;border:1px solid var(--l2-bd);border-radius:999px;overflow:hidden;float:right}
+#langSw button{all:unset;padding:6px 12px;font-size:12px;cursor:pointer;color:var(--l2-ink3)}
+#langSw button.active{background:#fff;color:#000}
+html.cstablet .lp-panel{width:330px}
+html.l2phone .lp-panel{border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.l2phone .lp-title,html.l2phone .lp-sub{display:none}
+html.l2phone .lp-zoom{bottom:auto;right:auto;left:var(--l2-gap);top:calc(env(safe-area-inset-top, 0px) + 12px)}
+html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;display:grid;place-items:center}
+</style>
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="map"></canvas>
+<aside id="panel" class="lp-panel">
+  <div class="lp-head" id="lpHead"><div id="langSw"><button type="button" data-language="zh">中文</button><button type="button" data-language="en">EN</button></div>
+    <a class="lp-back" href="index.html" data-zh="← 组团工作室" data-en="← Cluster Studio"></a>
+    <div class="lp-title" data-zh="环线" data-en="The loop"></div>
+    <div class="lp-sub" data-zh="环线 17 个车站旁的场地，用分区页的规则逐块算，再合在一起。每个车站只算一块：你设计的优先于规则生成的。" data-en="The sites beside the loop’s 17 stations, each worked out with the zoning page’s rules, then summed. One site a station: yours before one made by rule."></div></div>
+  <div class="lp-scroll" id="scroll">
+    <div class="lp-prog"><i id="prog"></i></div>
+    <p class="lp-note" id="state"></p>
+    <h4 data-zh="环线合计 · 只算用地" data-en="The loop · land only"></h4>
+    <div class="lp-bar" id="totBar"></div>
+    <div class="lp-key" id="key"></div>
+    <div class="lp-kv" id="tot"></div>
+    <p class="lp-note" style="color:var(--l2-ink3);margin-top:10px" data-zh="居民和岗位要等第 3 步建筑体量的规则定稿再加：现在的体量办公面积偏大。" data-en="Residents and jobs come once the rules of step 3, the masses, are settled: their office floor space is too large for now."></p>
+    <div id="warn"></div>
+    <h4 data-zh="场地" data-en="Sites"></h4>
+    <div id="list"></div>
+    <h4 id="offHead" data-zh="不在环线上（离所有车站 5 km 以上）" data-en="Not on the loop (more than 5 km from every station)"></h4>
+    <div id="offList"></div>
+  </div>
+  <div class="lp-foot">
+    <button type="button" class="lp-btn" id="runAll" data-zh="全部计算" data-en="Work them all out"></button>
+    <div class="lp-ex"><button type="button" class="lp-btn ghost" id="exJson">JSON</button><button type="button" class="lp-btn ghost" id="exGeo">GeoJSON</button></div>
+  </div>
+</aside>
+<div class="lp-zoom"><button type="button" id="zIn" aria-label="zoom in">+</button><button type="button" id="zOut" aria-label="zoom out">−</button><button type="button" id="zFit" aria-label="fit">⤢</button></div>
+
+<script src="engine/cluster.js?v=18"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
+let LANG = (() => { try { const f = (navigator.languages && navigator.languages[0]) || navigator.language || 'zh'; return /^en/.test(localStorage.getItem(LANG_KEY) || localStorage.getItem('l2100.lang') || f) ? 'en' : 'zh'; } catch (e) { return 'zh'; } })();
+const L = (zh, en) => LANG === 'zh' ? zh : en;
+const fmt = (v, d = 0) => Number(v).toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d }), pct = v => fmt(v * 100, 1) + '%', ha = v => fmt(v / 1e4, 1) + ' ha';
+const COL = { farm: '#2E6B3A', agripark: '#4F9A48', public: '#8FD66A', housing: '#FFB347', commercial: '#FF2D95', office: '#00C8FF' }, USE = ['farm', 'agripark', 'public', 'housing', 'commercial', 'office'];
+const NAME = { farm: ['农业', 'Farmland'], agripark: ['田园公园', 'Agripark'], public: ['公园', 'Parks'], housing: ['住宅', 'Housing'], commercial: ['商业', 'Commerce'], office: ['办公', 'Office'] };
+const KIND = { primary: ['一级站', 'primary'], airport: ['机场站', 'airport'], secondary: ['二级站', 'secondary'] };
+const CACHE_KEY = 'clusterStudio.loop';   // results kept in this browser for this view only (a light convenience: a cleared browser simply works them out again)
+
+// ---- the sites: those made by rule at the stations (assets/loop), the built-in example, and what Structure Studio keeps (read only)
+let STATIONS = [], SITES = [], P0 = null, SEL = null, busy = false;
+const cache = (() => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+const keep = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* full or private: work them out again next time */ } };
+async function ssDefaults() { const html = await (await fetch('../structure-studio/index.html')).text(), m = /const P = (\{[^}]*\});/.exec(html); if (!m) throw new Error('Structure Studio’s defaults could not be read'); return Function('return ' + m[1])(); }
+function ssAll() { return new Promise(res => { let rq; try { rq = indexedDB.open('structureStudio', 1); } catch (e) { return res([]); }
+  rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains('inputs')) db.createObjectStore('inputs', { keyPath: 'id' }); if (!db.objectStoreNames.contains('snaps')) db.createObjectStore('snaps', { keyPath: 'id' }); };   // as Structure Studio makes them
+  rq.onerror = () => res([]); rq.onsuccess = () => { const db = rq.result; let t; try { t = db.transaction(['inputs', 'snaps'], 'readonly'); } catch (e) { db.close(); return res([]); } const out = {};
+    t.objectStore('inputs').getAll().onsuccess = e => { (e.target.result || []).forEach(r => { (out[r.id] = out[r.id] || {}).meta = r; }); };
+    t.objectStore('snaps').getAll().onsuccess = e => { (e.target.result || []).forEach(r => { (out[r.id] = out[r.id] || {}).snap = r.snap; }); };
+    t.oncomplete = () => { db.close(); res(Object.keys(out).map(id => ({ id, meta: out[id].meta, snap: out[id].snap })).filter(r => r.snap && r.snap.origin)); }; t.onerror = () => { db.close(); res([]); }; }; }); }
+async function load() {
+  const [st, ix, P] = await Promise.all([fetch('assets/loop-stations.json').then(r => r.json()), fetch('assets/loop/index.json').then(r => r.json()), ssDefaults()]);
+  STATIONS = st.stations; P0 = P;
+  const S = [];
+  ix.sites.filter(x => x.file).forEach(x => S.push({ key: 'loop:' + x.station, open: 'loop:' + x.station, file: 'assets/loop/' + x.file, made: 'rule', name: () => L(`车站 ${x.station}`, `Station ${x.station}`), origin: x.origin, w: x.w, h: x.h }));
+  ix.sites.filter(x => !x.file).forEach(x => S.push({ key: 'loop:' + x.station, made: 'rule', failed: x.error, station0: x.station, name: () => L(`车站 ${x.station}`, `Station ${x.station}`) }));
+  S.push({ key: 'builtin', open: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', made: 'designed', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') });
+  (await ssAll()).forEach(r => S.push({ key: 'ss:' + r.id, snap: r.snap, extra: r.meta && r.meta.P, made: 'designed', name: () => (r.meta && r.meta.name) || L('结构工作室的场地', 'A Structure Studio site') }));
+  for (const s of S) if (s.file && !s.origin) { s.snap = await fetch(s.file).then(r => r.json()); }
+  for (const s of S) { const sn = s.snap || { origin: s.origin, w: s.w, h: s.h, loop: s.key.startsWith('loop:') ? { station: s.key.slice(5) } : undefined }; if (sn.loop && !sn.loop.station_E) { const t = STATIONS.find(x => x.id === sn.loop.station); if (t) { sn.loop.station_E = t.E; sn.loop.station_N = t.N; } }
+    if (s.failed) { s.place = { station: s.station0, onLoop: true }; continue; }
+    s.place = CS.loopPlace(sn, STATIONS, Infinity); s.box = [sn.origin[0], sn.origin[1], sn.origin[0] + sn.w, sn.origin[1] + sn.h]; }
+  // one site a station: yours (built-in or Structure Studio's) before one made by rule; a site more than 5 km from every station is not on the loop
+  const by = {}; S.forEach(s => { if (!s.place.onLoop || s.failed) return; const c = by[s.place.station]; if (!c || (c.made === 'rule' && s.made === 'designed')) by[s.place.station] = s; });
+  S.forEach(s => { s.counted = !s.failed && s.place.onLoop && by[s.place.station] === s; s.res = cache[s.key + '|' + CS.VERSION] || null; });
+  SITES = S; fit(); texts(); draw(); }
+
+// ---- working them out, one at a time, in the worker
+let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=1'); const snap = s.snap || (s.snap = await fetch(s.file).then(r => r.json()));
+  W.onmessage = e => res(e.data); W.postMessage({ id: s.key, snap, P0, stations: STATIONS, extra: s.extra || null }); });
+async function runAll() { if (busy) return; busy = true; $('runAll').disabled = true; const todo = SITES.filter(s => s.counted && !s.res); let i = 0;
+  for (const s of todo) { i++; $('state').textContent = L(`正在算 ${s.name()}（${i} / ${todo.length}）…`, `Working out ${s.name()} (${i} of ${todo.length})…`); $('prog').style.width = (i - 1) / todo.length * 100 + '%';
+    const r = await work(s); if (r.ok) { s.res = r; cache[s.key + '|' + CS.VERSION] = r; keep(); } else s.error = r.error; texts(); draw(); }
+  $('prog').style.width = '100%'; setTimeout(() => { $('prog').style.width = '0'; }, 800); busy = false; $('runAll').disabled = false; texts(); }
+
+// ---- the panel
+function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-zh]').forEach(el => { el.textContent = el.getAttribute(LANG === 'zh' ? 'data-zh' : 'data-en'); });
+  document.querySelectorAll('#langSw button').forEach(b => { const on = b.dataset.language === LANG; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+  const on = SITES.filter(s => s.counted), done = on.filter(s => s.res), left = on.length - done.length;
+  if (!busy) $('state').textContent = !SITES.length ? L('读入场地…', 'Reading the sites…') : left ? L(`${on.length} 块场地在环线上，已算 ${done.length} 块。点“全部计算”算其余的（每块几秒，在后台线程里）。`, `${on.length} sites on the loop, ${done.length} worked out. “Work them all out” does the rest (a few seconds each, off the page’s thread).`) : L(`${on.length} 块场地都已算好（结果存在这个浏览器里）。`, `All ${on.length} sites are worked out (kept in this browser).`);
+  // the sum: land only
+  const T = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; let land = 0, hA = 0, noShop = 0, noPark = 0;
+  done.forEach(s => { USE.forEach(u => { T[u] += s.res.area[u]; }); land += s.res.landA; hA += s.res.area.housing; noShop += s.res.unmet.shops * s.res.area.housing; noPark += s.res.unmet.parks * s.res.area.housing; });
+  $('totBar').innerHTML = land ? USE.map(u => `<i style="width:${T[u] / land * 100}%;background:${COL[u]}"></i>`).join('') : '';
+  $('key').innerHTML = USE.map(u => `<span><i style="background:${COL[u]}"></i>${L(...NAME[u])}</span>`).join('');
+  $('tot').innerHTML = [[L('算好的场地', 'Sites worked out'), `${done.length} / ${on.length}`], [L('地块用地', 'Land in parcels'), ha(land)]].concat(USE.map(u => [L(...NAME[u]), land ? `${ha(T[u])}<em>${pct(T[u] / land)}</em>` : '–']))
+    .concat([[L('住宅 400 m 内有商店 · 有公园', 'Housing with shops · a park within 400 m'), hA ? `${pct(1 - noShop / hA)} · ${pct(1 - noPark / hA)}` : '–']]).map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
+  // sites closer than 400 m: what the 400 m rules of the two do not see of each other
+  const near = []; for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const a = on[i].box, b = on[j].box; if (!a || !b) continue; const gx = Math.max(0, a[0] - b[2], b[0] - a[2]), gy = Math.max(0, a[1] - b[3], b[1] - a[3]); if (Math.hypot(gx, gy) < 400) near.push(on[i].name() + ' · ' + on[j].name()); }
+  $('warn').innerHTML = near.map(t => `<p class="lp-hint">${L('相距不到 400 m：', 'Under 400 m apart: ')}${t}${L('。各自的 400 m 规则看不到对方的商店和公园。', '. Neither’s 400 m rules see the other’s shops and parks.')}</p>`).join('');
+  const card = s => { const r = s.res, pl = s.place, k = KIND[pl.kind] || ['', ''], tag = s.made === 'designed' ? `<small class="designed">${L('你设计的', 'yours')}</small>` : `<small>${L('规则生成', 'made by rule')}</small>`;
+    const sh = r ? `<div class="lp-bar">${USE.map(u => `<i style="width:${r.area[u] / r.landA * 100}%;background:${COL[u]}"></i>`).join('')}</div>` : '';
+    const m = s.failed ? `<em>${L('没有生成：车站 2.4 km 内没有城市地块', 'Not made: no urban parcel within 2.4 km of the station')}</em>` : !s.counted && pl.onLoop ? L('同一车站已有你设计的场地：不算进合计', 'Its station has a site of yours: not in the sum') : !r ? L('还没算', 'Not worked out yet') + (s.error ? ` · <em>${s.error}</em>` : '')
+      : `${L('用地', 'land')} ${ha(r.landA)} · ${r.parcels} ${L('块地', 'parcels')} · ${r.centres} ${L('个聚落', 'settlements')}<br>${L('占比', 'shares')} ${['housing', 'public', 'office', 'commercial'].map(u => Math.round(r.target[u] * 100)).join(' / ')}${r.place.share ? '' : L('（默认）', ' (defaults)')} · ${L('误差', 'off by')} ${fmt(r.err * 100, 2)}${L(' 点', ' pt')}${r.place.small ? `<br><em>${L('用地不到 10 ha，占比只能大致做到', 'under 10 ha of land: the shares held only roughly')}</em>` : ''}${r.unmet.shops || r.unmet.parks ? `<br><em>${L('400 m 内没有商店 · 公园', 'no shops · park within 400 m')} ${pct(r.unmet.shops)} · ${pct(r.unmet.parks)}</em>` : ''}`;
+    return `<button type="button" class="lp-site${SEL === s ? ' on' : ''}${s.counted ? '' : ' off'}" data-key="${s.key}"><div class="h"><b>${pl.station || '–'}</b><span>${s.name()}${pl.kind ? ' · ' + k[LANG === 'zh' ? 0 : 1] : ''}${pl.dist && !pl.made ? ' · ' + fmt(pl.dist / 1000, 1) + ' km' : ''}</span>${tag}</div>${sh}<div class="m">${m}</div>${s.open ? `<a href="index.html#site=${s.open}" data-open="1">${L('在分区页打开 →', 'Open in the zoning page →')}</a>` : ''}</button>`; };
+  const order = s => { const id = s.place.station || 'Z9'; return 'PAS'.indexOf(id[0]) * 100 + +id.slice(1) + (s.counted ? 0 : 0.5); };
+  $('list').innerHTML = SITES.filter(s => s.place.onLoop).sort((a, b) => order(a) - order(b)).map(card).join('');
+  const off = SITES.filter(s => !s.place.onLoop); $('offHead').hidden = !off.length; $('offList').innerHTML = off.map(card).join(''); }
+
+// ---- the plan: Loop City's stations, their 5 km, the sites and, once worked out, their parcels (a dot each, sized by its area)
+const cv = $('map'), cx = cv.getContext('2d'), V = { x: 0, y: 0, k: 1 };
+function size() { const d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); cx.setTransform(d, 0, 0, d, 0, 0); draw(); }
+const area = () => { const ph = document.documentElement.classList.contains('l2phone'), p = $('panel').getBoundingClientRect(); return ph ? { x0: 60, x1: innerWidth - 8, y0: 64, y1: innerHeight - 170 } : { x0: p.right + 10, x1: innerWidth - 70, y0: 20, y1: innerHeight - 20 }; };
+function fitTo(b, pad) { const a = area(), w = b[2] - b[0], h = b[3] - b[1]; V.k = Math.min((a.x1 - a.x0) / w, (a.y1 - a.y0) / h) / (pad || 1.1); V.x = (a.x0 + a.x1) / 2 - (b[0] + w / 2) * V.k; V.y = (a.y0 + a.y1) / 2 + (b[1] + h / 2) * V.k; draw(); }
+function fit() { if (!STATIONS.length) return; let b = [Infinity, Infinity, -Infinity, -Infinity]; STATIONS.forEach(s => { b = [Math.min(b[0], s.E), Math.min(b[1], s.N), Math.max(b[2], s.E), Math.max(b[3], s.N)]; }); fitTo([b[0] - 6000, b[1] - 6000, b[2] + 6000, b[3] + 6000]); }
+const X = e => V.x + e * V.k, Y = n => V.y - n * V.k;
+function draw() { const w = innerWidth, h = innerHeight; cx.fillStyle = '#000'; cx.fillRect(0, 0, w, h); if (!STATIONS.length) return;
+  const c = STATIONS.reduce((a, s) => [a[0] + s.E / STATIONS.length, a[1] + s.N / STATIONS.length], [0, 0]), ring = STATIONS.slice().sort((a, b) => Math.atan2(a.N - c[1], a.E - c[0]) - Math.atan2(b.N - c[1], b.E - c[0]));
+  cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 1; cx.beginPath(); ring.forEach((s, i) => { i ? cx.lineTo(X(s.E), Y(s.N)) : cx.moveTo(X(s.E), Y(s.N)); }); cx.closePath(); cx.stroke();
+  STATIONS.forEach(s => { cx.fillStyle = 'rgba(255,255,255,.035)'; cx.beginPath(); cx.arc(X(s.E), Y(s.N), 5000 * V.k, 0, 2 * Math.PI); cx.fill(); });
+  for (const s of SITES) { if (!s.box) continue; const r = s.res, x0 = X(s.box[0]), y0 = Y(s.box[3]), bw = (s.box[2] - s.box[0]) * V.k, bh = (s.box[3] - s.box[1]) * V.k;
+    if (r && s.counted) { for (const d of r.dots) { cx.fillStyle = COL[USE[d[3]]]; const rr = Math.max(0.7, Math.sqrt(d[2] / Math.PI) * V.k * 0.9); cx.beginPath(); cx.arc(X(d[0]), Y(d[1]), rr, 0, 2 * Math.PI); cx.fill(); } }
+    else { cx.fillStyle = s.counted ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.08)'; cx.fillRect(x0, y0, Math.max(3, bw), Math.max(3, bh)); }
+    if (SEL === s) { cx.strokeStyle = '#fff'; cx.lineWidth = 1.5; cx.strokeRect(x0 - 3, y0 - 3, Math.max(3, bw) + 6, Math.max(3, bh) + 6); } }
+  cx.font = '12px ' + getComputedStyle(document.body).fontFamily; cx.textBaseline = 'middle';
+  STATIONS.forEach(s => { const x = X(s.E), y = Y(s.N), k = s.kind; cx.lineWidth = 2;
+    if (k === 'primary') { cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x, y, 5, 0, 2 * Math.PI); cx.fill(); } else { cx.strokeStyle = k === 'airport' ? '#00C8FF' : 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(x, y, k === 'airport' ? 5 : 4, 0, 2 * Math.PI); cx.stroke(); }
+    cx.fillStyle = k === 'primary' ? '#fff' : k === 'airport' ? '#00C8FF' : 'rgba(255,255,255,.6)'; cx.fillText(s.id, x + 9, y - 9); });
+  const sb = [500, 1000, 2000, 5000, 10000, 20000].find(m => m * V.k > 60) || 20000, a = area(); cx.fillStyle = '#fff'; cx.fillRect(a.x0 + 4, a.y1 - 8, sb * V.k, 2); cx.fillStyle = 'rgba(255,255,255,.6)'; cx.fillText(sb >= 1000 ? sb / 1000 + ' km' : sb + ' m', a.x0 + 10 + sb * V.k, a.y1 - 7); }
+// pan, zoom, pinch, tap
+const ptr = new Map(); let drag = null, moved = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, vx: V.x, vy: V.y, k: V.k, d: null }; moved = 0;
+  if (ptr.size === 2) { const p = [...ptr.values()]; drag.d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); drag.m = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2]; } });
+cv.addEventListener('pointermove', e => { if (!ptr.has(e.pointerId) || !drag) return; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2 && drag.d) { const p = [...ptr.values()], d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), f = d / drag.d; V.k = drag.k * f; V.x = drag.m[0] - (drag.m[0] - drag.vx) * f; V.y = drag.m[1] - (drag.m[1] - drag.vy) * f; moved = 9; draw(); return; }
+  V.x = drag.vx + e.clientX - drag.x; V.y = drag.vy + e.clientY - drag.y; moved = Math.max(moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); draw(); });
+const up = e => { ptr.delete(e.pointerId); if (!ptr.size && drag && moved < 6) pick(e.clientX, e.clientY); if (!ptr.size) drag = null; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptr.delete(e.pointerId); drag = null; });
+const zoomAt = (f, mx, my) => { V.x = mx - (mx - V.x) * f; V.y = my - (my - V.y) * f; V.k *= f; draw(); };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+const mid = () => { const a = area(); return [(a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2]; };
+$('zIn').onclick = () => zoomAt(1.6, ...mid()); $('zOut').onclick = () => zoomAt(1 / 1.6, ...mid()); $('zFit').onclick = () => { SEL = null; fit(); texts(); };
+function pick(mx, my) { let best = null, bd = 18; for (const s of SITES) { if (!s.box) continue; const x = Math.max(X(s.box[0]), Math.min(mx, X(s.box[2]))), y = Math.max(Y(s.box[3]), Math.min(my, Y(s.box[1]))), d = Math.hypot(mx - x, my - y); if (d < bd || (d === 0 && s.counted)) { bd = d; best = s; } } if (best) select(best, false); }
+function select(s, zoom) { SEL = s; texts(); if (zoom && s.box) fitTo(s.box, 1.25); else draw(); const el = document.querySelector(`.lp-site[data-key="${s.key}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+$('list').addEventListener('click', e => { if (e.target.closest('a[data-open]')) return; const b = e.target.closest('.lp-site'); if (b) select(SITES.find(s => s.key === b.dataset.key), true); });
+$('offList').addEventListener('click', e => { if (e.target.closest('a[data-open]')) return; const b = e.target.closest('.lp-site'); if (b) select(SITES.find(s => s.key === b.dataset.key), true); });
+$('runAll').addEventListener('click', runAll);
+$('langSw').addEventListener('click', e => { const b = e.target.closest('button[data-language]'); if (!b) return; LANG = b.dataset.language === 'en' ? 'en' : 'zh'; try { localStorage.setItem(LANG_KEY, LANG); } catch (x) {} texts(); });
+
+// ---- export: the sum and every site (JSON), the sites, their parcels and the stations (GeoJSON), British National Grid metres
+const save = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+$('exJson').addEventListener('click', () => { const on = SITES.filter(s => s.counted && s.res); save('cluster-studio-loop.json', new Blob([JSON.stringify({ format: 'cluster-studio/loop@1', engine: CS.VERSION, crs: 'EPSG:27700', made: new Date().toISOString(),
+  note: 'land only; residents and jobs wait for the rules of the masses', sites: SITES.map(s => ({ key: s.key, station: s.place.station, kind: s.place.kind, made: s.made, counted: !!s.counted, failed: s.failed || null,
+    result: s.res ? { land_m2: Math.round(s.res.landA), parcels: s.res.parcels, centres: s.res.centres, target: s.res.target, area_m2: s.res.area, off_by: s.res.err, unmet: s.res.unmet, defaults: !s.res.place.share } : null })),
+  total: on.reduce((t, s) => { t.land_m2 += s.res.landA; USE.forEach(u => { t.area_m2[u] += s.res.area[u]; }); return t; }, { sites: on.length, land_m2: 0, area_m2: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 } }) }, null, 1)], { type: 'application/json' })); });
+$('exGeo').addEventListener('click', () => { const F = STATIONS.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.E, s.N] }, properties: { layer: 'station', id: s.id, kind: s.kind } }));
+  for (const s of SITES) { if (!s.snap || !s.counted) continue; const o = s.snap.origin, ring = r => { const c = r.map(q => [Math.round((o[0] + q[0]) * 10) / 10, Math.round((o[1] + q[1]) * 10) / 10]); c.push(c[0]); return c; };
+    F.push({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: (s.snap.pieces || []).map(p => [ring(p.outer)].concat((p.holes || []).map(ring))) }, properties: { layer: 'site', key: s.key, station: s.place.station, kind: s.place.kind, made: s.made } });
+    if (s.res) s.res.dots.forEach(d => F.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [d[0], d[1]] }, properties: { layer: 'parcel', site: s.key, use: USE[d[3]], area_m2: d[2] } })); }
+  save('cluster-studio-loop.geojson', new Blob([JSON.stringify({ type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::27700' } }, features: F })], { type: 'application/geo+json' })); });
+
+addEventListener('resize', size); size(); texts();
+load().catch(e => { $('state').textContent = String((e && e.message) || e); });
+</script>
+<script src="../../shared/ui/phone.js?v=3"></script>
+<script>
+if (window.L2Phone && L2Phone.is && L2Phone.is()) L2Phone.init({ sheet: $('panel'), lang: $('langSw'), quick: [$('runAll')],
+  zh: () => LANG === 'zh', title: () => L('组团工作室 · 环线', 'Cluster Studio · the loop'), status: () => { const on = SITES.filter(s => s.counted); return on.length ? L(`${on.filter(s => s.res).length} / ${on.length} 块已算`, `${on.filter(s => s.res).length} of ${on.length} worked out`) : ''; }, onChange: () => { size(); } });
+</script>
+</body>
+</html>
