@@ -488,7 +488,8 @@ function setLang(lang, quiet) {
   if (!quiet) { refreshSel(); saveHint(); buildSwatches(); buildNextBtns(); syncPrimAng(); if (typeof CMP !== 'undefined') { renderScore(); renderCmp(); strip(); } }
 }
 window.setInterfaceLanguage = setLang;
-window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'l2100:lang') setLang(e.data.lang); });
+// 主程序打开时会推两次语言：语言没变就不重画（原来每次都把面板和卡片全部重画一遍）
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'l2100:lang' && (/^en/.test(e.data.lang || '') ? 'en' : 'zh') !== LANG) setLang(e.data.lang); });
 const P = { mode: 'v0', v1: 0, wCore: 24, seed: 3, nPrim: 1, primAng: 30, primFollow: 0.08, primSmooth: 240, primStraight: 0.6, primShift: 140, offRoad: 1, rotF: 0, coreR: 700, sCore: 95, sOut: 260, kWater: 2.5, kFlood: 2, pull: 0.5, wS: 15, wP: 20, blendK: 1, minThick: 40, colStep: 45, avoidWater: false, reg: 1, regSnap: 0.4, regBal: 1, spur: 0, spurMax: 60, wool: 0, woolOut: 'B', deckZ: 7.2, setback: 6, depth: 18, segL: 52, gap: 11 };
 const EXCL = new Set();
 let SNAP = null, SITE = null, F = null, M = null, PLAN = null, focus = null, mode = '2d';
@@ -972,7 +973,8 @@ function buildCards() {
     el.onclick = () => focusCell(c);
     host.appendChild(el); });
   const imgs = [...host.querySelectorAll('.card.cell')], F0 = F; let i = 0;
-  const step = () => { if (i >= imgs.length || imgs[0].parentNode !== host || F !== F0 || DEMO.on) return; const el = imgs[i++], img = el.querySelector('img'); img.src = el.id === 'card_all' ? overviewThumb() : thumb(F.cells.find(c => c.id == el.dataset.id)); setTimeout(step, 0); };
+  // 底图还没画好（开场：结构算完就进演示，底图稍后才画）就等一等再画缩略图（与私人库 #93 相同）
+  const step = () => { if (i >= imgs.length || imgs[0].parentNode !== host || F !== F0 || DEMO.on) return; if (!planBase) { setTimeout(step, 250); return; } const el = imgs[i++], img = el.querySelector('img'); img.src = el.id === 'card_all' ? overviewThumb() : thumb(F.cells.find(c => c.id == el.dataset.id)); setTimeout(step, 0); };
   setTimeout(step, 20);
 }
 function focusCell(c) {
