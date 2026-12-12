@@ -93,7 +93,58 @@
   // here it is only the gap they leave. Where two different pieces lie within TRUNK_GAP of each other the road runs midway,
   // as wide as the gap (a gap that is water is not a road). It is a street of the grade above 'main'; the site's own streets stop at the edge of their piece.
   var TRUNK_GAP = 46, TRUNK_MIN = 80;
-  function trunk(snap) { var P = (snap.pieces || []).map(function (pc) { var r = pc.outer || [], o = []; for (var i = 0; i < r.length; i++) { var a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (var t = 0; t < n; t++) o.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } return o; }), runs = [];
+  // A site made at a Loop City station (tools/loop-batch.py) carries the trunk roads of the scale above as lines, loop.trunk (12 Dec 2026): the research line
+  //   sends Tensor Studio one outline, so they run through the site. Before anything else they are cut out of it, TRUNK_CUT wide, on a grid of CUT_PX: the
+  //   pieces are drawn, the road taken off, the outlines traced again and smoothed (to CUT_TOL); a piece left under CUT_MIN goes. The road is then the gap between
+  //   the pieces, as above, so its parcels end on both sides of it and the corridor rule follows it. A site with no such lines is left as it is.
+  var TRUNK_CUT = 30, CUT_PX = 2, CUT_TOL = 1.6, CUT_MIN = 10000;
+  function ringArea(r) { var a = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return -a / 2; }
+  function inRing(p, r) { var c = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  function simplify(r, tol) { if (r.length < 8) return r; var far = 0, fi = 0; for (var i = 1; i < r.length; i++) { var d = Math.hypot(r[i][0] - r[0][0], r[i][1] - r[0][1]); if (d > far) { far = d; fi = i; } }
+    function dp(P) { var keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; var st = [[0, P.length - 1]]; while (st.length) { var q = st.pop(), a = P[q[0]], b = P[q[1]], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-9, md = -1, mi = -1;
+        for (var k = q[0] + 1; k < q[1]; k++) { var d = Math.abs(dx * (P[k][1] - a[1]) - dy * (P[k][0] - a[0])) / L; if (d > md) { md = d; mi = k; } } if (md > tol) { keep[mi] = 1; st.push([q[0], mi], [mi, q[1]]); } }
+      return P.filter(function (_, k) { return keep[k]; }); }
+    var A = dp(r.slice(0, fi + 1)), B2 = dp(r.slice(fi).concat([r[0]])); return A.concat(B2.slice(1, -1)); }
+  function cutTrunk(snap) { var T = ((snap.loop && snap.loop.trunk) || []).filter(function (l) { return l && l.length > 1; }), PC = snap.pieces || []; if (!T.length || !PC.length) return snap;
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; PC.forEach(function (pc) { (pc.outer || []).forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }); });
+    var px = CUT_PX; x0 -= 2 * px; y0 -= 2 * px; var W = Math.ceil((x1 - x0) / px) + 2, H = Math.ceil((y1 - y0) / px) + 2, M = new Uint8Array(W * H);
+    function fill(r, v) { if (!r || r.length < 3) return; for (var j = 0; j < H; j++) { var y = y0 + (j + 0.5) * px, xs = []; for (var i = 0, k = r.length - 1; i < r.length; k = i++) { var a = r[i], b = r[k]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); }
+        xs.sort(function (a, b) { return a - b; }); for (var q = 0; q + 1 < xs.length; q += 2) { var i0 = Math.max(0, Math.ceil((xs[q] - x0) / px - 0.5)), i1 = Math.min(W - 1, Math.floor((xs[q + 1] - x0) / px - 0.5)); for (var ii = i0; ii <= i1; ii++) M[j * W + ii] = v; } } }
+    PC.forEach(function (pc) { fill(pc.outer, 1); (pc.holes || []).forEach(function (h) { fill(h, 0); }); });
+    var hw = TRUNK_CUT / 2, cut = 0, land0 = 0; for (var c0 = 0; c0 < M.length; c0++) land0 += M[c0];
+    T.forEach(function (l) { for (var s0 = 0; s0 + 1 < l.length; s0++) { var a = l[s0], b = l[s0 + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+        var ia = Math.max(0, Math.floor((Math.min(a[0], b[0]) - hw - x0) / px)), ib = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + hw - x0) / px)), ja = Math.max(0, Math.floor((Math.min(a[1], b[1]) - hw - y0) / px)), jb = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + hw - y0) / px));
+        for (var j = ja; j <= jb; j++) for (var i = ia; i <= ib; i++) { var k = j * W + i; if (!M[k]) continue; var x = x0 + (i + 0.5) * px, y = y0 + (j + 0.5) * px, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), ex = a[0] + t * dx - x, ey = a[1] + t * dy - y;
+          if (ex * ex + ey * ey <= hw * hw) { M[k] = 0; cut++; } } } });
+    if (!cut) return snap;
+    // the outlines again: each edge of a cell beside an empty one, the land on its left; at a corner two pieces only touch at, they stay apart
+    var f = function (i, j) { return i >= 0 && j >= 0 && i < W && j < H && M[j * W + i] === 1; }, E = [], out = new Map(), VW = W + 1;
+    function add(ax, ay, bx, by) { var e = { a: ay * VW + ax, b: by * VW + bx, dx: bx - ax, dy: by - ay, u: 0 }; E.push(e); var o = out.get(e.a); if (o) o.push(e); else out.set(e.a, [e]); }
+    for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) if (M[j * W + i]) { if (!f(i, j - 1)) add(i, j, i + 1, j); if (!f(i + 1, j)) add(i + 1, j, i + 1, j + 1); if (!f(i, j + 1)) add(i + 1, j + 1, i, j + 1); if (!f(i - 1, j)) add(i, j + 1, i, j); }
+    var rings = []; E.forEach(function (e0) { if (e0.u) return; var r = [], e = e0; while (e && !e.u) { e.u = 1; r.push(e.a); var o = (out.get(e.b) || []).filter(function (q) { return !q.u; });
+        e = o.length < 2 ? o[0] : o.sort(function (p, q) { return (e.dx * q.dy - e.dy * q.dx) - (e.dx * p.dy - e.dy * p.dx); })[0]; }   // two ways on: the left turn
+      var P = r.map(function (v) { return [Math.round((x0 + (v % VW) * px) * 10) / 10, Math.round((y0 + Math.floor(v / VW) * px) * 10) / 10]; }), Q = []; for (var k = 0; k < P.length; k++) { var pa = P[(k + P.length - 1) % P.length], pb = P[k], pc = P[(k + 1) % P.length]; if ((pb[0] - pa[0]) * (pc[1] - pb[1]) - (pb[1] - pa[1]) * (pc[0] - pb[0]) !== 0) Q.push(pb); }
+      if (Q.length > 2) rings.push(simplify(Q, CUT_TOL)); });
+    var outs = [], holes = []; rings.forEach(function (r) { var a = ringArea(r); if (a > 0) outs.push({ outer: r, holes: [], a: a }); else holes.push(r); });
+    holes.forEach(function (h) { var m = h[0].slice(), best = null; for (var q = 0; q < h.length; q++) if (h[q][1] < m[1] || (h[q][1] === m[1] && h[q][0] < m[0])) m = h[q]; var pt = [m[0] + 0.01, m[1] + 0.01];
+      outs.forEach(function (o) { if ((!best || o.a < best.a) && inRing(pt, o.outer)) best = o; }); if (best) { best.holes.push(h); best.a += ringArea(h); } });
+    var dropped = 0, pieces = outs.filter(function (o) { if (o.a < CUT_MIN) { dropped += o.a; return false; } return true; }).sort(function (p, q) { return q.a - p.a; }).map(function (o) { return { outer: o.outer, holes: o.holes }; });
+    var copy = {}; Object.keys(snap).forEach(function (k) { copy[k] = snap[k]; }); copy.pieces = pieces;
+    copy.trunkCut = { lines: T.length, width: TRUNK_CUT, road_m2: Math.round(cut * px * px), dropped_m2: Math.round(dropped), pieces: [PC.length, pieces.length], land_m2: [Math.round(land0 * px * px), Math.round((land0 - cut) * px * px - dropped)] };
+    return copy; }
+  // With loop.trunk the trunk road is the line itself (the gap of a cut is where it runs): the stretches of it within TRUNK_NEAR of the site, inside or out. The
+  //   wool's parcels end at its roads, so beside a site made at a station the trunk road mostly runs along its edge, 40 to 60 m out, rather than through it.
+  var TRUNK_NEAR = 80;
+  function trunkLines(snap, LT) { var R = [], runs = []; (snap.pieces || []).forEach(function (pc) { R.push(pc.outer || []); (pc.holes || []).forEach(function (h) { R.push(h); }); });
+    var out = (snap.pieces || []).map(function (pc) { return pc.outer || []; });
+    function dist(p) { for (var o = 0; o < out.length; o++) if (inRing(p, out[o])) return 0; var d = Infinity; R.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[j], b = r[i], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)), ex = a[0] + t * dx - p[0], ey = a[1] + t * dy - p[1], q = ex * ex + ey * ey; if (q < d) d = q; } }); return Math.sqrt(d); }
+    LT.forEach(function (l) { var P = []; for (var i = 0; i + 1 < l.length; i++) { var a = l[i], b = l[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (var t = 0; t < n; t++) P.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } P.push(l[l.length - 1].slice());
+      var run = [], rd = []; function end() { if (run.length > 1 && line(run).len >= TRUNK_MIN) { var pts = run.filter(function (_, k) { return k % 3 === 0 || k === run.length - 1; }), ds = rd.slice().sort(function (x, y) { return x - y; });
+          runs.push({ pts: pts, width: TRUNK_CUT, grade: 'trunk', id: 'trunk' + runs.length, verge: Math.round(Math.max(0, ds[ds.length >> 1] - TRUNK_CUT / 2)) }); } run = []; rd = []; }   // verge: the strip between the road and the site's edge
+      P.forEach(function (p) { var d = dist(p); if (d <= TRUNK_NEAR) { run.push(p); rd.push(d); } else end(); }); end(); });
+    return runs; }
+  function trunk(snap) { var LT = ((snap.loop && snap.loop.trunk) || []).filter(function (l) { return l && l.length > 1; }); if (LT.length) return trunkLines(snap, LT);
+    var P = (snap.pieces || []).map(function (pc) { var r = pc.outer || [], o = []; for (var i = 0; i < r.length; i++) { var a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (var t = 0; t < n; t++) o.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } return o; }), runs = [];
     var WAT = (snap.water || []).map(function (w) { var r = typeof w[0][0] === 'number' ? w : w[0], x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; r.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }); return { r: r, b: [x0, y0, x1, y1] }; });
     function wet(p) { for (var w = 0; w < WAT.length; w++) { var b = WAT[w].b; if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue; var r = WAT[w].r, c = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) return true; } return false; }
     for (var A = 0; A < P.length; A++) for (var B = A + 1; B < P.length; B++) { var pa = P[A], pb = P[B], n = pa.length, mid = new Array(n), wid = new Float32Array(n), on = new Uint8Array(n), i, j, any = 0;
@@ -243,6 +294,6 @@
       snap = Object.assign({}, snap, { roads: own.concat(tr) }); } structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
     var layers = {}; for (var k in out) if (out[k] && out[k].length) layers[k] = out[k] instanceof Float32Array ? out[k] : new Float32Array(out[k]); return { layers: layers, stats: st }; }
 
-  var API = { build: build, trunk: trunk, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
+  var API = { build: build, trunk: trunk, cutTrunk: cutTrunk, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CSSite = API;
 })(typeof self !== 'undefined' ? self : this);

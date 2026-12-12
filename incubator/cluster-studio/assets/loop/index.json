@@ -2,10 +2,12 @@
  "format": "cluster-studio/loop-sites@1",
  "seed": 1,
  "across": 2400,
+ "reach": 5000,
  "sites": [
   {
    "station": "P1",
    "file": "P1.snapshot.json",
+   "hash": "787ee371e9ba",
    "kind": "primary",
    "parcels_ha": 268.9,
    "origin": [
@@ -18,6 +20,7 @@
   {
    "station": "P2",
    "file": "P2.snapshot.json",
+   "hash": "74aaad351a67",
    "kind": "primary",
    "parcels_ha": 269.1,
    "origin": [
@@ -30,6 +33,7 @@
   {
    "station": "P3",
    "file": "P3.snapshot.json",
+   "hash": "9188c99dd83c",
    "kind": "primary",
    "parcels_ha": 192.6,
    "origin": [
@@ -42,18 +46,20 @@
   {
    "station": "P4",
    "file": "P4.snapshot.json",
+   "hash": "d11d926a59cd",
    "kind": "primary",
-   "parcels_ha": 104.1,
+   "parcels_ha": 175.1,
    "origin": [
-    561450,
-    173130
+    560740,
+    172610
    ],
-   "w": 1821.4,
-   "h": 1531.6
+   "w": 2602.5,
+   "h": 2120.2
   },
   {
    "station": "P5",
    "file": "P5.snapshot.json",
+   "hash": "5f60eeffc894",
    "kind": "primary",
    "parcels_ha": 345.9,
    "origin": [
@@ -66,18 +72,20 @@
   {
    "station": "P6",
    "file": "P6.snapshot.json",
+   "hash": "4369a2f72d78",
    "kind": "primary",
-   "parcels_ha": 254.2,
+   "parcels_ha": 227.4,
    "origin": [
-    472480,
+    472490,
     153160
    ],
-   "w": 2793.3,
+   "w": 2783.3,
    "h": 2410.4
   },
   {
    "station": "A1",
    "file": "A1.snapshot.json",
+   "hash": "ca3541871112",
    "kind": "airport",
    "parcels_ha": 96.8,
    "origin": [
@@ -90,6 +98,7 @@
   {
    "station": "A2",
    "file": "A2.snapshot.json",
+   "hash": "96acc88ed506",
    "kind": "airport",
    "parcels_ha": 85.8,
    "origin": [
@@ -101,12 +110,21 @@
   },
   {
    "station": "A3",
-   "file": null,
-   "error": "no urban parcel within 2400 m of the station"
+   "file": "A3.snapshot.json",
+   "hash": "828492578336",
+   "kind": "airport",
+   "parcels_ha": 223.8,
+   "origin": [
+    508500,
+    221350
+   ],
+   "w": 1989.4,
+   "h": 2257.3
   },
   {
    "station": "S1",
    "file": "S1.snapshot.json",
+   "hash": "8765895e58a4",
    "kind": "secondary",
    "parcels_ha": 225.4,
    "origin": [
@@ -119,6 +137,7 @@
   {
    "station": "S2",
    "file": "S2.snapshot.json",
+   "hash": "4e798168a58a",
    "kind": "secondary",
    "parcels_ha": 133.9,
    "origin": [
@@ -131,6 +150,7 @@
   {
    "station": "S3",
    "file": "S3.snapshot.json",
+   "hash": "586fdf5bd965",
    "kind": "secondary",
    "parcels_ha": 166.6,
    "origin": [
@@ -143,6 +163,7 @@
   {
    "station": "S4",
    "file": "S4.snapshot.json",
+   "hash": "1e9ae7e0479d",
    "kind": "secondary",
    "parcels_ha": 249.8,
    "origin": [
@@ -155,6 +176,7 @@
   {
    "station": "S5",
    "file": "S5.snapshot.json",
+   "hash": "13364221a38e",
    "kind": "secondary",
    "parcels_ha": 299.4,
    "origin": [
@@ -167,6 +189,7 @@
   {
    "station": "S6",
    "file": "S6.snapshot.json",
+   "hash": "deb060e0155e",
    "kind": "secondary",
    "parcels_ha": 284.4,
    "origin": [
@@ -179,6 +202,7 @@
   {
    "station": "S7",
    "file": "S7.snapshot.json",
+   "hash": "d4a5043eb43d",
    "kind": "secondary",
    "parcels_ha": 304.5,
    "origin": [
@@ -191,6 +215,7 @@
   {
    "station": "S8",
    "file": "S8.snapshot.json",
+   "hash": "5e727f3bc8d2",
    "kind": "secondary",
    "parcels_ha": 197.5,
    "origin": [

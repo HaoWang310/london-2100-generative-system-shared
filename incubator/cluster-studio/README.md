@@ -40,6 +40,7 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 另外读 Loop City 第 1 步（`../loop-city-mould-growth/index.html`）的车站，但不直接读那个 1.7 MB 的页面：`node tools/loop-stations.mjs`
 把 17 个车站抽成 `assets/loop-stations.json`，`cluster.test.mjs` 核对两边一致，车站改了要重跑。环线场地由
 `python3 tools/loop-batch.py`（先在仓库根目录 `python3 -m http.server 8777`）按研究线生成：它只操作各 app 的页面，不改它们，也不改交接格式。
+每块场地都是研究线交给张量场的那一整块（一个轮廓），带着毛线的 M 级道路（`loop.trunk`），组团工作室把它们当主干路（`CSSite.cutTrunk`、`CSSite.trunk`，规则表 0c）；`index.json` 里记着每个文件的哈希，环线视图按它存结果。
 
 ## 已知的限制（0.1.0）
 

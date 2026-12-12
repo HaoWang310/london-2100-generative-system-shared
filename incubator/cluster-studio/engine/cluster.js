@@ -206,7 +206,7 @@
   // how far each parcel is from the edge of the trunk road. The road is what engine/site.js finds between the pieces of the site (CSSite.trunk); whoever
   //   builds the base hands it over as B.trunkRuns, so the zoning and the drawing follow one and the same road. null where the site has none.
   function trunkOf(B) { if (B.dTr !== undefined) return B.dTr; var R = (B.trunkRuns || []).filter(function (r) { return r.pts && r.pts.length > 1; }); if (!R.length) return (B.dTr = null);
-    function dist(x, y) { var m = Infinity; for (var r = 0; r < R.length; r++) { var P = R[r].pts, hw = (R[r].width || 12) / 2; for (var i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1e-9))), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) - hw; if (d < m) m = d; } } return m; }
+    function dist(x, y) { var m = Infinity; for (var r = 0; r < R.length; r++) { var P = R[r].pts, hw = (R[r].width || 12) / 2 + (R[r].verge || 0);   /* a verge between the road and the site counts as the road's: the parcel at the site's edge fronts it */ for (var i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1e-9))), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) - hw; if (d < m) m = d; } } return m; }
     return (B.dTr = B.parcels.map(function (u) { if (dist(u.x, u.y) > 600) return Infinity; var m = Infinity; for (var a = 0; a < u.cells.length; a += 3) { var c = u.cells[a], d = dist(B.ox + (c % B.W + 0.5) * G, B.oy + (((c / B.W) | 0) + 0.5) * G); if (d < m) m = d; } return Math.max(0, m); })); }
   // 11 Dec 2026: the pull of the trunk road chosen for the site and the shares on screen. Every tenth from 0 to 1 is tried; the one with the most of the commerce on
   //   the road (within 30 m of it) wins, among those that keep every share within 0.8 points after the parks; a tie goes to the smaller pull. null: no trunk road.
@@ -273,21 +273,30 @@
     URBAN.forEach(function (u) { rgk[u] = cent.map(function (_, c) { var lo = Infinity, hi = -Infinity; byC[c].forEach(function (k) { if (key[u][k] < lo) lo = key[u][k]; if (key[u][k] > hi) hi = key[u][k]; }); return hi - lo + 1; }); });
     // the shares: while a use is over its target, its outermost parcel that fits goes to the use that is most short
     var USES = URBAN.concat('farm'), ar = {};
+    // carried on, the parks change only at their edges (12 Dec 2026): a parcel given to the parks touches one, a parcel taken from them is at the edge, the one
+    //   farthest from the water first, and no change leaves the parks in more pieces than before. Only where nothing can be found that way does a change go as before.
+    function parkPieces() { var seen = new Uint8Array(n), p = 0; for (var s0 = 0; s0 < n; s0++) { if (seen[s0] || z[s0] !== 'public') continue; p++; var st = [s0]; seen[s0] = 1; while (st.length) { var a0 = st.pop(); B.near[a0].forEach(function (b0) { if (!seen[b0] && z[b0] === 'public') { seen[b0] = 1; st.push(b0); } }); } } return p; }
+    function parkOk(ks, us) { var was = ks.map(function (k0) { return z[k0]; }); if (was.indexOf('public') < 0 && us.indexOf('public') < 0) return true; var p0 = parkPieces(); ks.forEach(function (k0, i0) { z[k0] = us[i0]; });
+      var ok = parkPieces() <= p0 && ks.every(function (k0, i0) { if (us[i0] !== 'public' || was[i0] === 'public') return true; var t0 = false; B.near[k0].forEach(function (b0) { if (z[b0] === 'public' && ks.indexOf(b0) < 0) t0 = true; }); return t0; });
+      ks.forEach(function (k0, i0) { z[k0] = was[i0]; }); return ok; }
     function level() { USES.forEach(function (u) { ar[u] = 0; }); for (k = 0; k < n; k++) ar[z[k]] += U[k].a;
       for (var t = 0; t < 400; t++) { var o = null, sU = null, od = -1, sd = 1; USES.forEach(function (u) { var d = ar[u] / tot - sh[u]; if (d > od) { od = d; o = u; } if (d < sd) { sd = d; sU = u; } }); if (od < TOL && -sd < TOL) break;
-        var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim || sole(k) || (LOCK && LOCK[k])) continue;
-          var s = sU === 'farm' ? dC[k] + same(k, 'farm') * 40 : o === 'farm' ? -dC[k] - same(k, 'farm') * 40 : same(k, sU) * 10 - same(k, o) * 3 - (sU === 'housing' ? 0 : key[sU][k] / rgk[sU][own[k]]); if (s > ps) { ps = s; pick = k; } }
+        var lim = Math.min(od, -sd) * 1.6 * tot + 1e-4 * tot, pick = -1, ps = -Infinity, cand = []; for (k = 0; k < n; k++) { if (z[k] !== o || U[k].a > lim || sole(k) || (LOCK && LOCK[k])) continue;
+          var s = sU === 'farm' ? dC[k] + same(k, 'farm') * 40 : o === 'farm' ? -dC[k] - same(k, 'farm') * 40 : same(k, sU) * 10 - same(k, o) * 3 - (sU === 'housing' ? 0 : key[sU][k] / rgk[sU][own[k]]);
+          if (carried && o === 'public') s += 4 * key.public[k] / rgk.public[own[k]]; cand.push([s, k]); if (s > ps) { ps = s; pick = k; } }
+        if (carried && (o === 'public' || sU === 'public')) { cand.sort(function (x, y) { return y[0] - x[0] || x[1] - y[1]; }); for (var ci = 0; ci < cand.length; ci++) if (parkOk([cand[ci][1]], [sU])) { pick = cand[ci][1]; break; } }
         if (pick >= 0) { ar[o] -= U[pick].a; ar[sU] += U[pick].a; z[pick] = sU; continue; }
         // no parcel small enough: a parcel of the use that is over changes places with a smaller one of a use that is short
-        var bi = -1, bj = -1, bs2 = -Infinity; for (var i = 0; i < n; i++) { if (z[i] !== o || sole(i)) continue; for (var j = 0; j < n; j++) { var b = z[j]; if (b === o || sole(j) || ar[b] / tot - sh[b] > -0.001) continue; var dA = U[i].a - U[j].a, room = Math.min(od, sh[b] - ar[b] / tot) * 1.6 * tot; if (dA <= 0.0005 * tot || dA > room) continue;
-            var adj = nb[i].indexOf(j) >= 0 ? 1 : 0, sc2 = same(i, b) + same(j, o) - 2 * adj - same(i, o) - same(j, b) + dA / room; if (sc2 > bs2) { bs2 = sc2; bi = i; bj = j; } } }
+        var bi = -1, bj = -1, bs2 = -Infinity, sw = []; for (var i = 0; i < n; i++) { if (z[i] !== o || sole(i)) continue; for (var j = 0; j < n; j++) { var b = z[j]; if (b === o || sole(j) || ar[b] / tot - sh[b] > -0.001) continue; var dA = U[i].a - U[j].a, room = Math.min(od, sh[b] - ar[b] / tot) * 1.6 * tot; if (dA <= 0.0005 * tot || dA > room) continue;
+            var adj = nb[i].indexOf(j) >= 0 ? 1 : 0, sc2 = same(i, b) + same(j, o) - 2 * adj - same(i, o) - same(j, b) + dA / room; if (carried && (o === 'public' || b === 'public')) sw.push([sc2, i, j]); if (sc2 > bs2) { bs2 = sc2; bi = i; bj = j; } } }
+        if (sw.length) { sw.sort(function (x, y) { return y[0] - x[0] || x[1] - y[1] || x[2] - y[2]; }); for (var si = 0; si < sw.length; si++) if (parkOk([sw[si][1], sw[si][2]], [z[sw[si][2]], o])) { bi = sw[si][1]; bj = sw[si][2]; break; } }
         if (bi < 0) break; var d2 = U[bi].a - U[bj].a, ub = z[bj]; ar[o] -= d2; ar[ub] += d2; z[bi] = ub; z[bj] = o; } }
     // strays: a parcel with no neighbour of its own kind changes places with a parcel of like size (within 40%) at the edge of a kind beside it, where that parcel
     //   then sits beside its own. Farmland shut in by the city and a city parcel alone in the fields always do; of the city parcels alone among other uses,
     //   the smallest first, the share that clump gives. Areas hardly change, so the shares hold.
     function strays() { var o = []; for (var a = 0; a < n; a++) if (nb[a].length && z[a] !== 'farm' && same(a, z[a]) === 0 && same(a, 'farm') < nb[a].length && !sole(a)) o.push(a); return o.sort(function (a, b) { return U[a].a - U[b].a || a - b; }); }
     function rejoin(i) { var a = z[i], best = -1, bg = 0.99; if (sole(i)) return false; for (var j = 0; j < n; j++) { var b = z[j]; if (b === a || sole(j) || Math.abs(U[i].a - U[j].a) > 0.4 * Math.max(U[i].a, U[j].a)) continue; var adj = nb[i].indexOf(j) >= 0 ? 1 : 0;
-        var gi = same(i, b) - adj, gj = same(j, a) - adj, lose = same(j, b), dA = U[i].a - U[j].a; if (gi < 1 || gj < 1 || lose > 2) continue;
+        var gi = same(i, b) - adj, gj = same(j, a) - adj, lose = same(j, b), dA = U[i].a - U[j].a; if (gi < 1 || gj < 1 || lose > 2) continue; if (carried && (a === 'public' || b === 'public') && !parkOk([i, j], [b, a])) continue;
         if (Math.abs((ar[a] - dA) / tot - sh[a]) > Math.max(TOL, Math.abs(ar[a] / tot - sh[a])) || Math.abs((ar[b] + dA) / tot - sh[b]) > Math.max(TOL, Math.abs(ar[b] / tot - sh[b]))) continue; var g = gi + gj - lose - Math.abs(U[i].a - U[j].a) / Math.max(U[i].a, U[j].a) + (own[i] === own[j] ? 0.5 : 0); if (g > bg) { bg = g; best = j; } }
       if (best < 0) return false; var d = U[i].a - U[best].a; ar[a] -= d; ar[z[best]] += d; z[i] = z[best]; z[best] = a; return true; }
     function edge() { for (var t = 0; t < 4; t++) { var m = 0; for (var i = 0; i < n; i++) { var N = nb[i].length, f = same(i, 'farm'); if (N && ((z[i] === 'farm' && f === 0) || (z[i] !== 'farm' && f === N)) && rejoin(i)) m++; } if (!m) break; } }
@@ -482,6 +491,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.2.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.2.1', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

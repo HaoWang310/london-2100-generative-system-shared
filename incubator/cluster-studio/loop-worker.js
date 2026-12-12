@@ -2,11 +2,11 @@
    engine grows the structure, Cluster Studio's engine cuts the parcels and sets the uses and the parks, as the zoning page
    does with its defaults (the trunk road's pull on auto, the shares of the site's station unless the loop view was given
    others). What goes back is a summary and one dot a parcel, not the model: the view only draws plans. */
-importScripts('../structure-studio/engine/structure.js', 'engine/cluster.js', 'engine/site.js');
+importScripts('../structure-studio/engine/structure.js', 'engine/cluster.js?v=19', 'engine/site.js?v=6');
 self.onmessage = function (e) {
   var d = e.data, t0 = Date.now();
   try {
-    var snap = d.snap, SS = self.SS, CS = self.CS, CSSite = self.CSSite, P = Object.assign({}, d.P0, snap.structureParams || {}, d.extra || {});
+    var snap = self.CSSite.cutTrunk(d.snap), SS = self.SS, CS = self.CS, CSSite = self.CSSite, P = Object.assign({}, d.P0, snap.structureParams || {}, d.extra || {});
     var F = SS.buildStructure(SS.prepareSite(snap), P, new Set()), B = CS.base(snap, F); B.trunkRuns = CSSite.trunk(snap);
     var place = CS.loopPlace(snap, d.stations, B.landA), Zin = { share: place.share || CS.DEFAULTS.zone.share };
     var ta = CS.trunkAuto(B, Zin); if (ta) Zin.trunk = ta.trunk;
