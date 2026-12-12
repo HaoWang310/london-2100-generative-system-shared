@@ -45,6 +45,7 @@ const TXT = {
   needParcels: { zh: '先走到第 17 步，点选至少一个城市地块。', en: 'Go to step 17 first and click at least one urban parcel.' },
   tooBig: { zh: '选的地块跨 {km} km，张量场最多 3.6 km：少选几块再试。', en: 'The parcels are {km} km across; Tensor Studio takes up to 3.6 km. Take fewer and try again.' },
   tooSmall: { zh: '选的地块只有 {ha} ha，张量场至少要 2 ha：多选几块再试。', en: 'The parcels are {ha} ha; Tensor Studio needs at least 2 ha. Take more and try again.' },
+  onePiece: { zh: '选的地块拼成 {k} 块，只有最大的一块（{ha} ha）交给张量场，另外 {left} ha 到不了下一步。要全部带上，就选连在一起的地块。', en: 'The parcels make {k} pieces: only the largest ({ha} ha) goes to Tensor Studio, and {left} ha is left behind. To take them all, choose parcels that join.' },
   gotParcels: { zh: '收到 {n} 个地块（{ha} ha），正在交给张量场…', en: '{n} parcel(s) ({ha} ha) taken; handing them to Tensor Studio…' },
   needNet: { zh: '张量场还没长出街道：在 03 里运行到街道长完，再点「下一步」。', en: 'Tensor Studio has no streets yet: run 03 until they are grown, then press Next.' },
   gotNet: { zh: '收到 {n} 条街道，正在交给结构工作室…', en: '{n} streets taken; handing them to Structure Studio…' },
@@ -209,7 +210,8 @@ export function createLine(root, { items: loadItems, onBack } = {}) {
       if (size.area < size.minArea) { toast(tx('tooSmall', { ha: (size.area / 1e4).toFixed(1) }), 6000); return; }
       S.parcels = pkg; S.done[2] = true; S.net = null; S.netGiven = null; S.done[3] = S.done[4] = false;
       drop(3); drop(4);
-      toast(tx('gotParcels', { n: pkg.parcels.length, ha: (size.area / 1e4).toFixed(1) }));
+      if (size.pieces > 1) toast(tx('onePiece', { k: size.pieces, ha: (size.area / 1e4).toFixed(1), left: (size.left / 1e4).toFixed(1) }), 9000);
+      else toast(tx('gotParcels', { n: pkg.parcels.length, ha: (size.area / 1e4).toFixed(1) }));
       go(3);
       return;
     }
