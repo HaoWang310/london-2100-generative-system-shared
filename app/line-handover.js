@@ -29,11 +29,13 @@ const ll = p => p.map(q => { const v = bngToWGS84(q[0], q[1]); return [+v[0].toF
 export function isCellPackage(pkg) { return !!pkg && pkg.format === 'loop-city-cell-package'; }
 export function isParcelPackage(pkg) { return !!pkg && pkg.type === 'loop-city-parcel-package' && Array.isArray(pkg.parcels); }
 
-/** The size Tensor Studio will check: across (m) and area (m²) of the ring it is sent, and whether it fits. */
+/** The size Tensor Studio will check: across (m) and area (m²) of the ring it is sent, and whether it fits; how many pieces the parcels make and the area (m²) of those not sent. */
 export function siteSize(pkg) {
   const ring = (pkg.site?.rings?.[0]) || pkg.parcels?.[0]?.outline || [];
   const b = boxOf(ring), across = Math.max(b[2] - b[0], b[3] - b[1]), area = areaOf(ring);
-  return { across, area, fits: across <= MAX_SIDE_M && area >= MIN_AREA_M2, maxAcross: MAX_SIDE_M, minArea: MIN_AREA_M2 };
+  // the parcels taken may make several pieces (the wool's siteRings, largest first): only the first goes on, the rest is left behind
+  const rings = pkg.site?.rings || [], pieces = Math.max(1, rings.length), left = rings.slice(1).reduce((s, r) => s + areaOf(r), 0);
+  return { across, area, fits: across <= MAX_SIDE_M && area >= MIN_AREA_M2, maxAcross: MAX_SIDE_M, minArea: MIN_AREA_M2, pieces, left };
 }
 
 /** The wool's parcel package → what Tensor Studio reads as window.__TENSOR_SITE_INPUT__ (without its callbacks). */

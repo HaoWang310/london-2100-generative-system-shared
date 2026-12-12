@@ -78,3 +78,14 @@ test('03 → 04: Structure Studio still takes a network from a Tensor Studio win
   const ts = read('incubator/tensor-studio/app.js');
   assert.match(ts, /window\.__ts6 = \{ roadNet: \(\) =>/);
 });
+
+test('02 → 03: parcels that make several pieces: only the largest goes on, and the line says how much is left behind', () => {
+  const r0 = PKG.site.rings[0], shift = r => r.map(([x, y]) => [x + 5000, y]), two = { ...PKG, site: { ...PKG.site, rings: [r0, shift(r0)] } };
+  const one = siteSize(PKG), s2 = siteSize(two);
+  assert.equal(one.pieces, PKG.site.rings.length); if (one.pieces === 1) assert.equal(one.left, 0);
+  assert.equal(s2.pieces, 2); assert.ok(Math.abs(s2.left - one.area) < 1, 'the piece not sent'); assert.equal(s2.area, one.area, 'what is checked is still the first ring');
+  assert.deepEqual(tensorSiteInput(two).ring, tensorSiteInput(PKG).ring, 'Tensor Studio is sent the first ring, as before');
+  const line = read('app/line.js');
+  assert.match(line, /if \(size\.pieces > 1\) toast\(tx\('onePiece'/, 'the line warns, then hands the first piece on as before');
+  assert.match(line, /onePiece: \{ zh: '[^']*\{k\}[^']*\{ha\}[^']*\{left\}[^']*', en: '[^']*\{k\}[^']*\{ha\}[^']*\{left\}/);
+});
