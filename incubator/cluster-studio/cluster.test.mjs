@@ -324,3 +324,25 @@ test('Park sizes as the London Plan grades them: pocket < 0.4 ha, small 0.4–2,
   assert.ok(K0.pocket === 4000 && K0.neigh === 20000 && K0.district === 200000 && K0.pocketMax === 4000, 'the thresholds');
   const { K } = run('station-p2'); assert.equal(K.park.pocket + K.park.neigh + K.park.regional + K.park.district, K.park.n, 'every park is in one grade');
   assert.ok(/区级 ≥ 20 · 地方 2–20 · 小型 0.4–2 · 口袋 < 0.4 ha/.test(read('cluster-studio/index.html')), 'the panel names them'); });
+
+test('The street edge: parcels end at the footway’s outer edge, with the street and not in steps of the grid; footway, corners and verges drawn, no share changed', () => {
+  const { B, Z, K } = run('station-p2'), snap = JSON.parse(read('structure-studio/assets/station-p2.snapshot.json')), FW = CS.DEFAULTS.street.footway;
+  assert.ok(FW === 1.5 && CS.DEFAULTS.street.corner === 4, 'a footway of 1.5 m (the strip the parcels were always cut back by), corners of about 4 m');
+  // the edge field is the exact distance from the carriageway along a straight stretch
+  { const r = snap.roads.find(q => q.pts.length > 12 && q.grade === 'main'), a = r.pts[6], b = r.pts[7], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    for (const off of [1, 3, 5]) { const x = (a[0] + b[0]) / 2 + nx * (r.width / 2 + off), y = (a[1] + b[1]) / 2 + ny * (r.width / 2 + off), i = Math.floor((x - B.ox) / B.G), j = Math.floor((y - B.oy) / B.G), cx = B.ox + (i + 0.5) * B.G, cy = B.oy + (j + 0.5) * B.G;
+      let d = Infinity; for (let s = 0; s + 1 < r.pts.length; s++) { const p = r.pts[s], q = r.pts[s + 1], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.max(0, Math.min(1, ((cx - p[0]) * dx + (cy - p[1]) * dy) / (dx * dx + dy * dy))); d = Math.min(d, Math.hypot(p[0] + t * dx - cx, p[1] + t * dy - cy)); }
+      assert.ok(Math.abs(B.edge[j * B.W + i] - (d - r.width / 2)) < 0.3, 'B.edge ' + B.edge[j * B.W + i].toFixed(2) + ' for ' + (d - r.width / 2).toFixed(2)); } }
+  // the drawn parcel edge beside the streets, read from each parcel's field as the page draws it
+  const g = CS.ground(B, K.z), owner = new Int32Array(B.W * B.H).fill(-1); B.parcels.forEach((u, k) => u.cells.forEach(c => { owner[c] = k; }));
+  const samp = (S, x, y) => { const u = (x - S.x0) / B.G, v = (y - S.y0) / B.G, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= S.w - 1 || j >= S.h - 1) return -50; const a = u - i, c = v - j, k = j * S.w + i; return (S.f[k] * (1 - a) + S.f[k + 1] * a) * (1 - c) + (S.f[k + S.w] * (1 - a) + S.f[k + S.w + 1] * a) * c; };
+  let n = 0, near = 0;
+  snap.roads.forEach((r, ri) => { if (ri % 2) return; const w = r.width || 6.5, line = w / 2 + FW;
+    for (let s = 0; s + 1 < r.pts.length; s++) { const a = r.pts[s], b = r.pts[s + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue; const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L;
+      for (let t = 0; t < L; t += 2) for (const sd of [1, -1]) { const x = a[0] + tx * t, y = a[1] + ty * t, nx = -ty * sd, ny = tx * sd, X = x + nx * (line + 3), Y = y + ny * (line + 3), i = Math.floor((X - B.ox) / B.G), j = Math.floor((Y - B.oy) / B.G);
+        if (i < 0 || j < 0 || i >= B.W || j >= B.H || owner[j * B.W + i] < 0) continue; const S = B.sd[B.parcels[owner[j * B.W + i]].id]; let e = null;
+        for (let q = w / 2; q < line + 6; q += 0.1) if (samp(S, x + nx * q, y + ny * q) >= 0) { e = q; break; } if (e === null || Math.abs(e - line) > 2.5) continue; n++; if (Math.abs(e - line) <= 0.25) near++; } } });
+  assert.ok(n > 3000 && near / n >= 0.8, 'the drawn edge within 0.25 m of the footway’s outer edge: ' + (near / n).toFixed(2) + ' of ' + n + ' samples (12 Dec 2026: 0.57 before, steps of the 2 m grid smoothed into waves)');
+  assert.ok(g.g_footway && g.g_footway.length && g.g_asphalt && g.g_asphalt.length && g.g_verge && g.g_verge.length, 'the footway, the corners of the carriageway and the verges are drawn');
+  for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(K.shares[u] - CS.parks(B, Z).shares[u]) < 1e-12, 'drawing the street edge changes no share: ' + u);
+  const page = read('cluster-studio/index.html'); assert.ok(/const STREET = \{ footway: '#B4B6B2', asphalt: '#1E1F22', verge: '#3E6234' \}/.test(page) && /if \(STREET\[use\]\) \{ col = STREET\[use\]; on = on && SHOW\.road !== false; \}/.test(page), 'the page colours them and shows them with the streets'); });
