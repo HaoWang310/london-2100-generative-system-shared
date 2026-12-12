@@ -18,7 +18,10 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 | `engine/climate.js` | 日照和风的读图（3 月 21 日的日照小时数，西南风下的迎风程度）。只读分区和体量的结果，不改它们。 |
 | `build.test.mjs` | 建筑形体的规则检查。 |
 | `cluster.test.mjs` | 内置场地上的规则检查，以及页面从结构工作室读了什么。 |
-| `docs/RULES.md` | 规则表（定稿的和待定的）。 |
+| `docs/RULES.md` | 规则表（定稿的和待定的），按执行顺序；门槛、环线和改动记录在附录。 |
+| `loop.html`、`loop-worker.js` | 环线视图（2026-12-12）：环线 17 个车站旁的场地放在一张平面上，在后台线程里逐块分区，合计用地。 |
+| `assets/loop-stations.json` | Loop City 的 17 个车站（`tools/loop-stations.mjs` 从 Loop City 第 1 步抽出）。 |
+| `assets/loop/` | `tools/loop-batch.py` 按研究线生成的环线场地快照和 `index.json`（各 app 的默认参数，不是设计过的场地）。 |
 
 ## 它从结构工作室读什么（只读）
 
@@ -33,6 +36,10 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
   其余在 IndexedDB `structureStudio`（`inputs` / `snaps`，按 `id`）。
 
 这些名字改了，这里要一起改；`cluster.test.mjs` 的第一条测试会先报出来。别的 app 都没有改动。
+
+另外读 Loop City 第 1 步（`../loop-city-mould-growth/index.html`）的车站，但不直接读那个 1.7 MB 的页面：`node tools/loop-stations.mjs`
+把 17 个车站抽成 `assets/loop-stations.json`，`cluster.test.mjs` 核对两边一致，车站改了要重跑。环线场地由
+`python3 tools/loop-batch.py`（先在仓库根目录 `python3 -m http.server 8777`）按研究线生成：它只操作各 app 的页面，不改它们，也不改交接格式。
 
 ## 已知的限制（0.1.0）
 
