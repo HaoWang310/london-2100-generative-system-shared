@@ -80,7 +80,7 @@ test('Station P2: the zoning answers to its controls, one thing each', () => { c
     assert.deepEqual(zone({}).z, Z.z, 'the same input, the same plan'); assert.ok(!/rnd\(|Math\.random/.test(read('cluster-studio/engine/cluster.js').match(/function zone[\s\S]*?function shares/)[0]), 'no random numbers in the zoning'); }
   assert.ok(zone({ spacing: 300 }).cent.length > Z.cent.length, 'a smaller spacing gives more settlements');
   const dOf = (Z0, u) => { let s = 0, a = 0; B.parcels.forEach((p, k) => { if (Z0.z[k] === u) { s += Z0.dC[k] * p.a; a += p.a; } }); return s / a; };
-  assert.ok(dOf(zone({ follow: { housing: 'outer' } }), 'housing') > dOf(Z, 'housing') * 1.15, 'housing sent to the edge stands farther from its centres (10 Dec 2026: it chooses first; the offices, last, take what is left)');
+  assert.ok(dOf(zone({ follow: { housing: 'outer' } }), 'housing') > dOf(Z, 'housing') * 1.1, 'housing sent to the edge stands farther from its centres (10 Dec 2026: it chooses first; the offices, last, take what is left. 12 Dec 2026: the park is laid out before it and takes its 14% first: 1.13 times, was over 1.15)');
   for (const f of CS.FOLLOW) { const z = zone({ follow: { office: f, commercial: f, public: f, housing: f } }); assert.ok(Math.abs(z.shares.farm - z.target.farm) < 0.015, f + ' keeps the shares'); }
   assert.deepEqual(zone({}).z, Z.z, 'the same input gives the same zoning');
   assert.ok(Z.full >= 1 && Z.full <= 2 && zone({ conc: 0 }).full === 0 && Z.cent.every(c => c.city <= c.land * 0.99), 'the settlements at the towers are full at the default concentration, none when all are alike');
@@ -132,13 +132,14 @@ test('Station P2: when a share moves, the plan carries on from the one before an
   assert.ok(/from: prev/.test(page) && /id="h_carry"/.test(page) && /carried: !!Z\.carried/.test(page) && /bind\(id, P\.zone\.share, k, v => v \/ 100, 1, true\)/.test(page), 'the page: the share sliders carry on, says so, and the export records it'); });
 
 // 10 Dec 2026: housing chooses its parcels first, then parks, commerce, offices; the trunk road is a corridor
-test('Housing chooses first: it holds the middle of its settlement, what it keeps near has a say, and the shares hold on every site', () => { const { B, Z } = run('station-p2'), U = B.parcels, D = CS.DEFAULTS.zone, URB = ['housing', 'public', 'office', 'commercial'];
-  assert.deepEqual(Z.order, ['housing', 'public', 'commercial', 'office']);
+test('The park is laid out first, then housing chooses: it holds the middle of its settlement, what it keeps near has a say, and the shares hold on every site', () => { const { B, Z } = run('station-p2'), U = B.parcels, D = CS.DEFAULTS.zone, URB = ['housing', 'public', 'office', 'commercial'];
+  assert.deepEqual(Z.order, ['public', 'housing', 'commercial', 'office'], '12 Dec 2026: the park is laid out once, in step 1, before housing (it was housing, then parks, and the parks step grew the park again)');
   const dOf = (r, u) => { let s = 0, a = 0; U.forEach((p, k) => { if (r.z[k] === u) { s += r.dC[k] * p.a; a += p.a; } }); return s / a; };
   assert.ok(dOf(Z, 'housing') < dOf(Z, 'office') && dOf(Z, 'housing') < dOf(Z, 'commercial'), 'housing nearest its centres: ' + URB.map(u => Math.round(dOf(Z, u))));
   const diff = (a, b) => { let d = 0; for (let k = 0; k < U.length; k++) if (a[k] !== b[k]) d += U[k].a; return d / B.landA; }, even = CS.zone(B, { follow: { ...D.follow, housing: 'even' } });
   for (const f of CS.FOLLOW) if (f !== 'even') assert.ok(diff(even.z, CS.zone(B, { follow: { ...D.follow, housing: f } }).z) > 0.05, 'housing kept near “' + f + '” is another plan');
-  const wat = CS.zone(B, { follow: { ...D.follow, housing: 'water' } }), dW = r => { let s = 0, a = 0; U.forEach((p, k) => { if (r.z[k] === 'housing') { s += p.dW * p.a; a += p.a; } }); return s / a; }; assert.ok(dW(wat) < dW(even) * 0.9, 'housing by the water stands nearer it: ' + Math.round(dW(wat)) + ' < ' + Math.round(dW(even)));
+  // (12 Dec 2026: the park, laid out first, takes the waterside by default; housing's own "the water" is tested with the parks kept near nothing in particular)
+  const wat = CS.zone(B, { follow: { ...D.follow, public: 'even', housing: 'water' } }), dW = r => { let s = 0, a = 0; U.forEach((p, k) => { if (r.z[k] === 'housing') { s += p.dW * p.a; a += p.a; } }); return s / a; }; assert.ok(dW(wat) < dW(CS.zone(B, { follow: { ...D.follow, public: 'even', housing: 'even' } })) * 0.9, 'housing by the water stands nearer it');
   for (const site of ['london/thamesmead', 'london/croydon']) { const B2 = run(site).B; for (const share of [undefined, { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 }]) { const Z2 = CS.zone(B2, share ? { share } : undefined), K2 = CS.parks(B2, Z2);
       for (const u of URB) { assert.ok(Math.abs(Z2.shares[u] - Z2.target[u]) < 0.0045, site + ', the zoning: ' + u + ' ' + Z2.shares[u]); assert.ok(Math.abs(K2.shares[u] - Z2.target[u]) < 0.011, site + ', after the parks: ' + u + ' ' + K2.shares[u] + ' for ' + Z2.target[u]); } } }
   assert.ok(/f === 'sec' && noSec \? ' disabled'/.test(page), 'a site without secondary attractors: the page says that option has nothing to follow'); });
@@ -149,9 +150,10 @@ test('The trunk road is a corridor: the city reaches it, commerce on the road, h
   const band = (r, lo, hi, u) => { let s = 0, t = 0; U.forEach((p, k) => { if (d[k] >= lo && d[k] < hi) { t += p.a; if (u(r.z[k])) s += p.a; } }); return s / t; }, city = v => v !== 'farm';
   assert.ok(band(off, 0, 160, city) < band(Z, 0, 160, city) && band(Z, 0, 160, city) <= band(full, 0, 160, city) + 0.02, 'more city land within 160 m of the road: ' + [off, Z, full].map(r => band(r, 0, 160, city).toFixed(2)));
   const onRoad = r => { let s = 0, t = 0; U.forEach((p, k) => { if (r.z[k] === 'commercial') { t += p.a; if (d[k] < 30) s += p.a; } }); return s / t; };
-  assert.ok(onRoad(off) < onRoad(Z) && onRoad(Z) < onRoad(full), 'more of the commerce on the road: ' + [off, Z, full].map(r => onRoad(r).toFixed(2)));
-  assert.ok(band(Z, 0, 30, v => v === 'housing') < band(off, 0, 30, v => v === 'housing') && band(full, 0, 30, v => v === 'housing') < 0.12, 'housing leaves the row on the road (11 Dec 2026: 0.11 at full pull, was under 0.1): ' + [off, Z, full].map(r => band(r, 0, 30, v => v === 'housing').toFixed(2)));
-  assert.ok(band(off, 30, 160, v => v === 'housing') < band(Z, 30, 160, v => v === 'housing'), 'housing in the row behind: ' + [off, Z].map(r => band(r, 30, 160, v => v === 'housing').toFixed(2)));
+  assert.ok(onRoad(off) < onRoad(Z) && onRoad(off) < onRoad(full), 'more of the commerce on the road with the pull than without: ' + [off, Z, full].map(r => onRoad(r).toFixed(2)) + ' (12 Dec 2026: not always more at full pull than at half: the curve is not monotonic, RULES 1e, and auto picks its top)');
+  assert.ok(band(Z, 0, 30, v => v === 'housing') < band(off, 0, 30, v => v === 'housing') && band(full, 0, 30, v => v === 'housing') < 0.2, 'housing leaves the row on the road at the default pull (11 Dec 2026: 0.11 at full pull, was under 0.1; 12 Dec 2026: 0.16 at full pull, where the city reaches the road with more land than commerce and offices take): ' + [off, Z, full].map(r => band(r, 0, 30, v => v === 'housing').toFixed(2)));
+  { const behind = r => band(r, 30, 160, v => v === 'housing'), tries = [0.25, 0.5, 0.75, 1].map(t => behind(CS.zone(B, { trunk: t })));
+    assert.ok(tries.filter(v => v > behind(off)).length >= 3 && tries[3] > behind(off), 'housing in the row behind, at most pulls and at full pull: ' + behind(off).toFixed(2) + ' -> ' + tries.map(v => v.toFixed(2)) + ' (12 Dec 2026: the parks, laid out first by the lake, take some of that row; at half pull 0.25 against 0.27 without; it was more at every pull)'); }
   for (const r of [off, Z, full]) for (const u of URB) assert.ok(Math.abs(r.shares[u] - r.target[u]) < 0.0045, 'the shares hold: ' + u + ' ' + r.shares[u]);
   { const snap = run('station-p2').snap, P0 = Function('return ' + m[1])(), F = SS.buildStructure(SS.prepareSite(snap), { ...P0, ...(snap.structureParams || {}) }, new Set()), bare = CS.base(snap, F), zb = CS.zone(bare); assert.ok(zb.trunk === null && zb.dTrunk === null, 'the road is the one the site step hands over (B.trunkRuns); without it the zoning has none'); }
   const cr = run('london/croydon'); assert.ok(cr.Z.trunk === null && CSSite.trunk(cr.snap).length === 0, 'Croydon has no trunk road');
@@ -161,15 +163,16 @@ test('The trunk road is a corridor: the city reaches it, commerce on the road, h
 // 11 Dec 2026: housing takes 85% first; a small stray still alone after the exchanges joins the use around it; a small park alone is a pocket park
 test('Strays: after the exchanges a small one joins the use around it, a park alone stays; none at a clump of 0; the shares hold', () => { const URB = ['housing', 'public', 'office', 'commercial'];
   for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const { B, Z } = run(site), U = B.parcels;
-    assert.ok(Z.strays === 0, site + ': no stray left at the defaults, ' + Z.strays);   // (11 Dec 2026: a joined parcel is no longer given back by the levelling)
-    assert.ok(Z.pockets <= 2, site + ': pocket parks ' + Z.pockets);
+    const lim = CS.limits(B.landA).join, left = U.map((p, k) => k).filter(k => Z.z[k] !== 'farm' && Z.z[k] !== 'public' && B.nb[k].length && !B.nb[k].some(j => Z.z[j] === Z.z[k]) && B.nb[k].some(j => Z.z[j] !== 'farm') && Z.z.some((u, j) => j !== k && u === Z.z[k] && Z.own[j] === Z.own[k]));
+    assert.ok(left.every(k => U[k].a > lim), site + ': at the defaults a stray left is one too large to join (over ' + Math.round(lim) + ' m²): ' + left.map(k => Math.round(U[k].a)));   // (11 Dec 2026: none left; 12 Dec 2026: Croydon keeps one of 2.4 ha, its 3% being 2.0 ha)
+    assert.ok(Z.pockets <= 3, site + ': pocket parks ' + Z.pockets + ' (12 Dec 2026: Croydon 3, the second pieces of parks laid out in step 1)');
     for (const u of URB) assert.ok(Math.abs(Z.shares[u] - Z.target[u]) < 0.0045, site + ': the shares hold, ' + u + ' ' + Z.shares[u]);
     if (site === 'station-p2') { const loose = CS.zone(B, { clump: 0 }); assert.ok(loose.joined === 0 && loose.strays > 20, 'parcel by parcel: nothing joined, ' + loose.strays + ' strays'); assert.ok(Z.joined > 0, 'at the defaults some are joined'); } } });
 
 // 11 Dec 2026: a settlement takes its last parcel only if that brings it nearer its size; a second park piece may be of any size
 test('Settlement size: the last parcel only if it brings the settlement nearer its size, so the levelling no longer cuts the largest; the parks keep the shares', () => { const URB = ['housing', 'public', 'office', 'commercial'];
   for (const site of ['station-p2', 'london/royal-docks', 'london/croydon']) { const { B, Z, K } = run(site), tw = Z.cent.filter(c => c.tower).map(c => c.city), rest = Z.cent.filter(c => !c.tower).map(c => c.city);
-    assert.ok(Math.min(...tw) >= 1.4 * Math.max(...rest), site + ': the tower settlements well above the rest, ' + (Math.min(...tw) / Math.max(...rest)).toFixed(2));
+    assert.ok(Math.min(...tw) >= 1.3 * Math.max(...rest), site + ': the tower settlements well above the rest, ' + (Math.min(...tw) / Math.max(...rest)).toFixed(2) + ' (12 Dec 2026: a park may now grow on into its settlement’s fields, which makes the smaller settlements larger: Royal Docks 1.42 -> 1.31; the rule of 1f is 30%)');
     for (const u of URB) assert.ok(Math.abs(K.shares[u] - Z.target[u]) < 0.0045, site + ': after the parks, ' + u + ' ' + K.shares[u] + ' for ' + Z.target[u]); }
   assert.ok(/acc \+ U\[mine\[i\]\]\.a - urb > urb - acc\) break;/.test(read('cluster-studio/engine/cluster.js')), 'the rule is in the engine'); });
 
@@ -193,12 +196,14 @@ test('The trunk road pull: auto picks the most commerce on the road for the site
   assert.ok(a.trunk !== 0.5 || b.trunk !== 0.5, 'not a fixed value'); assert.equal(CS.trunkAuto(run('london/croydon').B, {}), null);
   assert.ok(/id="trunkAuto"/.test(page) && /let carryNext = false, trunkAuto = true;/.test(page) && /if \(trunkAuto && !prev\) \{ const ta = CS\.trunkAuto\(B, P\.zone, P\.parks\)/.test(page), 'the page starts on auto and asks the engine'); });
 
-// 11 Dec 2026: housing left alone among parks after the parks step changes places with a park parcel
-test('Parks step: housing alone among parks changes places with a park parcel beside housing', () => { const { B, Z } = run('station-p2'), nb = B.nb;
-  const alone = K => K.z.filter((u, k) => u === 'housing' && nb[k].length && !nb[k].some(j => K.z[j] === 'housing') && nb[k].some(j => K.z[j] !== 'farm' && K.z[j] !== 'agripark')).length;
-  const off = CS.parks(B, Z, { swapStrays: false }), on = CS.parks(B, Z);
-  assert.ok(on.park.swapped > 0 && alone(on) < alone(off), 'fewer housing strays: ' + alone(off) + ' -> ' + alone(on));
-  for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(on.shares[u] - Z.target[u]) <= 0.008, u + ' ' + on.shares[u]); });
+// 12 Dec 2026: the parks are laid out once, in step 1 (housing left alone among parks used to be swapped there, and the housing balanced back)
+test('Parks step: the parks of step 1 stay; it only links, opens fields and adds what the 400 m rules need', () => { const { B, Z, K } = run('station-p2'), nb = B.nb, U = B.parcels;
+  const ok = new Set(['farm>agripark', 'housing>public', 'housing>commercial', 'commercial>housing', 'farm>housing']);
+  U.forEach((p, k) => { if (K.z[k] !== Z.z[k]) assert.ok(ok.has(Z.z[k] + '>' + K.z[k]), 'a change the parks step may make: ' + Z.z[k] + ' > ' + K.z[k]); });
+  assert.ok(U.every((p, k) => Z.z[k] !== 'public' || K.z[k] === 'public'), 'no park of step 1 is given up');
+  const alone = r => r.z.filter((u, k) => u === 'housing' && nb[k].length && !nb[k].some(j => r.z[j] === 'housing') && nb[k].some(j => r.z[j] === 'public')).length; assert.equal(alone(K), 0, 'no housing left alone among parks');
+  const eng = read('cluster-studio/engine/cluster.js'); assert.ok(!/swapStrays|var BAL\b|wasPub/.test(eng), 'the four steps that undid one another are gone from the engine');
+  assert.equal(K.park.swapped, undefined); assert.deepEqual(K.park.unmet, { shops: 0, parks: 0 }); });
 
 // 11 Dec 2026: every home within 400 m of shops and of a park; the parks step keeps the shares for every 'keeps near' choice
 test('Every home within reach of shops and of a park, on every site, both share sets, three clumps', () => { const US = { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 }, URB = ['housing', 'public', 'office', 'commercial'];
@@ -213,3 +218,39 @@ test('The parks step keeps the shares for every use and every choice of what it 
   for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon']) { const B = run(site).B, D = CS.DEFAULTS.zone;
     for (const u of URB) for (const f of CS.FOLLOW) { const Z = CS.zone(B, { follow: { ...D.follow, [u]: f } }), K = CS.parks(B, Z);
       for (const v of URB) assert.ok(Math.abs(K.shares[v] - Z.target[v]) <= 0.008, site + ', ' + u + ' keeps near ' + f + ': ' + v + ' ' + K.shares[v].toFixed(4)); } } });
+
+// 12 Dec 2026: the thresholds by kind; the shares held by one check; every home within 400 m; the four London sites that were never tested
+test('The five thresholds: the three that move area take the smaller of a size and a share of the land, the two set by what they are stay in m²', () => {
+  const at = ha => CS.limits(ha * 1e4), small = at(6.3), p2 = at(128.2), big = at(600);
+  assert.deepEqual([small.join, small.scrap, small.over].map(Math.round), [1890, 126, 189], 'a 6.3 ha site keeps its own scale (3%, 0.2%, 0.3%)');
+  assert.deepEqual([big.join, big.scrap, big.over], [38000, 2600, 3800], 'a 600 ha site: no stray of 18 ha joined, no 12,000 m² “scrap”');
+  assert.ok(Math.abs(p2.join - 38000) < 500 && Math.abs(p2.over - 3800) < 50, 'about what Station P2 had: ' + [p2.join, p2.over]);
+  for (const r of [small, p2, big]) { assert.equal(r.pocket, 5000, 'a pocket park is under half a hectare, the park sizes of step 2'); assert.equal(r.shop, 7500); }
+  const eng = read('cluster-studio/engine/cluster.js');
+  assert.ok(/U\[k3\]\.a > LIM\.join/.test(eng) && /U\[k\]\.a > LIM\.scrap/.test(eng) && /got \+ U\[k\]\.a - QQ <= LIM\.over/.test(eng) && /ranked\(far7, K\.pocketMax\)/.test(eng) && /ranked\(far6, K\.shopMax\)/.test(eng), 'the engine uses them');
+  assert.ok(!/0\.03 \* tot|0\.002 \* tot|0\.00[346] \* B\.landA/.test(eng), 'no threshold left as a bare share of the land');
+  const kt = run('london/kentish-town').B; assert.ok(Math.abs(CS.tolOf(kt) - 0.0069) < 0.0005 && CS.tolOf(run('station-p2').B) === 0.004, 'how near a share is held: 0.4 points, or half the middle parcel on a site of few large parcels (Kentish Town ' + CS.tolOf(kt) + ')'); });
+
+test('Eight London sites, both share sets, three clumps: the shares within their tolerance, every home with shops and a park within 400 m', () => { const URB = ['housing', 'public', 'office', 'commercial'], US = { housing: 0.32, public: 0.06, office: 0.04, commercial: 0.09 };
+  for (const site of ['station-p2', 'london/royal-docks', 'london/thamesmead', 'london/croydon', 'london/hampstead-heath', 'london/isle-of-dogs', 'london/stratford', 'london/kentish-town']) { const B = run(site).B, U = B.parcels, tol = CS.tolOf(B);
+    for (const share of [undefined, US]) for (const clump of [0.3, 0.6, 1]) { const Z = CS.zone(B, share ? { share, clump } : { clump }), K = CS.parks(B, Z), tag = site + (share ? ' (other shares)' : '') + ', clump ' + clump;
+      for (const u of URB) { assert.ok(Math.abs(Z.shares[u] - Z.target[u]) <= tol + 0.0005, tag + ', step 1: ' + u + ' ' + Z.shares[u].toFixed(4)); assert.ok(Math.abs(K.shares[u] - Z.target[u]) <= Math.max(tol + 0.0005, 0.008), tag + ', step 2: ' + u + ' ' + K.shares[u].toFixed(4)); }
+      assert.deepEqual(K.park.unmet, { shops: 0, parks: 0 }, tag + ': homes without shops or a park within 400 m'); } } });
+
+test('The loop: its 17 stations as Loop City step 1 has them; a site takes the shares of its station’s kind; the sites made by rule hold the rules', async () => {
+  const { stationsOf } = await import(new URL('../../tools/loop-stations.mjs', import.meta.url)), ST = JSON.parse(read('cluster-studio/assets/loop-stations.json')).stations;
+  assert.deepEqual(ST, stationsOf(read('loop-city-mould-growth/index.html')), 'assets/loop-stations.json is what tools/loop-stations.mjs reads from Loop City step 1 (run it again when the stations change)');
+  assert.equal(ST.length, 17); assert.deepEqual(['primary', 'airport', 'secondary'].map(k => ST.filter(s => s.kind === k).length), [6, 3, 8]);
+  const L = CS.DEFAULTS.loop; assert.deepEqual(L.share.primary, CS.DEFAULTS.zone.share, 'a primary station keeps the defaults');
+  { const r = run('station-p2'), pl = CS.loopPlace(r.snap, ST, r.B.landA); assert.ok(pl.station === 'P2' && pl.kind === 'primary' && pl.onLoop && pl.dist < 1000, 'the built-in Station P2 is at P2: ' + pl.dist); }
+  for (const site of ['london/croydon', 'london/kentish-town']) { const r = run(site), pl = CS.loopPlace(r.snap, ST, r.B.landA); assert.ok(!pl.onLoop && pl.share === null && pl.dist > 10000, site + ' is not on the loop: ' + Math.round(pl.dist)); }
+  assert.ok(CS.loopPlace({ loop: { station: 'S2', station_E: 1, station_N: 1 } }, ST, 5e4).small, 'under 10 ha: the defaults');
+  const IX = JSON.parse(read('cluster-studio/assets/loop/index.json')); assert.ok(IX.sites.filter(s => s.file).length >= 16 && IX.seed === 1, 'the sites tools/loop-batch.py made, with its seed');
+  const URB = ['housing', 'public', 'office', 'commercial'];
+  for (const id of ['P2', 'A1', 'S2']) { const snap = JSON.parse(read('cluster-studio/assets/loop/' + id + '.snapshot.json')), P0 = Function('return ' + m[1])();
+    assert.ok(snap.loop.station === id && snap.loop.seed === 1 && /not a designed site/.test(snap.loop.made_by), id + ': it says where it is from');
+    const F = SS.buildStructure(SS.prepareSite(snap), { ...P0 }, new Set()), B = CS.base(snap, F); B.trunkRuns = CSSite.trunk(snap); const pl = CS.loopPlace(snap, ST, B.landA);
+    assert.equal(pl.kind, { P: 'primary', A: 'airport', S: 'secondary' }[id[0]]); const Z = CS.zone(B, { share: pl.share }), K = CS.parks(B, Z);
+    for (const u of URB) { assert.ok(Math.abs(Z.target[u] - L.share[pl.kind][u]) < 1e-9, id + ': the shares of its kind'); assert.ok(Math.abs(K.shares[u] - Z.target[u]) <= 0.008, id + ': ' + u + ' ' + K.shares[u].toFixed(4)); }
+    assert.deepEqual(K.park.unmet, { shops: 0, parks: 0 }, id + ': every home within 400 m'); }
+  assert.ok(/CS\.loopPlace\(SNAP, STATIONS, B\.landA\); if \(!shareManual\) setShares/.test(page) && /id="h_loop"/.test(page), 'the page sets the shares from the station until one is moved by hand, and says so'); });
