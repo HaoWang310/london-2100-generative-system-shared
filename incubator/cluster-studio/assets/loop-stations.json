@@ -1,0 +1,109 @@
+{
+ "format": "cluster-studio/loop-stations@1",
+ "from": "incubator/loop-city-mould-growth/index.html (its map stations), by tools/loop-stations.mjs",
+ "crs": "EPSG:27700",
+ "stations": [
+  {
+   "id": "P1",
+   "kind": "primary",
+   "E": 473624.2,
+   "N": 218688.1
+  },
+  {
+   "id": "P2",
+   "kind": "primary",
+   "E": 518974.7,
+   "N": 237670.2
+  },
+  {
+   "id": "P3",
+   "kind": "primary",
+   "E": 569068.3,
+   "N": 218381.9
+  },
+  {
+   "id": "P4",
+   "kind": "primary",
+   "E": 560766.6,
+   "N": 175249.8
+  },
+  {
+   "id": "P5",
+   "kind": "primary",
+   "E": 540654.3,
+   "N": 147388.1
+  },
+  {
+   "id": "P6",
+   "kind": "primary",
+   "E": 473492.8,
+   "N": 154405.9
+  },
+  {
+   "id": "A1",
+   "kind": "airport",
+   "E": 555754.4,
+   "N": 224471.1
+  },
+  {
+   "id": "A2",
+   "kind": "airport",
+   "E": 529304.3,
+   "N": 141155.9
+  },
+  {
+   "id": "A3",
+   "kind": "airport",
+   "E": 511505.5,
+   "N": 225491.6
+  },
+  {
+   "id": "S1",
+   "kind": "secondary",
+   "E": 496680.5,
+   "N": 230268.1
+  },
+  {
+   "id": "S2",
+   "kind": "secondary",
+   "E": 541099.1,
+   "N": 232761.7
+  },
+  {
+   "id": "S3",
+   "kind": "secondary",
+   "E": 576170.8,
+   "N": 198159.9
+  },
+  {
+   "id": "S4",
+   "kind": "secondary",
+   "E": 571067.3,
+   "N": 151554.1
+  },
+  {
+   "id": "S5",
+   "kind": "secondary",
+   "E": 509181.8,
+   "N": 132196.5
+  },
+  {
+   "id": "S6",
+   "kind": "secondary",
+   "E": 478761.1,
+   "N": 132726.1
+  },
+  {
+   "id": "S7",
+   "kind": "secondary",
+   "E": 462065.3,
+   "N": 166113
+  },
+  {
+   "id": "S8",
+   "kind": "secondary",
+   "E": 465285.9,
+   "N": 198205.2
+  }
+ ]
+}
