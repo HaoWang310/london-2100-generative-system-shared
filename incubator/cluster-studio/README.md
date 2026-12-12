@@ -19,6 +19,7 @@ bridges and the structure → clusters. The rules are in [docs/RULES.md](docs/RU
 | `build.test.mjs` | 建筑形体的规则检查。 |
 | `cluster.test.mjs` | 内置场地上的规则检查，以及页面从结构工作室读了什么。 |
 | `docs/RULES.md` | 规则表（定稿的和待定的），按执行顺序；门槛、环线和改动记录在附录。 |
+| 主公园、车站片区 | 2026-12-12 晚起：每块场地一座主公园（公园配额 40% 给最好的水边），车站 800 m 内办公、商业集中到车站旁；各自只在达到目的时用（规则表 1.2）。 |
 | `loop.html`、`loop-worker.js` | 环线视图（2026-12-12）：环线 17 个车站旁的场地放在一张平面上，在后台线程里逐块分区，合计用地。 |
 | `assets/loop-stations.json` | Loop City 的 17 个车站（`tools/loop-stations.mjs` 从 Loop City 第 1 步抽出）。 |
 | `assets/loop/` | `tools/loop-batch.py` 按研究线生成的环线场地快照和 `index.json`（各 app 的默认参数，不是设计过的场地）。 |
