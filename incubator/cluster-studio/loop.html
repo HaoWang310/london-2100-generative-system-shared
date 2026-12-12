@@ -89,7 +89,7 @@ html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;displ
 </aside>
 <div class="lp-zoom"><button type="button" id="zIn" aria-label="zoom in">+</button><button type="button" id="zOut" aria-label="zoom out">−</button><button type="button" id="zFit" aria-label="fit">⤢</button></div>
 
-<script src="engine/cluster.js?v=19"></script>
+<script src="engine/cluster.js?v=20"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -136,7 +136,7 @@ async function load() {
   SITES = S; fit(); texts(); draw(); }
 
 // ---- working them out, one at a time, in the worker
-let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=2'); const snap = s.snap || (s.snap = await fetch(s.file, { cache: 'no-cache' }).then(r => r.json()));
+let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=3'); const snap = s.snap || (s.snap = await fetch(s.file, { cache: 'no-cache' }).then(r => r.json()));
   W.onmessage = e => res(e.data); W.postMessage({ id: s.key, snap, P0, stations: STATIONS, extra: s.extra || null }); });
 async function runAll() { if (busy) return; busy = true; $('runAll').disabled = true; const todo = SITES.filter(s => s.counted && !s.res); let i = 0;
   for (const s of todo) { i++; $('state').textContent = L(`正在算 ${s.name()}（${i} / ${todo.length}）…`, `Working out ${s.name()} (${i} of ${todo.length})…`); $('prog').style.width = (i - 1) / todo.length * 100 + '%';

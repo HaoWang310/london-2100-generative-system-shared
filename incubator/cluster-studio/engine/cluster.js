@@ -18,11 +18,19 @@
             follow: { office: 'main', commercial: 'road', public: 'water', housing: 'even' },
             // (12 Dec 2026) the thresholds that move area between the uses: the smaller of a size and a share of the land, so a large site does not
             //   take a whole quarter for a 'stray' and a small one keeps its own scale. [m2, share of the land]
-            lim: { join: [38000, 0.03], scrap: [2600, 0.002], over: [3800, 0.003] } },
-    parks: { gap: 16, pocket: 5000, neigh: 20000, reach: 400, link: 600, linkOn: true,
-             // (12 Dec 2026) the two set by what they are, in m2: a pocket park is under half a hectare (the park sizes below), a corner shop up to 0.75 ha;
+            lim: { join: [38000, 0.03], scrap: [2600, 0.002], over: [3800, 0.003] },
+            // (12 Dec 2026) one main park per site: the settlement at the best waterside (what the park keeps near, first) takes this share of the park quota,
+            //   the others less in proportion. Used only where it makes the largest park larger.
+            mainPark: 0.4,
+            // (12 Dec 2026) the station quarter, where a Loop City station (station: {x, y} in the site's metres, CS.loopPlace gives it) is within near.within
+            //   of a parcel: the settlement with the most land within near.within of it takes these shares of the office and commerce quotas, and in every
+            //   settlement offices and shops rank parcels nearer the station first (near.office / near.commercial m off the rank, falling off over near.reach).
+            //   Used only where no fewer offices and no fewer shops are then within near.within of the station, and more of one of them.
+            station: null, quarter: { office: 0.5, commercial: 0.35 }, near: { within: 800, reach: 600, office: 300, commercial: 300 } },
+    parks: { gap: 16, pocket: 4000, neigh: 20000, district: 200000, reach: 400, link: 600, linkOn: true,
+             // (12 Dec 2026) the two set by what they are, in m2: a pocket park is under 0.4 ha (the park sizes below, as the London Plan grades them), a corner shop up to 0.75 ha;
              //   the floor steps (agripark, pocket park, corner shop) may take a share up to slack from its target, where every other step keeps tol
-             pocketMax: 5000, shopMax: 7500, slack: 0.008 },
+             pocketMax: 4000, shopMax: 7500, slack: 0.008 },
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95,
             floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true },
     account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
@@ -44,7 +52,9 @@
     var x = lp ? lp.station_E : o ? o[0] + (snap.w || 0) / 2 : NaN, y = lp ? lp.station_N : o ? o[1] + (snap.h || 0) / 2 : NaN;
     (stations || []).forEach(function (s) { var d = lp ? (s.id === lp.station ? 0 : Infinity) : Math.hypot(s.E - x, s.N - y); if (d < bd) { bd = d; best = s; } });
     var out = { station: best ? best.id : null, kind: best ? best.kind : null, dist: isFinite(bd) ? bd : null, made: !!lp, onLoop: !!best && bd <= L.reach, small: landA < L.minLand };
-    out.share = out.onLoop && !out.small ? merge({}, L.share[out.kind] || L.share.primary) : null; return out; }
+    out.share = out.onLoop && !out.small ? merge({}, L.share[out.kind] || L.share.primary) : null;
+    out.at = best && o ? { x: best.E - o[0], y: best.N - o[1] } : null;   // the station in the site's own metres, for zone's station quarter
+    return out; }
   function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   // ---- grid tools -------------------------------------------------------------------------------------------
@@ -211,11 +221,24 @@
   // 11 Dec 2026: the pull of the trunk road chosen for the site and the shares on screen. Every tenth from 0 to 1 is tried; the one with the most of the commerce on
   //   the road (within 30 m of it) wins, among those that keep every share within 0.8 points after the parks; a tie goes to the smaller pull. null: no trunk road.
   function trunkAuto(B, Zin, Kin) { if (!trunkOf(B)) return null; var d = B.dTr, best = null, tries = [];
-    for (var i = 0; i <= 10; i++) { var t = i / 10, Zo = merge(Zin || {}, { trunk: t }); delete Zo.from; var Z = zone(B, Zo), K = parks(B, Z, Kin), on = 0, all = 0, err = 0;
+    for (var i = 0; i <= 10; i++) { var t = i / 10, Zo = merge(Zin || {}, { trunk: t }); delete Zo.from; var Z = zoneOnce(B, Zo, 0, false), K = parks(B, Z, Kin), on = 0, all = 0, err = 0;   /* the corridor is chosen on the plan without main park and station quarter */
       B.parcels.forEach(function (u, k) { if (Z.z[k] === 'commercial') { all += u.a; if (d[k] < 30) on += u.a; } }); URBAN.forEach(function (u) { err = Math.max(err, Math.abs(K.shares[u] - Z.target[u])); });
       var r = { trunk: t, onRoad: all ? on / all : 0, err: err }; tries.push(r); if (err <= 0.008 && (!best || r.onRoad > best.onRoad + 1e-9)) best = r; }
     if (!best) best = tries.reduce(function (a, b) { return b.err < a.err ? b : a; }); return { trunk: best.trunk, onRoad: best.onRoad, tries: tries }; }
-  function zone(B, Zin) { var Z = merge(DEF.zone, Zin), U = B.parcels, n = U.length, i, k, c;
+  // (12 Dec 2026) zone: the plan as it was, then with one main park, then with the station quarter; each kept only where it does what it is for
+  //   (the largest park larger; offices and shops nearer the station, none of them fewer within near.within). Carried on (Z.from), neither is tried again.
+  function zone(B, Zin) { var Z = merge(DEF.zone, Zin), U = B.parcels, n = U.length;
+    if (Z.from && Z.from.length === n) { var Rc = zoneOnce(B, Zin, 0, false); Rc.used = { mainPark: false, quarter: false }; return Rc; }
+    function biggest(z) { var seen = new Uint8Array(n), mx = 0; for (var s0 = 0; s0 < n; s0++) { if (seen[s0] || z[s0] !== 'public') continue; var a0 = 0, st = [s0]; seen[s0] = 1;
+        while (st.length) { var q0 = st.pop(); a0 += U[q0].a; B.near[q0].forEach(function (b0) { if (!seen[b0] && z[b0] === 'public') { seen[b0] = 1; st.push(b0); } }); } if (a0 > mx) mx = a0; } return mx; }
+    var S = Z.station, W8 = Z.near.within, near = !!S && U.some(function (u) { return Math.hypot(u.x - S.x, u.y - S.y) <= W8; });
+    function within(z, use) { var a0 = 0, b0 = 0; U.forEach(function (u, k) { if (z[k] !== use) return; b0 += u.a; if (Math.hypot(u.x - S.x, u.y - S.y) <= W8) a0 += u.a; }); return b0 ? a0 / b0 : 0; }
+    var R = zoneOnce(B, Zin, 0, false), mp = false, qu = false, e = 1e-9;
+    if (Z.mainPark > 0) { var R2 = zoneOnce(B, Zin, Z.mainPark, false); if (biggest(R2.z) > biggest(R.z) + e) { R = R2; mp = true; } }
+    if (near && Z.quarter) { var R3 = zoneOnce(B, Zin, mp ? Z.mainPark : 0, true), o0 = within(R.z, 'office'), c0 = within(R.z, 'commercial'), o1 = within(R3.z, 'office'), c1 = within(R3.z, 'commercial');
+      if (o1 >= o0 - e && c1 >= c0 - e && o1 + c1 > o0 + c0 + e && (!mp || biggest(R3.z) >= 0.9 * biggest(R.z))) { R = R3; qu = true; } }
+    R.used = { mainPark: mp, quarter: qu, near: near }; return R; }
+  function zoneOnce(B, Zin, MP, QU) { var Z = merge(DEF.zone, Zin), U = B.parcels, n = U.length, i, k, c;
     var sc = B.nodes.map(function (n) { return { n: n, s: (0.3 + 0.7 * Math.sqrt(n.bc)) * (0.5 + 0.5 * n.acc) * Math.min(1, n.land / 0.45) }; }).sort(function (a, b) { return b.s - a.s; }), smax = sc.length ? sc[0].s : 0;
     var cent = B.towers.map(function (t) { return { p: t, tower: true }; });
     for (i = 0; i < sc.length && sc[i].s >= Z.cutoff * smax; i++) { var p = sc[i].n.p; if (cent.every(function (c) { return Math.hypot(p[0] - c.p[0], p[1] - c.p[1]) > Z.spacing; })) cent.push({ p: p, tower: false, score: sc[i].s }); }
@@ -234,6 +257,8 @@
     if (dTr && TK > 0) for (k = 0; k < n; k++) if (dTr[k] < 160) dC[k] = Math.max(0, dC[k] - 140 * TK * (1 - dTr[k] / 160));
     function keyOf(f) { var a = new Float32Array(n); U.forEach(function (u, k) { a[k] = f === 'main' ? dC[k] - 200 * pull(u.x, u.y, true) : f === 'sec' ? dC[k] - 200 * pull(u.x, u.y, false) : f === 'road' ? Math.min(u.dMain, u.dThru * 1.5, dTr && TK > 0 ? dTr[k] / TK : Infinity) * 20 + dC[k] * 0.2 : f === 'water' ? u.dW * 20 + dC[k] * 0.2 : f === 'outer' ? -dC[k] : dC[k]; }); return a; }   // which parcel of a settlement a use takes first: the lowest
     var fol = {}, key = {}; URBAN.forEach(function (u) { fol[u] = FOLLOW.indexOf(Z.follow[u]) >= 0 ? Z.follow[u] : 'even'; key[u] = keyOf(fol[u]); });
+    var STN = QU && Z.station ? Z.station : null;   // the station quarter: offices and shops rank the parcels nearer the station first
+    if (STN) for (k = 0; k < n; k++) { var sp = Math.exp(-Math.hypot(U[k].x - STN.x, U[k].y - STN.y) / Z.near.reach); key.office[k] -= Z.near.office * sp; key.commercial[k] -= Z.near.commercial * sp; }
     if (dTr && TK > 0) for (k = 0; k < n; k++) { if (dTr[k] < 30) { key.housing[k] += 3000 * TK; key.commercial[k] -= 200 * TK; key.office[k] -= 80 * TK; } else if (dTr[k] < 160) key.housing[k] -= 120 * TK; }   // (11 Dec 2026: housing 260 -> 3000: choosing first, it took the row on the road before commerce could)
     var sh = {}, sum = 0; URBAN.forEach(function (u) { sh[u] = Math.max(0, +Z.share[u] || 0); sum += sh[u]; }); if (sum > 0.9) { URBAN.forEach(function (u) { sh[u] *= 0.9 / sum; }); sum = 0.9; } sh.farm = 1 - sum;
     var tot = B.landA, TOL = tolOf(B), LIM = { join: capOf(Z.lim.join, tot), scrap: capOf(Z.lim.scrap, tot), over: capOf(Z.lim.over, tot) }, land = new Float64Array(nc); for (k = 0; k < n; k++) land[own[k]] += U[k].a;
@@ -241,6 +266,14 @@
     var q = {}; URBAN.forEach(function (u) { var w = new Float64Array(nc), ws = 0; for (c = 0; c < nc; c++) { w[c] = size[c] * Math.pow(0.12 + CW[fol[u]][c], Z.conc * 1.1); ws += w[c]; } for (c = 0; c < nc; c++) w[c] = sh[u] * tot * w[c] / (ws || 1); q[u] = w; });
     for (var it = 0; it < 4; it++) { var fit = new Float64Array(nc), room = new Float64Array(nc), rs = 0, os = 0; for (c = 0; c < nc; c++) { var t = 0; URBAN.forEach(function (u) { t += q[u][c]; }); var cap = land[c] * 0.92; fit[c] = t > cap ? cap / t : 1; room[c] = Math.max(0, cap - t); rs += room[c]; os += Math.max(0, t - cap); }
       if (os < 1 || rs < 1) break; URBAN.forEach(function (u) { var moved = 0; for (c = 0; c < nc; c++) { moved += q[u][c] * (1 - fit[c]); q[u][c] *= fit[c]; } for (c = 0; c < nc; c++) q[u][c] += moved * room[c] / rs; }); }   // what a settlement cannot hold goes to those with room
+    // one main park: the settlement at the best waterside takes MP of the park quota; the station quarter: the settlement with the most land within near.within
+    //   of the station takes the quarter's shares of the office and commerce quotas. The others give it up in proportion. Not carried on: the plan before stays.
+    function lead(u, c0, share) { var tq = 0; for (c = 0; c < nc; c++) tq += q[u][c]; var want = share * tq; if (c0 < 0 || q[u][c0] >= want) return; var rest = tq - q[u][c0], give = want - q[u][c0];
+      for (c = 0; c < nc; c++) if (c !== c0) q[u][c] *= rest > 0 ? (rest - give) / rest : 0; q[u][c0] = want; }
+    if (!(Z.from && Z.from.length === n)) {
+      if (MP > 0) { var bc = -1, bk = Infinity; for (k = 0; k < n; k++) if (key.public[k] < bk) { bk = key.public[k]; bc = own[k]; } lead('public', bc, MP); }
+      if (STN) { var qa = new Float64Array(nc), qc = -1, qm = 0; for (k = 0; k < n; k++) if (Math.hypot(U[k].x - STN.x, U[k].y - STN.y) <= Z.near.within) qa[own[k]] += U[k].a;
+        for (c = 0; c < nc; c++) if (qa[c] > qm) { qm = qa[c]; qc = c; } Object.keys(Z.quarter).forEach(function (u) { if (q[u]) lead(u, qc, Z.quarter[u]); }); } }
     var USES0 = URBAN.concat('farm');
     var FREE = '_', ORDER = ['public', 'housing', 'commercial', 'office'], HFIRST = 0.85;   // a settlement's city land is free until a use takes it
     // (12 Dec 2026) the park is laid out here, once: it grows as one piece from the parcel its "keeps near" puts first (the waterside, by default), through
@@ -387,7 +420,7 @@
     var bu = 0, cov = 0; U.forEach(function (u, k) { if (z[k] !== 'housing' && z[k] !== 'office' && z[k] !== 'commercial') return; bu += u.a; if (gap([[u.x, u.y]], bigPts) < K.reach + Math.sqrt(u.a) / 2) cov += u.a; });
     var net = groups(['public', 'agripark']).filter(function (g) { return g.some(function (k) { return z[k] === 'public'; }); }).length;
     return { z: z, own: own, dC: dC, cent: Zn.cent, bands: Zn.bands, shares: shares(B, z),
-      park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh; }).length,
+      park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh && a < K.district; }).length, district: areas.filter(function (a) { return a >= K.district; }).length,
         biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, pocketsAdded: pocketsAdded, unmet: { shops: hA ? noShop / hA : 0, parks: hA ? noPark / hA : 0 }, shopsMoved: shopsMoved, shopsAdded: shopsAdded2, corner: Object.keys(cornerShops).map(Number), strays: left2, areas: areas } }; }
 
   // ---- what is drawn under the masses ----------------------------------------------------------------------------
@@ -491,6 +524,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.2.1', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.3.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
