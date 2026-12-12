@@ -166,7 +166,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=20"></script>
+<script src="engine/cluster.js?v=21"></script>
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=6"></script>
 <script src="engine/build.js?v=3"></script>
@@ -193,7 +193,8 @@ const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', COL.water, 0, 
   commercialSlab: ['commercial', WHITE, 3, 5], commercialGlass: ['commercial', COL.commercial, 3, 5], commercialRoof: ['commercial', ROOF, 3, 5],
   markAttr: ['mark', '#FF6A00', 1, 2], markCent: ['mark', '#FFFFFF', 1, 2],                                      // steps 1-2 · what the zoning is drawn by: the attractors with their reach, the settlement centres sized by their city land
   bridgeHousing: ['bridge', WHITE, 4, 5], walk: ['walk', EDGE, 4, 5], terrace1: ['walk', '#CFD3D8', 4, 5], terrace2: ['walk', '#BFC5CC', 4, 5], terrace3: ['walk', '#AEB4BB', 4, 5] };
-const COURT = '#4E8F47';   // a parcel too small for a building of its use: the planted court of the buildings beside it
+const COURT = '#4E8F47';
+const STREET = { footway: '#B4B6B2', asphalt: '#1E1F22', verge: '#3E6234' };   // (12 Dec 2026) the street edge (CS.ground): footway, the carriageway at a junction's corners, the verges; the same at every step, shown with the streets   // a parcel too small for a building of its use: the planted court of the buildings beside it
 const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, housing: COL.housing, commercial: COL.commercial, office: COL.office }, DIM = { farm: '#1F4A2E', agripark: '#2A5C36', public: '#3F7F45', housing: '#173822', commercial: '#132E1C', office: '#132E1C' };
 
 // ---- the model ---------------------------------------------------------------------------------------------
@@ -288,7 +289,8 @@ function envText() { const box = $('kvEnv'), hint = $('h_env'); document.querySe
     : L('结构、种植塔和建筑的影子都算；步道结构按实体算，影子偏多。算的是做完体量之后的结果。', 'The shadows of the structure, the planting towers and the buildings; the walkways count as solid, so their shadow is overstated. Read with the masses in place.'); }
 function show() { for (const k in MESH) { const m = MESH[k]; let on, col = null;
     if (k[0] === 'Z' || k[0] === 'K' || (k[0] === 'C' && k[1] === 'g')) { const court = k.slice(3, 9) === 'court_', use = k.slice(court ? 9 : 3), set = k[0]; on = set === 'Z' ? STEP <= 1 : set === 'K' ? STEP === 2 : STEP >= 3;
-      col = STEP === 0 ? '#173822' : court ? COURT : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[use] !== false; }
+      if (STREET[use]) { col = STREET[use]; on = on && SHOW.road !== false; }
+      else { col = STEP === 0 ? '#173822' : court ? COURT : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[use] !== false; } }
     else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); }
     m.visible = !!on; if (col) m.material.color.set(col); }
   dirty = true; }
