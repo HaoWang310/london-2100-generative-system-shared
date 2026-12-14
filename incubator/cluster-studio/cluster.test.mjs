@@ -396,5 +396,24 @@ test('The waterside open: where under half of it is park or productive landscape
     K1.z.forEach((u, k) => { if (u !== K0.z[k]) assert.ok(K0.z[k] === 'farm' && u === 'agripark' && B.parcels[k].dW <= W.within, 'only fields on the water, to productive landscape'); });
     assert.ok(Math.abs(K1.shares.farm + K1.shares.agripark - K0.shares.farm - K0.shares.agripark) < 1e-12, 'the farmland’s total is the same'); }
   { const { B, Z, K } = run('station-p2'); assert.ok(K.park.waterside.area >= W.min && K.park.waterside.open >= 0.5, 'Station P2: ' + K.park.waterside.open.toFixed(2) + ' of ' + (K.park.waterside.area / 1e4).toFixed(1) + ' ha'); }
-  assert.ok(/K\.park\.waterside\.open/.test(page) && /K\.park\.local/.test(page), 'the page shows both');
+  assert.ok(/K\.park\.goals/.test(page) && /K\.park\.waterside\.turned/.test(page) && /Z\.used\.local/.test(page), 'the page shows both, among step 2’s goals');
+});
+
+test('Step 2 has its goals and three controls: the linking distance, the most of the farmland opened, the waterside to be open; at their defaults the plan is as it was', () => {
+  const { B, Z, K } = run('station-p2'), D = CS.DEFAULTS.parks, same = (a, b) => assert.deepEqual(Array.from(a.z), Array.from(b.z));
+  assert.ok(D.link === 600 && D.openMax === null && D.waterside.share === 0.5 && D.goals.local === 0.7 && D.goals.net === 0.8 && D.goals.field === 0.4 && D.goals.open[0] === 0.15 && D.goals.open[1] === 0.3);
+  same(K, CS.parks(B, Z, { link: 600, openMax: null, waterside: { share: 0.5 } }));
+  assert.deepEqual(K.park.goals.map(g => g.key), ['park', 'local', 'net', 'waterside', 'open', 'field'], 'six goals where the waterside is 5 ha or more');
+  for (const g of K.park.goals) assert.ok(g.value >= 0 && g.value <= 1 + 1e-9 && typeof g.ok === 'boolean', g.key + ': ' + g.value);
+  const G = Object.fromEntries(K.park.goals.map(g => [g.key, g])); assert.ok(G.park.ok && G.park.value === 1 && Math.abs(G.local.value - K.park.local) < 1e-12 && Math.abs(G.open.value - K.shares.agripark / (K.shares.agripark + K.shares.farm)) < 1e-9 && G.waterside.ok);
+  assert.ok(G.net.value === K.park.net && K.park.net > 0.2 && K.park.fieldTop > 0.2 && K.park.capped === 0);
+  // the limit on the farmland opened: the shortest links first, the others left out; only farmland and productive landscape differ
+  const K1 = CS.parks(B, Z, { openMax: 0.1 }); assert.ok(K1.park.capped > 0 && K1.park.links < K.park.links && K1.shares.agripark < K.shares.agripark, 'a tenth of the farmland: ' + K1.park.links + ' of ' + K.park.links + ' links, ' + K1.park.capped + ' held');
+  assert.ok(K1.park.openShare <= 0.1 + K1.park.opened * 0.03, 'held to the limit (the fields opened for the 400 m rule aside): ' + K1.park.openShare.toFixed(3));
+  K1.z.forEach((u, k) => { if (u !== K.z[k]) assert.ok(['farm', 'agripark'].includes(u) && ['farm', 'agripark'].includes(K.z[k]), 'only fields change'); });
+  // the linking distance; the waterside
+  const near = CS.parks(B, Z, { link: 400 }), far = CS.parks(B, Z, { link: 1000 }); assert.ok(near.park.links <= K.park.links && K.park.links <= far.park.links, 'links at 400 / 600 / 1000 m: ' + [near.park.links, K.park.links, far.park.links]);
+  { const S = fullZin('S5'), Zs = CS.zone(S.B, S.Zin), l = [400, 600, 1000].map(d => CS.parks(S.B, Zs, { link: d }).park.links); assert.ok(l[0] <= l[1] && l[1] <= l[2] && l[0] < l[2], 'S5: links at 400 / 600 / 1000 m: ' + l); }
+  const w0 = CS.parks(B, Z, { waterside: { share: 0 } }), w8 = CS.parks(B, Z, { waterside: { share: 0.8 } }); assert.ok(w0.park.waterside.turned === 0 && w8.park.waterside.open > K.park.waterside.open && w8.park.waterside.turned > K.park.waterside.turned, 'the waterside at 0 / 50 / 80%: ' + [w0, K, w8].map(k => k.park.waterside.open.toFixed(2)));
+  for (const id of ['link', 'openMax', 'wsShare']) assert.ok(page.includes(`id="${id}"`) && page.includes(`bind('${id}'`), 'the page has the control ' + id);
 });
