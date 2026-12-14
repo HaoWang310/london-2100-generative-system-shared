@@ -166,9 +166,9 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=21"></script>
+<script src="engine/cluster.js?v=22"></script>
 <script src="engine/climate.js?v=1"></script>
-<script src="engine/site.js?v=6"></script>
+<script src="engine/site.js?v=7"></script>
 <script src="engine/build.js?v=3"></script>
 <script>
 'use strict';
@@ -185,7 +185,7 @@ const SHOW = {}; KEY.forEach(k => SHOW[k[0]] = true);
 const WHITE = '#F7F7F5', EDGE = '#BFC5CC', ROOF = '#8FD66A';
 const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', COL.water, 0, 5],
   // step 0 · Structure Studio's own model and what engine/site.js adds to it
-  deck1: ['structure', '#DCDEE1', 0, 5], deck2: ['structure', '#EAEBED', 0, 5], deck3: ['structure', WHITE, 0, 5], deckSide: ['structure', EDGE, 0, 5], deckBottom: ['structure', '#9BA1A8', 0, 5], column: ['structure', '#EDEFEA', 0, 5], parapet: ['structure', WHITE, 0, 5], web: ['structure', '#E6E6E2', 0, 5],
+  deck1: ['structure', '#DCDEE1', 0, 5], deck2: ['structure', '#EAEBED', 0, 5], deck3: ['structure', WHITE, 0, 5], deckSide: ['structure', EDGE, 0, 5], deckBottom: ['structure', '#9BA1A8', 0, 5], column: ['structure', '#EDEFEA', 0, 5], parapet: ['structure', WHITE, 0, 5], landing: ['structure', '#B4B6B2', 0, 5], web: ['structure', '#E6E6E2', 0, 5],
   shell: ['structure', WHITE, 0, 5], plate: ['structure', '#F2F2EE', 0, 5], link: ['structure', '#DBDEE6', 0, 5], strip: ['plant', ROOF, 0, 5], tray: ['plant', '#5E9E55', 0, 5], plateGreen: ['plant', ROOF, 0, 5],
   asphalt: ['road', '#1E1F22', 0, 5], marking: ['road', '#F5F5F5', 0, 5], median: ['road', '#5E9E55', 0, 5], pole: ['road', '#BFC2C7', 0, 5], signal: ['road', '#1F1F21', 0, 5], sigRed: ['road', '#FF453A', 0, 5], sigAmber: ['road', '#FFC01A', 0, 5], sigGreen: ['road', '#4CD964', 0, 5],
   // steps 3-4 · engine/build.js: white slab edges, the programme colour in the glass between them, planted roofs
