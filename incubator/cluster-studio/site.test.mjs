@@ -61,7 +61,7 @@ test('Station P2: a trunk road runs in the gap between the pieces of the site, d
   const pip = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
   let inSite = 0, wet = 0, n = 0; T.forEach(r => r.pts.slice(1, -1).forEach(p => { n++; if (snap.pieces.some(pc => pip(p, pc.outer))) inSite++; if (snap.water.some(w => pip(p, typeof w[0][0] === 'number' ? w : w[0]))) wet++; }));
   assert.ok(inSite <= n * 0.02 && wet === 0, 'between the pieces, not on them, and not in the water: ' + inSite + ' / ' + n + ', wet ' + wet);
-  assert.ok(st.trunkJoins >= 0 && /hw \+ 5, 0\.19/.test(read('cluster-studio/engine/site.js')), 'a shoulder out to the pieces’ edges, where the site’s streets end; one that stops short runs on to it');
+  assert.ok(st.trunkJoins >= 0, 'one that stops short runs on to it');
   assert.equal(snap.roads.some(r => r.grade === 'trunk'), false, 'the snapshot is not changed');
   const none = CSSite.build(SS, CS, Object.assign({}, snap, { pieces: [snap.pieces[0]] }), F, P, { cell: 3, sub: 1 }).stats; assert.equal(none.trunk.length, 0, 'one piece: no gap, no trunk road');
   assert.ok(/trunk: 0\.25/.test(read('cluster-studio/engine/site.js')) && L.median.length > 0 && L.asphalt.length > 0); });
@@ -70,6 +70,30 @@ test('Station P2: a trunk road runs in the gap between the pieces of the site, d
 const seg = (pts, p) => { let best = { d: Infinity, t: [1, 0] }; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]), l = Math.sqrt(L2); if (d < best.d) best = { d, t: [dx / l, dy / l] }; } return best; };
 const inRing = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
+// 14 Dec 2026: the trunk road as a dual carriageway; the columns in its lanes go to the central reserve; its lamps in the reserve, none under a walkway
+test('The trunk road is a dual carriageway: lanes, hard strips and edge lines each way, a grass reserve with a barrier, lamps in the reserve, no crossings, no column in a lane', () => {
+  const RU = CSSite.RULES, T = st.trunk, mh = RU.trMed / 2;
+  assert.ok(RU.trMed === 3 && RU.trStrip === 0.5 && RU.trLaneMin === 3.25 && RU.trLamp === 40 && RU.trPole === 10 && RU.trBarrier === 0.8);
+  assert.equal(st.trunkLanes, 2, 'Station P2’s 18 m: two lanes each way'); assert.ok(st.trunkLane >= 3.25 && st.trunkLane <= 3.65, 'lane ' + st.trunkLane);
+  const hw = Math.min(...T.map(r => r.width / 2)); assert.ok(mh + 2 * RU.trStrip + st.trunkLanes * st.trunkLane <= hw + 0.03, 'the carriageway fits in the road (the lane rounded to 1 cm)');
+  const segs = []; T.forEach(r => { for (let i = 0; i + 1 < r.pts.length; i++) segs.push([r.pts[i], r.pts[i + 1], r.width / 2]); });
+  const dT = p => { let m = { d: 1e9, h: 0 }; for (const [a, b, h] of segs) { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]); if (d < m.d) m = { d, h }; } return m; };
+  // the columns: on the trunk only in its central reserve (v0.3.5: 24 of 31 stood in the lanes)
+  const C = L.column, per = C.length / st.columns, on = []; for (let i = 0; i < C.length; i += per) { let x = 0, y = 0; for (let k = 0; k < per / 3; k++) { x += C[i + 3 * k]; y += C[i + 3 * k + 1]; } const m = dT([x * 3 / per, y * 3 / per]); if (m.d < m.h) on.push(m.d); }
+  assert.ok(on.length >= 20, 'columns on the trunk: ' + on.length); assert.ok(on.every(d => d < mh), 'a column in a lane, ' + Math.max(...on).toFixed(1) + ' m off the centre');
+  assert.ok(st.piersMoved >= 20 && st.piersDropped >= 0, st.piersMoved + ' moved to the reserve, ' + st.piersDropped + ' not set');
+  // the lamps: 10 m columns in the reserve with an arm over each carriageway
+  const top = []; for (let i = 2; i < L.pole.length; i += 3) if (Math.abs(L.pole[i] - (RU.trPole + 0.1)) < 1e-4) top.push([L.pole[i - 2], L.pole[i - 1]]);
+  assert.ok(st.trunkLamps >= 20 && top.length >= 4 * st.trunkLamps, 'trunk lamps ' + st.trunkLamps);
+  assert.ok(top.every(p => dT(p).d <= mh + RU.trArm + 0.3), 'a lamp’s arm reaches over its carriageway only');
+  assert.ok(st.lampsUnderDeck > 0, 'lamps under a walkway are not set: ' + st.lampsUnderDeck);
+  // the barrier: 0.8 m high along the centre line
+  const bar = []; for (let i = 2; i < L.pole.length; i += 3) if (Math.abs(L.pole[i] - (0.37 + RU.trBarrier)) < 1e-4) bar.push(dT([L.pole[i - 2], L.pole[i - 1]]).d); assert.ok(bar.length > 100 && bar.every(d => d < 0.3), 'barrier ' + bar.length);
+  // no crossing, stop line or signal on it: people cross it on the walkways
+  assert.ok(st.zebraAt.every(z => { const m = dT(z.q); return m.d >= m.h - 0.5 || z.w < 12; }), 'a crossing on the trunk'); assert.ok(st.zebraTrunk >= 0);
+  // no landing leads on to it: there is no footway
+  assert.ok(/if \(r\.grade === 'trunk'\) return; var P = r\.pts/.test(read('cluster-studio/engine/site.js')));
+});
 test('A ramp’s mouth is open: no parapet across the edge where it meets the ground; its sides start there', () => {
   const RU = CSSite.RULES, par = L.parapet; assert.equal(RU.rampOpen, 0.3);
   for (let i = 0; i < par.length; i += 18) assert.ok(!(par[i + 2] < RU.rampOpen && par[i + 5] < RU.rampOpen), 'a parapet on the ground at ' + par[i].toFixed(1) + ', ' + par[i + 1].toFixed(1));

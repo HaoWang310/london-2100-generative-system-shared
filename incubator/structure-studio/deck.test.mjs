@@ -26,6 +26,13 @@ test('ground entries exist and stay off streets and water', () => {
   assert.ok(s.entries >= 50, 'entries ' + s.entries); assert.ok(s.r12 >= 80, 'L1→L2 ramps ' + s.r12);
   for (const r of DK.ramps) if (r.kind[0] === 0) for (let i = 0; i <= 10; i++) { const p = [r.a[0] + (r.b[0] - r.a[0]) * i / 10, r.a[1] + (r.b[1] - r.a[1]) * i / 10]; assert.ok(!site.inWater(p), 'entry ramp over water'); assert.ok(site.roadDistAll(p) > 3, 'entry ramp on a street'); }
 });
+test('v0.9.58: a ground entry ramp stands on land: none reaches over the gap between the pieces (the trunk road in Cluster Studio)', () => {
+  const onLand = p => { const q = site.toPix(p), x = Math.floor(q[0]), y = Math.floor(q[1]); return site.landM[y * site.W + x] === 1; };
+  assert.ok(site.landM, 'the site has a land mask');
+  for (const r of DK.ramps) if (r.kind[0] === 0) for (let i = 0; i <= 10; i++) { const p = [r.a[0] + (r.b[0] - r.a[0]) * i / 10, r.a[1] + (r.b[1] - r.a[1]) * i / 10]; assert.ok(onLand(p), 'entry ramp off land at ' + p.map(Math.round)); }
+  assert.ok(s.noEntryLand > 0 && s.noEntryLand < 20, 'pieces whose only room for an entry was off land: ' + s.noEntryLand);
+  assert.ok(s.entries >= 75 && s.entries <= 85, 'entries ' + s.entries);
+});
 test('subdivided surface: finite, flat plates, edges on the step 5 outline', () => {
   const m = SS.deck.deckMesh(DK, 1); for (const v of m.top) assert.ok(Number.isFinite(v));
   const V = m.V, n = V.length / 3; let flat = 0; for (let i = 0; i < n; i++) { const z = V[3 * i + 2]; assert.ok(z > -1e-6 && z < 16.4 + 1e-6, 'z in range ' + z); if (SS.deck.LV.some(l => Math.abs(z - l) < 0.02)) flat++; }
@@ -55,8 +62,14 @@ test('node plates do not overlap themselves or each other (close nodes are merge
   let over = 0; for (const c of cov.values()) if (c > 1) over++; assert.ok(over <= 0.001 * n, 'overlapping samples at L1: ' + over + ' / ' + n);   // v0.9.51：塔所在的室不拉以后排布变了，(780, 1860) 一个尖角节点的板叠了约 220 m²（0.07%）；原来是 (1560, 360) 一处 0.04%。同一类老问题，门槛 0.05% → 0.1%
 });
 test('columns that would poke through a ramp are removed, the rest stay', () => {
-  const m = SS.deck.deckMesh(DK, 1), r = SS.deck.columnsClear(m.top, F.columns, 7.0); assert.equal(r.keep.length + r.cut.length, F.columns.length); assert.ok(r.cut.length > 0 && r.cut.length < 0.3 * F.columns.length, 'cut ' + r.cut.length + ' / ' + F.columns.length);
+  const m = SS.deck.deckMesh(DK, 1), r = SS.deck.columnsClear(m.top, F.columns, 7.0); assert.equal(r.keep.length + r.cut.length, F.columns.length); assert.ok(r.cut.length < 0.3 * F.columns.length, 'cut ' + r.cut.length + ' / ' + F.columns.length);
   assert.equal(SS.deck.columnsClear(m.top, r.keep, 7.0).cut.length, 0);
+  // v0.9.58：地面入口只落在地块上，柱子只立在不是地块的地方，P2 上已经没有柱子顶到坡道（v0.9.57 是 7 根，都在伸到主干路上空的入口下面）。
+  //   切柱子照样起作用：在入口坡面（1–6 m 高）的三角形中心各放一根柱子，都被切掉，原来的柱子一根不少
+  assert.equal(r.cut.length, 0, 'Station P2: no column under an entry ramp');
+  const T = m.top, probe = []; for (let i = 0; i < T.length && probe.length < 12; i += 9 * 37) { const z = [T[i + 2], T[i + 5], T[i + 8]]; if (Math.min(...z) > 1 && Math.max(...z) < 6) probe.push([(T[i] + T[i + 3] + T[i + 6]) / 3, (T[i + 1] + T[i + 4] + T[i + 7]) / 3]); }
+  assert.ok(probe.length >= 5, 'entry slopes found: ' + probe.length); const r2 = SS.deck.columnsClear(m.top, F.columns.concat(probe), 7.0);
+  assert.equal(r2.cut.length, probe.length, 'each column set under an entry slope is cut'); assert.equal(r2.keep.length, F.columns.length);
 });
 test('no gaps: every step 5 corridor has deck above it (junctions stored as two coincident nodes, runs to the red line)', () => {
   assert.ok(s.twins > 0, 'this site has junctions stored as two nodes at one position'); assert.ok(s.cutEnds > 10, 'runs reach the red line: ' + s.cutEnds); assert.equal(s.steep, 0);

@@ -6,6 +6,8 @@
                             smooth; the open side bows outward; planting on every plate; three platforms join the petals
      the streets            carriageways by grade; a green median and lamps on main streets; a centre line on through
                             streets; at junctions a zebra crossing at the mouth of each street, a stop line and signals
+     the trunk road         a dual carriageway: lanes and hard strips each way, a grass central reserve with a barrier and a
+                            row of lamps, no crossings; the columns that stood in its lanes moved to the reserve
      the planting factory   a parapet along every deck edge; a planting strip on the deck, set in from its edge, so its
                             lines follow the structure; under each flat run a web and four tiers of trays, kept clear
                             of the ramps and, under the first level, of the streets
@@ -13,7 +15,7 @@
    CSSite.build(SS, CS, snapshot, F, P, { tower, deck, sub, cell }) -> { layers, stats }     EPSG:27700 metres, z up */
 (function (root) {
   'use strict';
-  var FLOOR = 3.6, PLATE_IN = 0.45, BOW = 0.14, EDGE = 3.2, RING = 4.6, TRAY_IN = 2.4, TRAY_DEEP = 12, RAMP_CLEAR = 9, PARAPET = 1.2, RAMP_OPEN = 0.3, LAND_BACK = 1.5, LAND_REACH = 15, LAND_LEN = 6, LAND_Z = 0.02, LAND_EDGE = 0.5, ZEBRA_GAP = 15, ZEBRA_GROUP = 40, ZEBRA_LEN = 4.65, ZEBRA_SEEK = 30, ZEBRA_NEAR = 40, STRIP_RAMP = 4, STRIP_MIN = 1, TRAY_GAP = 0.5, TRAY_OUT = 3.8, WEB_DEEP = 3.2, WEB_RAMP = 4, SLIT = 600, FILLET = 4;
+  var FLOOR = 3.6, PLATE_IN = 0.45, BOW = 0.14, EDGE = 3.2, RING = 4.6, TRAY_IN = 2.4, TRAY_DEEP = 12, RAMP_CLEAR = 9, PARAPET = 1.2, RAMP_OPEN = 0.3, LAND_BACK = 1.5, LAND_REACH = 15, LAND_LEN = 6, LAND_Z = 0.02, LAND_EDGE = 0.5, ZEBRA_GAP = 15, TR_MED = 3, TR_STRIP = 0.5, TR_VERGE = 3, TR_LAMP = 40, TR_POLE = 10, TR_ARM = 2.5, TR_LANE_MIN = 3.25, TR_BARRIER = 0.8, ZEBRA_GROUP = 40, ZEBRA_LEN = 4.65, ZEBRA_SEEK = 30, ZEBRA_NEAR = 40, STRIP_RAMP = 4, STRIP_MIN = 1, TRAY_GAP = 0.5, TRAY_OUT = 3.8, WEB_DEEP = 3.2, WEB_RAMP = 4, SLIT = 600, FILLET = 4;
 
   // ---- small geometry -------------------------------------------------------------------------------------------
   function hull(P) { P = P.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }); var n = P.length, H = [], k = 0, i;
@@ -158,7 +160,13 @@
     return runs; }
   function offset(l, d, s0, s1) { var o = []; for (var s = s0; s < s1 + 2; s += 4) { var q = at(l, Math.min(s, s1)); o.push([q.p[0] - q.t[1] * d, q.p[1] + q.t[0] * d]); } return line(o); }
 
-  function streets(snap, out, st) { var asph = out.asphalt = [], mark = out.marking = [], med = out.median = [], pole = out.pole = [], head = out.signal = [], R = out.sigRed = [], Am = out.sigAmber = [], Gn = out.sigGreen = [];
+  // (14 Dec 2026) where a walkway passes overhead: the deck's own triangles, indexed on a grid of 8 m; a point within 1.5 m of one is under it
+  function deckGrid(out) { var C = 8, idx = new Map(), T = []; ['deck1', 'deck2', 'deck3'].forEach(function (k) { var A = out[k] || []; for (var i = 0; i + 8 < A.length; i += 9) { var t = [A[i], A[i + 1], A[i + 3], A[i + 4], A[i + 6], A[i + 7]], ti = T.length; T.push(t);
+        for (var gx = Math.floor((Math.min(t[0], t[2], t[4]) - 1.5) / C); gx <= Math.floor((Math.max(t[0], t[2], t[4]) + 1.5) / C); gx++) for (var gy = Math.floor((Math.min(t[1], t[3], t[5]) - 1.5) / C); gy <= Math.floor((Math.max(t[1], t[3], t[5]) + 1.5) / C); gy++) { var key = gx + ',' + gy, L = idx.get(key); if (L) L.push(ti); else idx.set(key, [ti]); } } });
+    function dSeg(p, ax, ay, bx, by) { var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12, u = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / L2)); return Math.hypot(ax + u * dx - p[0], ay + u * dy - p[1]); }
+    return function (p) { var L = idx.get(Math.floor(p[0] / C) + ',' + Math.floor(p[1] / C)) || []; for (var q = 0; q < L.length; q++) { var t = T[L[q]], d1 = (p[0] - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (p[1] - t[3]), d2 = (p[0] - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (p[1] - t[5]), d3 = (p[0] - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (p[1] - t[1]);
+        if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true; if (Math.min(dSeg(p, t[0], t[1], t[2], t[3]), dSeg(p, t[2], t[3], t[4], t[5]), dSeg(p, t[4], t[5], t[0], t[1])) < 1.5) return true; } return false; }; }
+  function streets(snap, out, st) { var overDeck = deckGrid(out); var asph = out.asphalt = [], mark = out.marking = [], med = out.median = [], pole = out.pole = [], head = out.signal = [], R = out.sigRed = [], Am = out.sigAmber = [], Gn = out.sigGreen = [];
     var ZG = { trunk: 0.25, main: 0.24, through: 0.22, local: 0.2 }, roads = (snap.roads || []).filter(function (r) { return r.pts && r.pts.length > 1; }).map(function (r) { return { l: line(r.pts), w: r.width || 6.5, g: r.grade || 'local' }; });
     roads.forEach(function (r) { ribbon(asph, r.l, 0, r.l.len, r.w / 2, ZG[r.g] || 0.2, true); });
     // junctions that get crossings: a main or a through street, three ways or more
@@ -173,9 +181,9 @@
     //   leave the group keep theirs. Before, three or four junctions 20–40 m apart each drew all their crossings: one every 20–30 m along a street.
     roads.forEach(function (r) { r.js = []; }); J.forEach(function (j, ji) { var seen = []; j.arms.forEach(function (a) { if (seen.indexOf(a.r) < 0) { seen.push(a.r); a.r.js.push([a.s, ji]); } }); });
     function inside(a, ji) { var best = Infinity; a.r.js.forEach(function (e) { if (e[1] === ji) return; var d = a.sg * (e[0] - a.s); if (d > 1 && d < best) best = d; }); return best < ZEBRA_GROUP; }
-    st.zebraInside = 0;
+    st.zebraInside = 0; st.zebraTrunk = 0;   // (14 Dec 2026) the trunk road gets no crossing, stop line or signal: people cross it on the walkways
     var cand = []; st.zebraNoRoom = 0; J.forEach(function (j, ji) { var near40 = roads.filter(function (o) { return near(o.l, j.p).d < ZEBRA_NEAR; });
-      j.arms.forEach(function (a) { if (inside(a, ji)) { st.zebraInside++; return; } var others = near40.filter(function (o) { return o !== a.r; }), hw = a.r.w / 2, d0 = 0, ok = !others.length;
+      j.arms.forEach(function (a) { if (a.r.g === 'trunk') { st.zebraTrunk++; return; } if (inside(a, ji)) { st.zebraInside++; return; } var others = near40.filter(function (o) { return o !== a.r; }), hw = a.r.w / 2, d0 = 0, ok = !others.length;
         for (d0 = 0; !ok && d0 < ZEBRA_SEEK; d0 += 0.5) { var Q = at(a.r.l, a.s + a.sg * d0), pt = Q.p, nn = [-Q.t[1], Q.t[0]], pts = [pt, [pt[0] + nn[0] * hw, pt[1] + nn[1] * hw], [pt[0] - nn[0] * hw, pt[1] - nn[1] * hw]];
           ok = !others.some(function (o) { var nr = near(o.l, pt); if (nr.d < 2) { var ot = at(o.l, nr.s).t; if (Math.abs(ot[0] * Q.t[0] + ot[1] * Q.t[1]) > 0.97) return false; } return pts.some(function (p) { return near(o.l, p).d < o.w / 2 + 1; }); }); if (ok) break; }
         if (!ok) { st.zebraNoRoom++; return; }
@@ -202,13 +210,22 @@
     st.junctions = J.length; st.zebras = kept.length; st.crossings = kept.map(function (z) { return z.poly; }); st.zebraAt = kept.map(function (z) { return { road: roads.indexOf(z.r), j: z.j, sg: z.sg, s: z.sq, js: z.s, q: z.q, t: z.t, w: z.w }; }); st.medians = 0; st.lamps = 0;
     roads.forEach(function (r) { var near_ = J.filter(function (j) { return near(r.l, j.p).d < 4; }).map(function (j) { return { s: near(r.l, j.p).s, r: j.w / 2 + 9.5 }; }), clear = function (s) { return !near_.some(function (j) { return Math.abs(j.s - s) < j.r; }); };
       if (r.g === 'main') { var s0 = -1; for (var s = 0; s <= r.l.len + 1; s += 1) { var ok = s <= r.l.len && clear(s) && s > 2 && s < r.l.len - 2; if (ok && s0 < 0) s0 = s; if (!ok && s0 >= 0) { if (s - 1 - s0 >= 8) { ribbon(mark, r.l, s0, s - 1, 1.34, 0.33, true); ribbon(med, r.l, s0, s - 1, 1.2, 0.36, true); st.medians++; } s0 = -1; } }
-        for (var i = 0, sl = 20; sl < r.l.len - 20; sl += 42, i++) { if (!clear(sl)) continue; var q = at(r.l, sl), sd = i % 2 ? 1 : -1, n = [-q.t[1] * sd, q.t[0] * sd], pp = [q.p[0] + n[0] * (r.w / 2 + 0.8), q.p[1] + n[1] * (r.w / 2 + 0.8)]; box(pole, pp, q.t, n, 0.2, 0.2, 0, 6.5); box(pole, [pp[0] - n[0] * 0.9, pp[1] - n[1] * 0.9], q.t, n, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }
+        for (var i = 0, sl = 20; sl < r.l.len - 20; sl += 42, i++) { if (!clear(sl)) continue; var q = at(r.l, sl); if (overDeck(q.p)) { st.lampsUnderDeck = (st.lampsUnderDeck || 0) + 1; continue; } var sd = i % 2 ? 1 : -1, n = [-q.t[1] * sd, q.t[0] * sd], pp = [q.p[0] + n[0] * (r.w / 2 + 0.8), q.p[1] + n[1] * (r.w / 2 + 0.8)]; box(pole, pp, q.t, n, 0.2, 0.2, 0, 6.5); box(pole, [pp[0] - n[0] * 0.9, pp[1] - n[1] * 0.9], q.t, n, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }
       if (r.g === 'trunk' && r.l.len > 12) { var hw = r.w / 2, zt = ZG.trunk, L = r.l.len; st.trunks = (st.trunks || 0) + 1; st.trunkLen = (st.trunkLen || 0) + L;
-        ribbon(asph, r.l, 0, L, hw + 5, 0.19, true);                                                                                       // a shoulder under it, out to the edge of the pieces on either side
-        ribbon(mark, r.l, 3, L - 3, 1.74, zt + 0.09, true); ribbon(med, r.l, 3, L - 3, 1.6, zt + 0.12, true); st.medians++;                        // the planted median, kerbed in white like a main street's
-        [1, -1].forEach(function (sd) { var edge = offset(r.l, sd * (hw - 0.7), 0, L); ribbon(mark, edge, 0, edge.len, 0.09, zt + 0.02, false);          // a solid line at each edge
-          if (hw > 6.5) { var lane = offset(r.l, sd * (1.74 + (hw - 0.7 - 1.74) / 2), 0, L); for (var sl2 = 4; sl2 < lane.len - 7; sl2 += 9) ribbon(mark, lane, sl2, sl2 + 3, 0.09, zt + 0.02, false); }   // two lanes each way
-          for (var sp = 20; sp < L - 20; sp += 42) { var q2 = at(r.l, sp + (sd > 0 ? 0 : 21)), n2 = [-q2.t[1] * sd, q2.t[0] * sd], pp2 = [q2.p[0] + n2[0] * (hw + 0.8), q2.p[1] + n2[1] * (hw + 0.8)]; box(pole, pp2, q2.t, n2, 0.2, 0.2, 0, 6.5); box(pole, [pp2[0] - n2[0] * 0.9, pp2[1] - n2[1] * 0.9], q2.t, n2, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }); }
+        // (14 Dec 2026) a dual carriageway: a grass central reserve TR_MED wide with a steel barrier TR_BARRIER high along its middle; on each side a hard
+        //   strip TR_STRIP, as many lanes as fit at TR_LANE_MIN (at most 3, at most 3.65 m each), a hard strip, and an edge line on both sides of each
+        //   carriageway. No asphalt beyond the outer hard strip (it was 5 m of it); where the trunk was cut into the pieces (r.verge) a grass verge TR_VERGE.
+        var mh = TR_MED / 2, room = hw - mh - 2 * TR_STRIP, nL = Math.max(1, Math.min(3, Math.floor(room / TR_LANE_MIN + 1e-6))), lw = Math.min(3.65, room / nL), ce = mh + TR_STRIP + nL * lw + TR_STRIP;
+        st.trunkLanes = nL; st.trunkLane = Math.round(lw * 100) / 100;
+        ribbon(med, r.l, 0, L, hw + (r.verge ? TR_VERGE : 0), 0.17, true);                                                       // the verge, under the carriageway
+        ribbon(asph, r.l, 0, L, ce, 0.19, true);
+        ribbon(med, r.l, 0, L, mh, zt + 0.12, true); st.medians++;                                                                 // the central reserve, grass, with a steel barrier along its middle
+        for (var sb = 0; sb < L - 0.5; sb += 4) { var b0 = at(r.l, sb), b1 = at(r.l, Math.min(L, sb + 4)), bm = [(b0.p[0] + b1.p[0]) / 2, (b0.p[1] + b1.p[1]) / 2], bl = Math.hypot(b1.p[0] - b0.p[0], b1.p[1] - b0.p[1]); if (bl < 0.2) continue; var bt = [(b1.p[0] - b0.p[0]) / bl, (b1.p[1] - b0.p[1]) / bl]; box(pole, bm, bt, [-bt[1], bt[0]], bl, 0.3, zt + 0.12, zt + 0.12 + TR_BARRIER); }
+        [1, -1].forEach(function (sd) { [mh + TR_STRIP, mh + TR_STRIP + nL * lw].forEach(function (o) { var edge = offset(r.l, sd * o, 0, L); ribbon(mark, edge, 0, edge.len, 0.1, zt + 0.02, false); });   // an edge line on both sides of each carriageway
+          for (var k = 1; k < nL; k++) { var lane = offset(r.l, sd * (mh + TR_STRIP + k * lw), 0, L); for (var sl2 = 4; sl2 < lane.len - 7; sl2 += 9) ribbon(mark, lane, sl2, sl2 + 4, 0.1, zt + 0.02, false); } });
+        // the lamps: one row in the central reserve, a column with an arm over each carriageway, every TR_LAMP m; none under the walkways or at a junction
+        for (var sp = 20; sp < L - 20; sp += TR_LAMP) { if (!clear(sp)) continue; var q2 = at(r.l, sp), n2 = [-q2.t[1], q2.t[0]]; if (overDeck(q2.p)) { st.lampsUnderDeck = (st.lampsUnderDeck || 0) + 1; continue; }
+          box(pole, q2.p, q2.t, n2, 0.25, 0.25, 0, TR_POLE); box(pole, q2.p, q2.t, n2, 0.25, 2 * (mh + TR_ARM), TR_POLE - 0.1, TR_POLE + 0.1); st.lamps++; st.trunkLamps = (st.trunkLamps || 0) + 1; } }
       if (r.g === 'through') for (s = 4; s < r.l.len - 7; s += 9) if (clear(s) && clear(s + 3)) ribbon(mark, r.l, s, s + 3, 0.09, 0.26, false); }); }
 
   // ---- the structure as Structure Studio makes it, and the planting factory in it -----------------------------------------
@@ -224,7 +241,7 @@
     var rooms = (F.cellPolys || []).map(function (cp) { return { r: cp.poly, b: bbox(cp.poly) }; }), wet = [], land = [];
     (snap.water || []).forEach(function (w) { (typeof w[0][0] === 'number' ? [w] : w).forEach(function (r) { wet.push({ r: r, b: bbox(r) }); }); });
     (snap.pieces || []).forEach(function (pc) { if (pc.outer && pc.outer.length > 2) land.push({ r: pc.outer, b: bbox(pc.outer) }); });
-    var segs = []; (snap.roads || []).forEach(function (r) { var P = r.pts || [], h = (r.width || 6.5) / 2; for (var i = 0; i + 1 < P.length; i++) segs.push([P[i], P[i + 1], h]); });
+    var segs = []; (snap.roads || []).forEach(function (r) { if (r.grade === 'trunk') return; var P = r.pts || [], h = (r.width || 6.5) / 2; for (var i = 0; i + 1 < P.length; i++) segs.push([P[i], P[i + 1], h]); });
     function inAny(L, p) { for (var i = 0; i < L.length; i++) { var b = L[i].b; if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue; if (inRing(p, L[i].r)) return true; } return false; }
     function street(p) { var m = Infinity; for (var i = 0; i < segs.length; i++) { var a = segs[i][0], b = segs[i][1], dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.min(a[0], b[0]) - 40 > p[0] || Math.max(a[0], b[0]) + 40 < p[0] || Math.min(a[1], b[1]) - 40 > p[1] || Math.max(a[1], b[1]) + 40 < p[1]) continue;
         var L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]) - segs[i][2]; if (d < m) m = d; } return m; }
@@ -237,6 +254,16 @@
       var end = reach >= 0 ? reach + 0.5 : Math.min(len, LAND_LEN); if (end < 1) return;
       var a = P(-LAND_BACK, -hw), b = P(end, -hw), c = P(end, hw), d = P(-LAND_BACK, hw), q = [a, b, c, d].map(function (p) { return [p[0], p[1], LAND_Z]; }); if (area([a, b, c, d]) < 0) q.reverse();
       quad(A, q[0], q[1], q[2], q[3]); st.landings++; if (reach >= 0) st.landingsToStreet++; }); }
+  // (14 Dec 2026) Structure Studio sets a pair of columns under a walkway that spans ground that is not land; where that ground is the trunk road, they
+  //   stood in its lanes. A column on the trunk's carriageway goes to its central reserve, at the nearest point of the centre line, where the walkway is
+  //   overhead there; where it is not, none: the walkway spans the road from the land on either side (18 m to 30 m). Two piers within 3 m are one.
+  function trunkPiers(snap, out, cols, st) { var T = (snap.roads || []).filter(function (r) { return r.grade === 'trunk' && r.pts && r.pts.length > 1; }).map(function (r) { return { l: line(r.pts), hw: (r.width || 18) / 2 }; });
+    st.piersMoved = 0; st.piersDropped = 0; if (!T.length) return cols; var overDeck = deckGrid(out), kept = [];
+    cols.forEach(function (c) { var best = null; T.forEach(function (t) { var q = near(t.l, [c[0], c[1]]); if (q.d < t.hw && (!best || q.d < best.d)) best = { d: q.d, p: at(t.l, q.s).p }; });
+      if (!best || best.d <= TR_MED / 2 - 0.8) { kept.push(c); return; }
+      if (!overDeck(best.p)) { st.piersDropped++; return; } var np = [best.p[0], best.p[1]].concat(c.slice(2));
+      if (kept.some(function (k) { return Math.hypot(k[0] - np[0], k[1] - np[1]) < 3; })) { st.piersDropped++; return; } kept.push(np); st.piersMoved++; });
+    return kept; }
   function structure(SS, CS, snap, F, P, opt, out, st) { var M = SS.meshes(F, P), DK = Object.assign({}, SS.deck.DEF, opt.deck || {}), deck = SS.deck.buildDeck(F, DK), dm = SS.deck.deckMesh(deck, opt.sub || DK.sub);
     function keep(arr) { var k = SS.tower.keepOutside(arr, F.towers), o = new Float32Array(k.length * 9); for (var i = 0; i < k.length; i++) o.set(arr.subarray(k[i] * 9, k[i] * 9 + 9), i * 9); return { a: o, k: k }; }
     var T = keep(dm.top), top = T.a, lv = new Uint8Array(top.length / 9), i, k; for (i = 0; i < lv.length; i++) lv[i] = dm.lvl[3 * T.k[i]];
@@ -245,6 +272,7 @@
     if (M.plaza && M.plaza.top.length) { for (i = 0; i < M.plaza.top.length / 9; i++) { A = byL[Math.min(3, M.plaza.lvl[i])]; for (k = 0; k < 9; k++) A.push(M.plaza.top[9 * i + k]); } out.deckSide = out.deckSide.concat(Array.from(M.plaza.side)); if (!opt.noBottom) out.deckBottom = out.deckBottom.concat(Array.from(M.plaza.bottom)); }
     out.deck1 = byL[1].concat(byL[0]); out.deck2 = byL[2]; out.deck3 = byL[3];
     var cols = SS.deck.columnsFit(dm.top, F.columns, DK.thick || 1).cols.concat(M.plaza ? M.plaza.cols : []), C = out.column = [];
+    cols = trunkPiers(snap, out, cols, st);
     cols.forEach(function (c) { box(C, [c[0], c[1]], [1, 0], [0, 1], 1.6, 1.6, c[3] || 0, c[2] != null ? c[2] : LZ[1] - 0.2); }); st.columns = cols.length; st.deck = deck.stats;
     // the parapet: every open edge of the deck's top
     var n = top.length / 9, map = new Map(), V = [], idx = new Int32Array(n * 3), vi; for (i = 0; i < n * 3; i++) { var key = Math.round(top[3 * i] * 50) + ',' + Math.round(top[3 * i + 1] * 50) + ',' + Math.round(top[3 * i + 2] * 20); vi = map.get(key); if (vi === undefined) { vi = V.length; V.push([top[3 * i], top[3 * i + 1], top[3 * i + 2]]); map.set(key, vi); } idx[i] = vi; }
@@ -345,6 +373,6 @@
       snap = Object.assign({}, snap, { roads: own.concat(tr) }); } structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
     var layers = {}; for (var k in out) if (out[k] && out[k].length) layers[k] = out[k] instanceof Float32Array ? out[k] : new Float32Array(out[k]); return { layers: layers, stats: st }; }
 
-  var API = { build: build, trunk: trunk, cutTrunk: cutTrunk, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET, rampOpen: RAMP_OPEN, landBack: LAND_BACK, landReach: LAND_REACH, landLen: LAND_LEN, zebraGap: ZEBRA_GAP, zebraGroup: ZEBRA_GROUP, zebraLen: ZEBRA_LEN, zebraSeek: ZEBRA_SEEK, zebraNear: ZEBRA_NEAR }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
+  var API = { build: build, trunk: trunk, cutTrunk: cutTrunk, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET, rampOpen: RAMP_OPEN, landBack: LAND_BACK, landReach: LAND_REACH, landLen: LAND_LEN, zebraGap: ZEBRA_GAP, zebraGroup: ZEBRA_GROUP, zebraLen: ZEBRA_LEN, zebraSeek: ZEBRA_SEEK, zebraNear: ZEBRA_NEAR, trMed: TR_MED, trStrip: TR_STRIP, trVerge: TR_VERGE, trLaneMin: TR_LANE_MIN, trLamp: TR_LAMP, trPole: TR_POLE, trArm: TR_ARM, trBarrier: TR_BARRIER }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CSSite = API;
 })(typeof self !== 'undefined' ? self : this);
