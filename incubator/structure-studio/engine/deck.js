@@ -68,7 +68,7 @@ function buildDeck(F, opt) {
       if (hit >= 0) cn[i] = hit; else { if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); } }); }
   const FB = F.fibres.map(f => Object.assign({}, f, { a: cn[f.a], b: cn[f.b] })), twins = cn.filter((c, i) => c !== i).length;
   const OI = outlineIndex(F.cellPolys.map(c => c.poly), 40);
-  const inSite = p => site.inSite(p), inWater = p => site.inWater(p), roadD = p => site.roadDistAll ? site.roadDistAll(p) : 1e9;
+  const onLand = p => { if (!site.landM) return true; const q = site.toPix(p), x = Math.floor(q[0]), y = Math.floor(q[1]); return x >= 0 && y >= 0 && x < site.W && y < site.H && site.landM[y * site.W + x] === 1; }, inSite = p => site.inSite(p), inWater = p => site.inWater(p), roadD = p => site.roadDistAll ? site.roadDistAll(p) : 1e9;
   const dTow = N.map(p => { let d = 1e9; for (const t of towers) d = Math.min(d, Math.hypot(p[0] - t[0], p[1] - t[1])); return d; });
   const big = towers.filter(t => !t[4]);                        // 大塔 = 主吸引点上的塔（方案甲：只有它们带 L3）
   // ---- 靠得很近的节点并成一块板：两节点间距 < merge × 走道宽时，各自的节点板会在中间的短走道上互相叠压。
@@ -126,7 +126,9 @@ function buildDeck(F, opt) {
       for (let k = 0; k <= n; k++) { const p = at(u0 + seg * k); P.push(p);
         const L_ = OI.ray(p, nrm, 1.6 * w), R_ = OI.ray(p, [-nrm[0], -nrm[1]], 1.6 * w);
         hl.push(L_ ? Math.max(L_.t, 0.25 * w) : 0.5 * w); hr.push(R_ ? Math.max(R_.t, 0.25 * w) : 0.5 * w); hitL.push(L_); hitR.push(R_);
-        let flag = 0; for (let o = -seg / 2; o <= seg / 2 + 1e-6 && !flag; o += 2) { const q = at(clamp(u0 + seg * k + o, r0, r1)); flag = inWater(q) ? 1 : roadD(q) <= w / 2 + 3 ? 3 : 0; } fl.push(flag); }   // 站点前后半段内有水 / 路都算
+        let flag = 0; for (let o = -seg / 2; o <= seg / 2 + 1e-6 && !flag; o += 2) { const q = at(clamp(u0 + seg * k + o, r0, r1)); flag = inWater(q) ? 1 : roadD(q) <= w / 2 + 3 ? 3 : 0; }   // 站点前后半段内有水 / 路都算
+        for (let o = -seg / 2; o <= seg / 2 + 1e-6 && !flag; o += 2) if (!onLand(at(clamp(u0 + seg * k + o, r0, r1)))) flag = 4;   // v0.9.58：没有水、没有路，但不在地块上（只挡地面入口）
+        fl.push(flag); }
       // 伸出红线的一端：板做到红线，沿红线平口切断（左、中、右三点各自沿走道方向走到红线上）
       const EP = {}, cutAt = (k, dir) => { const reach = (p0) => { let q = 0; if (!inSite(p0)) { for (q = -0.5; q > -0.8 * seg; q -= 0.5) if (inSite([p0[0] + t[0] * dir * q, p0[1] + t[1] * dir * q])) break; } else for (; q < 2.5 * w; q += 0.5) if (!inSite([p0[0] + t[0] * dir * (q + 0.5), p0[1] + t[1] * dir * (q + 0.5)])) break; return [p0[0] + t[0] * dir * q, p0[1] + t[1] * dir * q]; };
         EP[k] = [reach([P[k][0] + nrm[0] * hl[k], P[k][1] + nrm[1] * hl[k]]), reach(P[k]), reach([P[k][0] - nrm[0] * hr[k], P[k][1] - nrm[1] * hr[k]])]; };
@@ -155,16 +157,22 @@ function buildDeck(F, opt) {
   const order = PCS.slice().sort((p, q) => Math.min(p.a >= 0 ? dTow[p.a] : 1e9, p.b >= 0 ? dTow[p.b] : 1e9) - Math.min(q.a >= 0 ? dTow[q.a] : 1e9, q.b >= 0 ? dTow[q.b] : 1e9));
   for (const pc of order) { const n = pc.n, ml = mLvl(pc), me = mEnt(pc), pl = nPlat(pc); let lo = n - 2 >= ml ? 1 : 0, hi = n - 2 >= ml ? n - 1 : n;
     if (pc.a < 0) lo = 0; if (pc.b < 0) hi = n;
-    const side = () => (alt++ % 2 ? 0 : 2), md = mode(pc);
+    const side = () => (alt++ % 2 ? 0 : 2), md = mode(pc), alt0 = alt;
     const up = pc.a >= 0 && pc.b >= 0 ? (dTow[pc.b] < dTow[pc.a] ? 1 : -1) : pc.b >= 0 ? 1 : -1;     // 上坡朝离塔更近的一端
     if (md === 'A' || md === 'B') { let ld = pl, m3 = ml; if (n < ml + pl) { ld = n >= 3 ? 1 : 0; m3 = Math.max(1, n - ld); pc.steep = true; } pc.land = md; pc.ld = ld;
       if (md === 'A') { ramps.push({ pc, ka: ld, m: m3, up: -1, side: side(), kind: [2, 3] }); lo = Math.max(lo, ld + m3 + 1); } else { ramps.push({ pc, ka: n - m3 - ld, m: m3, up: 1, side: side(), kind: [2, 3] }); hi = Math.min(hi, n - ld - m3 - 1); } }
     // 地面入口：整条坡不压道路、不压水面
-    let ent = null; if (hi - lo >= me) { const tryAt = s => { for (let k = s; k <= s + me; k++) if (pc.fl[k] !== 0) return false; return true; };
-      if (up > 0) { for (let s = hi - me; s >= lo; s--) if (tryAt(s)) { ent = s; break; } } else { for (let s = lo; s <= hi - me; s++) if (tryAt(s)) { ent = s; break; } }
-      if (ent == null) pc.noEntry = 'road'; } else pc.noEntry = 'short';
-    if (ent != null) { ramps.push({ pc, ka: ent, m: me, up, side: side(), kind: [0, 1] }); const l = [lo, ent - 1], r = [ent + me + 1, hi]; if (l[1] - l[0] >= r[1] - r[0]) { lo = l[0]; hi = l[1]; } else { lo = r[0]; hi = r[1]; } }
+    // v0.9.58：地面入口的坡脚只落在地块上（fl 4 = 不在地块上，例如组团工作室的主干路，它在场地里、不在道路表里）
+    const findEnt = bad => { if (hi - lo < me) return null; const tryAt = s => { for (let k = s; k <= s + me; k++) if (bad(pc.fl[k])) return false; return true; };
+      if (up > 0) { for (let s = hi - me; s >= lo; s--) if (tryAt(s)) return s; } else { for (let s = lo; s <= hi - me; s++) if (tryAt(s)) return s; } return null; };
+    const split = e => { const l = [lo, e - 1], r = [e + me + 1, hi]; return l[1] - l[0] >= r[1] - r[0] ? l : r; };
+    const ent = findEnt(f => f !== 0), was = findEnt(f => f !== 0 && f !== 4);
+    if (hi - lo < me) pc.noEntry = 'short'; else if (ent == null) pc.noEntry = was != null ? 'land' : 'road';
+    // 左右轮流（alt）：这一段按原来的放法会用几次就记几次，别处的坡道左右不跟着变
+    const nOld = alt - alt0 + (was != null ? 1 : 0) + ((was != null ? split(was) : [lo, hi]).reduce((a, b) => b - a) >= ml ? 1 : 0);
+    if (ent != null) { ramps.push({ pc, ka: ent, m: me, up, side: side(), kind: [0, 1] }); [lo, hi] = split(ent); }
     if (hi - lo >= ml) { const s = lo + Math.floor((hi - lo - ml) / 2); ramps.push({ pc, ka: s, m: ml, up, side: side(), kind: [1, 2] }); }
+    alt = alt0 + nOld;
   }
   // ---- 控制网格
   const V = [], vid = new Map(), FC = [], FT = [];
@@ -459,7 +467,7 @@ function buildDeck(F, opt) {
   tipStat.cutDense = [...EXC.values()].filter(v => v.length).length;
   const cnt = k => ramps.filter(r => r.kind[0] === k).length, edge3 = PCS.filter(pc => pc.land).length;
   const stats = { ringKept, tips: tipStat, merged: [...grp.values()].filter(g => g.length > 1).length, mergedNodes: [...grp.values()].filter(g => g.length > 1).reduce((s, g) => s + g.length, 0), shortRuns: short.size, absorbed, tight, nodes: inc.size, branches: PCS.length, l3nodes: [...inc.keys()].filter(j => in3[j]).length, ringNodes, l3branches: PCS.filter(pc => mode(pc) === 'full').length, entries: cnt(0), r12: cnt(1), r23: cnt(2), edges3: edge3, steep: PCS.filter(pc => pc.steep).length, grown,
-    noEntryShort: PCS.filter(pc => pc.noEntry === 'short').length, noEntryRoad: PCS.filter(pc => pc.noEntry === 'road').length, gapOn, gapOff, arcs, badPlates, plateHull, dupes, swapped, stubDrop, looseOrder, twins, nearPairs: nearPairs.length, cutEnds: PCS.filter(pc => Object.keys(pc.EP).length).length, ctrlF: FC.length, ctrlV: V.length / 3,
+    noEntryShort: PCS.filter(pc => pc.noEntry === 'short').length, noEntryRoad: PCS.filter(pc => pc.noEntry === 'road').length, noEntryLand: PCS.filter(pc => pc.noEntry === 'land').length, gapOn, gapOff, arcs, badPlates, plateHull, dupes, swapped, stubDrop, looseOrder, twins, nearPairs: nearPairs.length, cutEnds: PCS.filter(pc => Object.keys(pc.EP).length).length, ctrlF: FC.length, ctrlV: V.length / 3,
     lenKm: PCS.reduce((s, pc) => s + pc.len, 0) / 1000 };
   return { V: new Float64Array(V), F: FC, FT, sharp, stats, in3, outline: OI, params: D,
     ramps: ramps.map(r => ({ kind: r.kind, back: [r.backHi.length, r.backLo.length], m: r.m, seg: r.pc.seg, a: r.pc.P[r.up > 0 ? r.ka : r.ka + r.m], b: r.pc.P[r.up > 0 ? r.ka + r.m : r.ka], side: r.side })) };
