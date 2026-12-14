@@ -30,7 +30,7 @@
             //   Used only where no fewer offices and no fewer shops are then within near.within of the station, and more of one of them.
             station: null, quarter: { office: 0.5, commercial: 0.35 }, near: { within: 800, reach: 600, office: 300, commercial: 300 } },
     parks: { openMax: null,   // (14 Dec 2026, 0.3.4) the most of the farmland that may become productive landscape by the links and the waterside (null: no limit); the fields opened for the 400 m rule are not held by it
-      goals: { park: 1, local: 0.7, net: 0.8, waterside: 0.5, open: [0.15, 0.3], field: 0.4 },   // what step 2 is for, shown beside what it reached (park.goals); nothing is changed to reach them
+      goals: { park: 1, local: 0.7, walk: 0.9, walkReach: 100, waterside: 0.5, open: [0.15, 0.3], field: 0.4 },   // what step 2 is for, shown beside what it reached (park.goals); nothing is changed to reach them
       waterside: { min: 50000, share: 0.5, within: 12 },   // (14 Dec 2026) the waterside open: where under half of it is park or productive landscape, its fields become productive landscape
       gap: 16, pocket: 4000, neigh: 20000, district: 200000, reach: 400, link: 600, linkOn: true,
              // (12 Dec 2026) the two set by what they are, in m2: a pocket park is under 0.4 ha (the park sizes below, as the London Plan grades them), a corner shop up to 0.75 ha;
@@ -499,11 +499,17 @@
     var gA = function (g) { return g.reduce(function (s, k) { return s + U[k].a; }, 0); }, top = function (keys) { var a = groups(keys).map(gA), t = a.reduce(function (s, v) { return s + v; }, 0); return t ? Math.max.apply(null, a) / t : 0; };
     var fA2 = 0, aA2 = 0; for (i = 0; i < n; i++) { if (z[i] === 'farm' || z[i] === 'agripark') fA2 += U[i].a; if (z[i] === 'agripark') aA2 += U[i].a; }
     var netTop = top(['public', 'agripark']), fieldTop = top(['farm', 'agripark']), openShare = fA2 ? aA2 / fA2 : 0, GL = K.goals || {}, wsOn = WS && wsA >= WS.min, wsV = wsA ? wsOpen / wsA : 0, lv = localShare(B, z), pv = hA ? 1 - noPark / hA : 1;
-    var goals = [{ key: 'park', value: pv, target: GL.park, ok: pv >= GL.park - 1e-9 }, { key: 'local', value: lv, target: GL.local, ok: lv >= GL.local }, { key: 'net', value: netTop, target: GL.net, ok: netTop >= GL.net }]
+    // (14 Dec 2026, 0.3.5) the parks reached from the three walkway levels: the share of the parks' area in parks with a cell within GL.walkReach (100 m)
+    //   of a ramp's foot (B.access: where a ramp comes down to the ground, as the site step drew it). It takes the place of the largest net of parks: the
+    //   parks are not joined by farmland but by the walkways (a prototype joining the nets over farmland joined 6 of 76). Left out where B.access is not given.
+    var walk = null; if (B.access && B.access.length) { var wa = 0, wt = 0, R2 = GL.walkReach * GL.walkReach, AC = B.access; groups(['public']).forEach(function (g) { var a0 = gA(g), hit = false;
+        for (var gi = 0; gi < g.length && !hit; gi++) { var c0 = U[g[gi]].cells; for (var ci = 0; ci < c0.length && !hit; ci += 2) { var cx = B.ox + (c0[ci] % B.W + 0.5) * G, cy = B.oy + (((c0[ci] / B.W) | 0) + 0.5) * G;
+          for (var ai = 0; ai < AC.length; ai++) { var dx = AC[ai][0] - cx, dy = AC[ai][1] - cy; if (dx * dx + dy * dy <= R2) { hit = true; break; } } } } wt += a0; if (hit) wa += a0; }); walk = wt ? wa / wt : 1; }
+    var goals = [{ key: 'park', value: pv, target: GL.park, ok: pv >= GL.park - 1e-9 }, { key: 'local', value: lv, target: GL.local, ok: lv >= GL.local }].concat(walk == null ? [] : [{ key: 'walk', value: walk, target: GL.walk, ok: walk >= GL.walk - 1e-9 }])
       .concat(wsOn ? [{ key: 'waterside', value: wsV, target: WS.share, ok: wsV >= WS.share - 1e-9 }] : []).concat([{ key: 'open', value: openShare, target: GL.open, ok: !!GL.open && openShare >= GL.open[0] && openShare <= GL.open[1] }, { key: 'field', value: fieldTop, target: GL.field, ok: fieldTop >= GL.field }]);
     return { z: z, own: own, dC: dC, cent: Zn.cent, bands: Zn.bands, shares: shares(B, z),
       park: { n: pk.length, pocket: areas.filter(function (a) { return a < K.pocket; }).length, neigh: areas.filter(function (a) { return a >= K.pocket && a < K.neigh; }).length, regional: areas.filter(function (a) { return a >= K.neigh && a < K.district; }).length, district: areas.filter(function (a) { return a >= K.district; }).length,
-        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, pocketsAdded: pocketsAdded, unmet: { shops: hA ? noShop / hA : 0, parks: hA ? noPark / hA : 0 }, shopsMoved: shopsMoved, shopsAdded: shopsAdded2, corner: Object.keys(cornerShops).map(Number), strays: left2, areas: areas, local: lv, net: netTop, fieldTop: fieldTop, openShare: openShare, capped: capped, goals: goals, waterside: { area: wsA, open: wsA ? wsOpen / wsA : 0, turned: wsTurned } } }; }
+        biggest: Math.max.apply(null, areas.concat([0])), cover: bu ? cov / bu : 0, networks: net, links: links, opened: opened, pocketsAdded: pocketsAdded, unmet: { shops: hA ? noShop / hA : 0, parks: hA ? noPark / hA : 0 }, shopsMoved: shopsMoved, shopsAdded: shopsAdded2, corner: Object.keys(cornerShops).map(Number), strays: left2, areas: areas, local: lv, net: netTop, walk: walk, fieldTop: fieldTop, openShare: openShare, capped: capped, goals: goals, waterside: { area: wsA, open: wsA ? wsOpen / wsA : 0, turned: wsTurned } } }; }
 
   // ---- what is drawn under the masses ----------------------------------------------------------------------------
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
@@ -617,6 +623,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.3.4', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.3.5', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
