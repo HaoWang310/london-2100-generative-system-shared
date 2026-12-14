@@ -13,7 +13,7 @@
    CSSite.build(SS, CS, snapshot, F, P, { tower, deck, sub, cell }) -> { layers, stats }     EPSG:27700 metres, z up */
 (function (root) {
   'use strict';
-  var FLOOR = 3.6, PLATE_IN = 0.45, BOW = 0.14, EDGE = 3.2, RING = 4.6, TRAY_IN = 2.4, TRAY_DEEP = 12, RAMP_CLEAR = 9, PARAPET = 1.2, RAMP_OPEN = 0.3, LAND_BACK = 1.5, LAND_REACH = 15, LAND_LEN = 6, LAND_Z = 0.02, LAND_EDGE = 0.5, ZEBRA_GAP = 15, ZEBRA_LEN = 4.65, ZEBRA_SEEK = 30, ZEBRA_NEAR = 40, STRIP_RAMP = 4, STRIP_MIN = 1, TRAY_GAP = 0.5, TRAY_OUT = 3.8, WEB_DEEP = 3.2, WEB_RAMP = 4, SLIT = 600, FILLET = 4;
+  var FLOOR = 3.6, PLATE_IN = 0.45, BOW = 0.14, EDGE = 3.2, RING = 4.6, TRAY_IN = 2.4, TRAY_DEEP = 12, RAMP_CLEAR = 9, PARAPET = 1.2, RAMP_OPEN = 0.3, LAND_BACK = 1.5, LAND_REACH = 15, LAND_LEN = 6, LAND_Z = 0.02, LAND_EDGE = 0.5, ZEBRA_GAP = 15, ZEBRA_GROUP = 40, ZEBRA_LEN = 4.65, ZEBRA_SEEK = 30, ZEBRA_NEAR = 40, STRIP_RAMP = 4, STRIP_MIN = 1, TRAY_GAP = 0.5, TRAY_OUT = 3.8, WEB_DEEP = 3.2, WEB_RAMP = 4, SLIT = 600, FILLET = 4;
 
   // ---- small geometry -------------------------------------------------------------------------------------------
   function hull(P) { P = P.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }); var n = P.length, H = [], k = 0, i;
@@ -168,8 +168,14 @@
     //   every other street within ZEBRA_NEAR of the junction (not only those that join it: a street ending a little way off counts too); a street
     //   that runs on the same line (its centre within 2 m, parallel) is the same street, not one to keep clear of. No room within ZEBRA_SEEK: none.
     //   Its way is the street's over the crossing's whole length (ZEBRA_LEN), not over the first metre, which a bend in the line can turn.
+    // (14 Dec 2026, engine 0.3.3) junctions close together are one junction. Where the next junction with crossings along a street is less than
+    //   ZEBRA_GROUP away, the stretch between the two is inside the one large junction: no crossing, stop line or signal on it; the streets that
+    //   leave the group keep theirs. Before, three or four junctions 20–40 m apart each drew all their crossings: one every 20–30 m along a street.
+    roads.forEach(function (r) { r.js = []; }); J.forEach(function (j, ji) { var seen = []; j.arms.forEach(function (a) { if (seen.indexOf(a.r) < 0) { seen.push(a.r); a.r.js.push([a.s, ji]); } }); });
+    function inside(a, ji) { var best = Infinity; a.r.js.forEach(function (e) { if (e[1] === ji) return; var d = a.sg * (e[0] - a.s); if (d > 1 && d < best) best = d; }); return best < ZEBRA_GROUP; }
+    st.zebraInside = 0;
     var cand = []; st.zebraNoRoom = 0; J.forEach(function (j, ji) { var near40 = roads.filter(function (o) { return near(o.l, j.p).d < ZEBRA_NEAR; });
-      j.arms.forEach(function (a) { var others = near40.filter(function (o) { return o !== a.r; }), hw = a.r.w / 2, d0 = 0, ok = !others.length;
+      j.arms.forEach(function (a) { if (inside(a, ji)) { st.zebraInside++; return; } var others = near40.filter(function (o) { return o !== a.r; }), hw = a.r.w / 2, d0 = 0, ok = !others.length;
         for (d0 = 0; !ok && d0 < ZEBRA_SEEK; d0 += 0.5) { var Q = at(a.r.l, a.s + a.sg * d0), pt = Q.p, nn = [-Q.t[1], Q.t[0]], pts = [pt, [pt[0] + nn[0] * hw, pt[1] + nn[1] * hw], [pt[0] - nn[0] * hw, pt[1] - nn[1] * hw]];
           ok = !others.some(function (o) { var nr = near(o.l, pt); if (nr.d < 2) { var ot = at(o.l, nr.s).t; if (Math.abs(ot[0] * Q.t[0] + ot[1] * Q.t[1]) > 0.97) return false; } return pts.some(function (p) { return near(o.l, p).d < o.w / 2 + 1; }); }); if (ok) break; }
         if (!ok) { st.zebraNoRoom++; return; }
@@ -193,7 +199,7 @@
       box(mark, [q[0] + t[0] * 4.6, q[1] + t[1] * 4.6], t, n, 0.35, w - 0.8, 0, zz);
       var pp = [q[0] + t[0] * 5.2 - n[0] * (w / 2 + 0.9), q[1] + t[1] * 5.2 - n[1] * (w / 2 + 0.9)], fr = [pp[0] - t[0] * 0.27, pp[1] - t[1] * 0.27];     // traffic keeps left: the signal stands on the left of the approach
       box(pole, pp, t, n, 0.22, 0.22, 0, 4.2); box(head, pp, t, n, 0.5, 0.45, 4.2, 5.4); box(R, fr, t, n, 0.06, 0.26, 4.96, 5.14); box(Am, fr, t, n, 0.06, 0.26, 4.71, 4.89); box(Gn, fr, t, n, 0.06, 0.26, 4.46, 4.64); });
-    st.junctions = J.length; st.zebras = kept.length; st.crossings = kept.map(function (z) { return z.poly; }); st.zebraAt = kept.map(function (z) { return { road: roads.indexOf(z.r), j: z.j, sg: z.sg, s: z.sq, q: z.q, t: z.t, w: z.w }; }); st.medians = 0; st.lamps = 0;
+    st.junctions = J.length; st.zebras = kept.length; st.crossings = kept.map(function (z) { return z.poly; }); st.zebraAt = kept.map(function (z) { return { road: roads.indexOf(z.r), j: z.j, sg: z.sg, s: z.sq, js: z.s, q: z.q, t: z.t, w: z.w }; }); st.medians = 0; st.lamps = 0;
     roads.forEach(function (r) { var near_ = J.filter(function (j) { return near(r.l, j.p).d < 4; }).map(function (j) { return { s: near(r.l, j.p).s, r: j.w / 2 + 9.5 }; }), clear = function (s) { return !near_.some(function (j) { return Math.abs(j.s - s) < j.r; }); };
       if (r.g === 'main') { var s0 = -1; for (var s = 0; s <= r.l.len + 1; s += 1) { var ok = s <= r.l.len && clear(s) && s > 2 && s < r.l.len - 2; if (ok && s0 < 0) s0 = s; if (!ok && s0 >= 0) { if (s - 1 - s0 >= 8) { ribbon(mark, r.l, s0, s - 1, 1.34, 0.33, true); ribbon(med, r.l, s0, s - 1, 1.2, 0.36, true); st.medians++; } s0 = -1; } }
         for (var i = 0, sl = 20; sl < r.l.len - 20; sl += 42, i++) { if (!clear(sl)) continue; var q = at(r.l, sl), sd = i % 2 ? 1 : -1, n = [-q.t[1] * sd, q.t[0] * sd], pp = [q.p[0] + n[0] * (r.w / 2 + 0.8), q.p[1] + n[1] * (r.w / 2 + 0.8)]; box(pole, pp, q.t, n, 0.2, 0.2, 0, 6.5); box(pole, [pp[0] - n[0] * 0.9, pp[1] - n[1] * 0.9], q.t, n, 0.25, 1.8, 6.4, 6.6); st.lamps++; } }
@@ -338,6 +344,6 @@
       snap = Object.assign({}, snap, { roads: own.concat(tr) }); } structure(SS, CS, snap, F, P, opt, out, st); towers(SS, F, opt.tower, out, st); streets(snap, out, st);
     var layers = {}; for (var k in out) if (out[k] && out[k].length) layers[k] = out[k] instanceof Float32Array ? out[k] : new Float32Array(out[k]); return { layers: layers, stats: st }; }
 
-  var API = { build: build, trunk: trunk, cutTrunk: cutTrunk, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET, rampOpen: RAMP_OPEN, landBack: LAND_BACK, landReach: LAND_REACH, landLen: LAND_LEN, zebraGap: ZEBRA_GAP, zebraLen: ZEBRA_LEN, zebraSeek: ZEBRA_SEEK, zebraNear: ZEBRA_NEAR }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
+  var API = { build: build, trunk: trunk, cutTrunk: cutTrunk, decodeTower: decodeTower, RULES: { floor: FLOOR, plateIn: PLATE_IN, bow: BOW, edge: EDGE, ring: RING, trayIn: TRAY_IN, rampClear: RAMP_CLEAR, stripRamp: STRIP_RAMP, stripMin: STRIP_MIN, parapet: PARAPET, rampOpen: RAMP_OPEN, landBack: LAND_BACK, landReach: LAND_REACH, landLen: LAND_LEN, zebraGap: ZEBRA_GAP, zebraGroup: ZEBRA_GROUP, zebraLen: ZEBRA_LEN, zebraSeek: ZEBRA_SEEK, zebraNear: ZEBRA_NEAR }, _hull: hull, _inset: inset, _straight: straight, _overlap: overlap, _area: area };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CSSite = API;
 })(typeof self !== 'undefined' ? self : this);
