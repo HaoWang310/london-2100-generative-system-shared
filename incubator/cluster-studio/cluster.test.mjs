@@ -365,3 +365,36 @@ test('The parcels’ edges: their room’s own outline and the footway’s outer
   assert.ok(rest.length > 3000 && share(rest, 0.25) >= 0.99, 'along the walkways: ' + share(rest, 0.25).toFixed(3) + ' of ' + rest.length + ' (0.70 before)');
   for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(K.shares[u] - CS.parks(B, Z).shares[u]) < 1e-12, 'drawing the edges changes no share: ' + u);
 });
+
+// (14 Dec 2026, engine 0.3.3) the local parks, the scraps of farmland, the waterside
+const fullZin = id => { const S = loopSite(id), Zin = { ...S.Zin, station: S.pl.at }, ta = CS.trunkAuto(S.B, Zin); if (ta) Zin.trunk = ta.trunk; return { ...S, Zin }; };
+const fieldGroups = (B, z, keys) => { const n = B.parcels.length, seen = new Uint8Array(n), out = []; for (let s = 0; s < n; s++) { if (seen[s] || !keys.includes(z[s])) continue; let a = 0; const st = [s]; seen[s] = 1; while (st.length) { const q = st.pop(); a += B.parcels[q].a; B.near[q].forEach(b => { if (!seen[b] && keys.includes(z[b])) { seen[b] = 1; st.push(b); } }); } out.push(a); } return out; };
+
+test('The local parks: a settlement’s park of 1.2–2 ha is made up to 2 ha where 5 points more of the housing then has one within 400 m; the parks’ total, the 400 m rules and the main park hold; else the plan as it was', () => {
+  const L = CS.DEFAULTS.zone.local; assert.deepEqual([L.from, L.to, L.keep, L.gain], [12000, 20000, 4000, 0.05]);
+  for (const id of ['S8', 'S5']) { const { B, Zin } = fullZin(id), Z1 = CS.zone(B, Zin), K1 = CS.parks(B, Z1), Z0 = CS.zone(B, { ...Zin, local: { to: 0 } }), K0 = CS.parks(B, Z0);
+    assert.ok(Z1.used.local && !Z0.used.local, id + ': used');
+    assert.ok(K1.park.local >= K0.park.local + 0.05, id + ': housing with a park of 2 ha within 400 m ' + K0.park.local.toFixed(2) + ' -> ' + K1.park.local.toFixed(2));
+    assert.ok(Math.abs(K1.shares.public - K0.shares.public) < 0.006 && Math.abs(Z1.shares.public - Z1.target.public) <= CS.tolOf(B) + 1e-9, id + ': the parks’ total is the same');
+    assert.ok(K1.park.unmet.parks <= K0.park.unmet.parks + 1e-9 && K1.park.biggest >= 0.9 * K0.park.biggest, id + ': the 400 m rule and the main park hold');
+    if (Z0.used.quarter) assert.ok(Z1.used.quarter, id + ': the station quarter stays'); }
+  { const { B, Z } = run('station-p2'), Z0 = CS.zone(B, { local: { to: 0 } }); assert.ok(!Z.used.local, 'Station P2: under 5 points to gain, not used'); assert.deepEqual(Array.from(Z.z), Array.from(Z0.z), 'and the plan is the one without it'); }
+});
+
+test('A scrap of farmland on its own, under 0.3 ha, is taken by the park beside it or the use around it, within the shares’ tolerance', () => {
+  assert.equal(CS.DEFAULTS.zone.scrapFarm, 3000);
+  const { B, Zin } = fullZin('S4'), Z1 = CS.zone(B, Zin), Z0 = CS.zone(B, { ...Zin, scrapFarm: 0 }), small = z => fieldGroups(B, z, ['farm']).filter(a => a < 3000).length;
+  assert.ok(Z1.scraps >= 3 && Z0.scraps === 0 && small(Z1.z) < small(Z0.z), 'S4: ' + Z1.scraps + ' taken; pieces under 0.3 ha ' + small(Z0.z) + ' -> ' + small(Z1.z));
+  for (const u of ['housing', 'public', 'office', 'commercial', 'farm']) assert.ok(Math.abs(Z1.shares[u] - Z1.target[u]) <= CS.tolOf(B) + 1e-9, 'S4: ' + u + ' within the tolerance');
+  Z1.z.forEach((u, k) => { if (u !== Z0.z[k]) assert.ok(Z0.z[k] === 'farm' && B.parcels[k].a < 3000, 'only scraps of farmland change'); });
+});
+
+test('The waterside open: where under half of it is park or productive landscape, the fields on the water become productive landscape; nothing else changes', () => {
+  const W = CS.DEFAULTS.parks.waterside; assert.deepEqual([W.min, W.share, W.within], [50000, 0.5, 12]);
+  { const { B, Zin } = fullZin('S7'), Z = CS.zone(B, Zin), K1 = CS.parks(B, Z), K0 = CS.parks(B, Z, { waterside: { min: 1e12 } }), w1 = K1.park.waterside, w0 = K0.park.waterside;
+    assert.ok(w0.open < 0.1 && w0.turned === 0 && w1.open >= 0.5 && w1.turned >= 1, 'S7: ' + w0.open.toFixed(2) + ' -> ' + w1.open.toFixed(2) + ', ' + w1.turned + ' fields');
+    K1.z.forEach((u, k) => { if (u !== K0.z[k]) assert.ok(K0.z[k] === 'farm' && u === 'agripark' && B.parcels[k].dW <= W.within, 'only fields on the water, to productive landscape'); });
+    assert.ok(Math.abs(K1.shares.farm + K1.shares.agripark - K0.shares.farm - K0.shares.agripark) < 1e-12, 'the farmland’s total is the same'); }
+  { const { B, Z, K } = run('station-p2'); assert.ok(K.park.waterside.area >= W.min && K.park.waterside.open >= 0.5, 'Station P2: ' + K.park.waterside.open.toFixed(2) + ' of ' + (K.park.waterside.area / 1e4).toFixed(1) + ' ha'); }
+  assert.ok(/K\.park\.waterside\.open/.test(page) && /K\.park\.local/.test(page), 'the page shows both');
+});

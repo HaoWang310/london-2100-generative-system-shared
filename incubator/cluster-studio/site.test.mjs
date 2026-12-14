@@ -99,3 +99,11 @@ test('The crossings: one where two junctions are close; one where two streets ru
   assert.equal(on, 0, 'a crossing lying on another street');
   assert.ok(skew <= 0.01 * Z.length, 'crossings more than 15° off their street: ' + skew + ' of ' + Z.length);
 });
+
+test('Junctions close together are one junction: no crossing on the street between two of them less than 40 m apart', () => {
+  const RU = CSSite.RULES, Z = st.zebraAt; assert.equal(RU.zebraGroup, 40);
+  assert.ok(st.zebraInside >= 50, 'the arms between junctions close together, left without a crossing: ' + st.zebraInside);
+  let bad = 0; Z.forEach(z => Z.forEach(o => { if (o.road !== z.road || o.j === z.j) return; const d = z.sg * (o.js - z.js); if (d > 1 && d < RU.zebraGroup) bad++; }));
+  assert.equal(bad, 0, 'a crossing looking at another junction with crossings less than 40 m along its street');
+  assert.ok(st.zebras > 300 && st.zebras < 500, 'Station P2: ' + st.zebras + ' crossings (515 before, 554 before that)');
+});
