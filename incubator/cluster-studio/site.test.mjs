@@ -107,3 +107,16 @@ test('Junctions close together are one junction: no crossing on the street betwe
   assert.equal(bad, 0, 'a crossing looking at another junction with crossings less than 40 m along its street');
   assert.ok(st.zebras > 300 && st.zebras < 500, 'Station P2: ' + st.zebras + ' crossings (515 before, 554 before that)');
 });
+
+test('Step 2 measures its parks from the walkways: the share of the parks’ area within 100 m of a ramp’s foot, from the ramps this step draws', () => {
+  assert.ok(Array.isArray(st.rampAt) && st.rampAt.length === st.rampFeet && st.rampAt.length > 50, 'one point a ramp’s foot: ' + st.rampAt.length);
+  const ramps = SS.deck.buildDeck(F, SS.deck.DEF).ramps.filter(r => r.kind[0] === 0); st.rampAt.forEach(p => assert.ok(ramps.some(r => Math.hypot(r.a[0] - p[0], r.a[1] - p[1]) < 0.2), 'at a ramp’s foot'));
+  const B = CS.base(snap, F); B.trunkRuns = st.trunk || []; B.access = st.rampAt; const Z = CS.zone(B), K = CS.parks(B, Z), D = CS.DEFAULTS.parks.goals;
+  const keys = K.park.goals.map(g => g.key); assert.ok(keys[2] === 'walk' && !keys.includes('net'), 'the walkway goal in the place of the largest net: ' + keys);
+  // by hand: a park counts where one of its cells is within 100 m of a ramp's foot
+  const U = B.parcels, n = U.length, z = K.z, seen = new Uint8Array(n); let a = 0, t = 0;
+  for (let s0 = 0; s0 < n; s0++) { if (seen[s0] || z[s0] !== 'public') continue; const g = [s0], q = [s0]; seen[s0] = 1; while (q.length) { const k = q.pop(); B.near[k].forEach(b => { if (!seen[b] && z[b] === 'public') { seen[b] = 1; q.push(b); g.push(b); } }); }
+    const ga = g.reduce((s, k) => s + U[k].a, 0), hit = g.some(k => Array.from(U[k].cells).some((c, i) => i % 2 === 0 && st.rampAt.some(p => Math.hypot(p[0] - (B.ox + (c % B.W + 0.5) * B.G), p[1] - (B.oy + (((c / B.W) | 0) + 0.5) * B.G)) <= D.walkReach))); t += ga; if (hit) a += ga; }
+  const G = K.park.goals.find(g => g.key === 'walk'); assert.ok(Math.abs(G.value - a / t) < 1e-9 && G.target === 0.9 && G.ok === (a / t >= 0.9), 'Station P2: ' + (G.value * 100).toFixed(1) + '%');
+  assert.ok(page.includes('B.access = SITE.stats.rampAt'), 'the page hands the ramps’ feet to the zoning');
+});

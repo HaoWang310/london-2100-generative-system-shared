@@ -401,12 +401,12 @@ test('The waterside open: where under half of it is park or productive landscape
 
 test('Step 2 has its goals and three controls: the linking distance, the most of the farmland opened, the waterside to be open; at their defaults the plan is as it was', () => {
   const { B, Z, K } = run('station-p2'), D = CS.DEFAULTS.parks, same = (a, b) => assert.deepEqual(Array.from(a.z), Array.from(b.z));
-  assert.ok(D.link === 600 && D.openMax === null && D.waterside.share === 0.5 && D.goals.local === 0.7 && D.goals.net === 0.8 && D.goals.field === 0.4 && D.goals.open[0] === 0.15 && D.goals.open[1] === 0.3);
+  assert.ok(D.link === 600 && D.openMax === null && D.waterside.share === 0.5 && D.goals.local === 0.7 && D.goals.walk === 0.9 && D.goals.walkReach === 100 && D.goals.field === 0.4 && D.goals.open[0] === 0.15 && D.goals.open[1] === 0.3);
   same(K, CS.parks(B, Z, { link: 600, openMax: null, waterside: { share: 0.5 } }));
-  assert.deepEqual(K.park.goals.map(g => g.key), ['park', 'local', 'net', 'waterside', 'open', 'field'], 'six goals where the waterside is 5 ha or more');
+  assert.deepEqual(K.park.goals.map(g => g.key), ['park', 'local', 'waterside', 'open', 'field'], 'five goals without the ramps (B.access; the walkway goal is tested in site.test.mjs), the waterside 5 ha or more');
   for (const g of K.park.goals) assert.ok(g.value >= 0 && g.value <= 1 + 1e-9 && typeof g.ok === 'boolean', g.key + ': ' + g.value);
   const G = Object.fromEntries(K.park.goals.map(g => [g.key, g])); assert.ok(G.park.ok && G.park.value === 1 && Math.abs(G.local.value - K.park.local) < 1e-12 && Math.abs(G.open.value - K.shares.agripark / (K.shares.agripark + K.shares.farm)) < 1e-9 && G.waterside.ok);
-  assert.ok(G.net.value === K.park.net && K.park.net > 0.2 && K.park.fieldTop > 0.2 && K.park.capped === 0);
+  assert.ok(K.park.walk === null && K.park.net > 0.2 && K.park.fieldTop > 0.2 && K.park.capped === 0);
   // the limit on the farmland opened: the shortest links first, the others left out; only farmland and productive landscape differ
   const K1 = CS.parks(B, Z, { openMax: 0.1 }); assert.ok(K1.park.capped > 0 && K1.park.links < K.park.links && K1.shares.agripark < K.shares.agripark, 'a tenth of the farmland: ' + K1.park.links + ' of ' + K.park.links + ' links, ' + K1.park.capped + ' held');
   assert.ok(K1.park.openShare <= 0.1 + K1.park.opened * 0.03, 'held to the limit (the fields opened for the 400 m rule aside): ' + K1.park.openShare.toFixed(3));

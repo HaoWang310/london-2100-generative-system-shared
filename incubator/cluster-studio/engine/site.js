@@ -218,7 +218,8 @@
   //   lies along its walkway's edge, within LAND_EDGE of the room beside it: its sides are tested that far in, and the landing is laid just under
   //   the parcels (LAND_Z), so the little of it beside a room is under the parcel's ground.
   function landings(CS, snap, F, deck, lowV, out, st) { var A = out.landing = [], FW = (CS && CS.DEFAULTS && CS.DEFAULTS.street && CS.DEFAULTS.street.footway) || 1.5;
-    st.landings = 0; st.landingsToStreet = 0; st.rampFeet = 0;
+    // (14 Dec 2026) st.rampAt: where the walkways reach the ground, one point a ramp's foot; Cluster Studio's step 2 measures its parks from here
+    st.landings = 0; st.landingsToStreet = 0; st.rampFeet = 0; st.rampAt = [];
     function bbox(r) { var b = [Infinity, Infinity, -Infinity, -Infinity]; r.forEach(function (p) { if (p[0] < b[0]) b[0] = p[0]; if (p[0] > b[2]) b[2] = p[0]; if (p[1] < b[1]) b[1] = p[1]; if (p[1] > b[3]) b[3] = p[1]; }); return b; }
     var rooms = (F.cellPolys || []).map(function (cp) { return { r: cp.poly, b: bbox(cp.poly) }; }), wet = [], land = [];
     (snap.water || []).forEach(function (w) { (typeof w[0][0] === 'number' ? [w] : w).forEach(function (r) { wet.push({ r: r, b: bbox(r) }); }); });
@@ -230,7 +231,7 @@
     function blocked(p) { return !inAny(land, p) || inAny(wet, p) || inAny(rooms, p); }
     (deck.ramps || []).forEach(function (r) { if (!r.kind || r.kind[0] !== 0 || !r.a || !r.b) return; var ax = r.a[0], ay = r.a[1], dx = ax - r.b[0], dy = ay - r.b[1], L = Math.hypot(dx, dy) || 1, u = [dx / L, dy / L], n = [-u[1], u[0]];
       var tip = -Infinity, lo = Infinity, hi = -Infinity, k = 0; lowV.forEach(function (v) { if (Math.hypot(v[0] - ax, v[1] - ay) > 20) return; var pu = (v[0] - ax) * u[0] + (v[1] - ay) * u[1], pn = (v[0] - ax) * n[0] + (v[1] - ay) * n[1]; k++; if (pu > tip) tip = pu; if (pn < lo) lo = pn; if (pn > hi) hi = pn; });
-      if (k < 2 || hi - lo < 2) return; st.rampFeet++; var hw = (hi - lo) / 2, c0 = (hi + lo) / 2;
+      if (k < 2 || hi - lo < 2) return; st.rampFeet++; st.rampAt.push([+ax.toFixed(1), +ay.toFixed(1)]); var hw = (hi - lo) / 2, c0 = (hi + lo) / 2;
       function P(s, o) { return [ax + u[0] * (tip + s) + n[0] * (c0 + o), ay + u[1] * (tip + s) + n[1] * (c0 + o)]; }
       var len = -1, reach = -1; for (var s = 0; s <= LAND_REACH + 1e-9; s += 0.5) { if (street(P(s, 0)) <= FW) { reach = s; break; } if (blocked(P(s, 0)) || blocked(P(s, LAND_EDGE - hw)) || blocked(P(s, hw - LAND_EDGE))) break; len = s; }
       var end = reach >= 0 ? reach + 0.5 : Math.min(len, LAND_LEN); if (end < 1) return;
