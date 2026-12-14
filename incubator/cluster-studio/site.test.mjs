@@ -65,3 +65,37 @@ test('Station P2: a trunk road runs in the gap between the pieces of the site, d
   assert.equal(snap.roads.some(r => r.grade === 'trunk'), false, 'the snapshot is not changed');
   const none = CSSite.build(SS, CS, Object.assign({}, snap, { pieces: [snap.pieces[0]] }), F, P, { cell: 3, sub: 1 }).stats; assert.equal(none.trunk.length, 0, 'one piece: no gap, no trunk road');
   assert.ok(/trunk: 0\.25/.test(read('cluster-studio/engine/site.js')) && L.median.length > 0 && L.asphalt.length > 0); });
+
+// (14 Dec 2026) the ramps' mouths, their landings, the crossings
+const seg = (pts, p) => { let best = { d: Infinity, t: [1, 0] }; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]), l = Math.sqrt(L2); if (d < best.d) best = { d, t: [dx / l, dy / l] }; } return best; };
+const inRing = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+
+test('A ramp’s mouth is open: no parapet across the edge where it meets the ground; its sides start there', () => {
+  const RU = CSSite.RULES, par = L.parapet; assert.equal(RU.rampOpen, 0.3);
+  for (let i = 0; i < par.length; i += 18) assert.ok(!(par[i + 2] < RU.rampOpen && par[i + 5] < RU.rampOpen), 'a parapet on the ground at ' + par[i].toFixed(1) + ', ' + par[i + 1].toFixed(1));
+  const feet = SS.deck.buildDeck(F, SS.deck.DEF).ramps.filter(r => r.kind[0] === 0).length;
+  assert.ok(feet > 50 && st.rampFeet === feet, 'every ramp down to the ground found: ' + st.rampFeet + ' of ' + feet);
+  assert.ok(st.parapetOpen > 10 * feet * 0.8, 'about 12 m of parapet left off each mouth: ' + st.parapetOpen.toFixed(0) + ' m');
+});
+
+test('A landing at the foot of each ramp, on the ground under the walkways only: never on a room, the water or off the site; on to a street where one is near', () => {
+  const RU = CSSite.RULES, A = L.landing; assert.ok(A && A.length, 'the landings are drawn');
+  assert.ok(st.landings >= 0.8 * st.rampFeet && st.landingsToStreet >= 1, st.landings + ' landings for ' + st.rampFeet + ' feet, ' + st.landingsToStreet + ' on to a street');
+  assert.ok(RU.landReach === 15 && RU.landLen === 6 && RU.landBack === 1.5);
+  const water = (snap.water || []).flatMap(w => typeof w[0][0] === 'number' ? [w] : w);
+  for (let i = 0; i < A.length; i += 18) { const c = [(A[i] + A[i + 3] + A[i + 6] + A[i + 12]) / 4, (A[i + 1] + A[i + 4] + A[i + 7] + A[i + 13]) / 4];
+    for (let k = 2; k < 18; k += 3) assert.ok(Math.abs(A[i + k] - 0.02) < 1e-6, 'laid just under the parcels');
+    assert.ok(!F.cellPolys.some(cp => inRing(c, cp.poly)) && !water.some(r => inRing(c, r)) && (snap.pieces || []).some(pc => inRing(c, pc.outer)), 'a landing off the ground under the walkways at ' + c.map(v => v.toFixed(1))); }
+  assert.ok(/landing: \['structure', '#B4B6B2', 0, 5\]/.test(page), 'drawn in the footway’s colour, with the structure');
+});
+
+test('The crossings: one where two junctions are close; one where two streets run on one line; across their street, none lying on another', () => {
+  const RU = CSSite.RULES, Z = st.zebraAt, roads = (snap.roads || []).filter(r => r.pts && r.pts.length > 1), mid = z => [z.q[0] + z.t[0] * RU.zebraLen / 2, z.q[1] + z.t[1] * RU.zebraLen / 2];
+  assert.ok(st.zebras > 100 && Z.length === st.zebras && RU.zebraGap === 15);
+  let facing = 0; for (let a = 0; a < Z.length; a++) for (let b = a + 1; b < Z.length; b++) { const A = Z[a], B = Z[b]; if (A.road !== B.road || A.j === B.j || A.sg === B.sg) continue; const lo = A.sg > 0 ? A : B, hi = A.sg > 0 ? B : A; if (lo.s < hi.s && Math.abs(A.s - B.s) <= 80 && (hi.s - RU.zebraLen) - (lo.s + RU.zebraLen) < RU.zebraGap) facing++; }
+  assert.equal(facing, 0, 'two crossings facing each other with less than 15 m between them');
+  let on = 0, skew = 0; Z.forEach(z => { const c = mid(z); roads.forEach((r, ri) => { if (ri === z.road) return; const n = seg(r.pts, c); if (n.d < (r.width || 6.5) / 2 - 0.5 && !(n.d < 2 && Math.abs(n.t[0] * z.t[0] + n.t[1] * z.t[1]) > 0.97)) on++; });
+    const own = seg(roads[z.road].pts, c); if (Math.acos(Math.min(1, Math.abs(own.t[0] * z.t[0] + own.t[1] * z.t[1]))) * 180 / Math.PI > 15) skew++; });
+  assert.equal(on, 0, 'a crossing lying on another street');
+  assert.ok(skew <= 0.01 * Z.length, 'crossings more than 15° off their street: ' + skew + ' of ' + Z.length);
+});

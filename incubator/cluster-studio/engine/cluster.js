@@ -33,7 +33,7 @@
              pocketMax: 4000, shopMax: 7500, slack: 0.008 },
     // (12 Dec 2026) the street edge as drawn: the footway between the carriageway and the parcels (as wide as the strip the parcels are cut back by,
     //   road width / 2 + 1.5 m) and the radius the carriageways of two streets are joined by at a junction
-    street: { footway: 1.5, corner: 4 },
+    street: { footway: 1.5, corner: 4, lot: 2 },
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95,
             floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true },
     account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
@@ -195,24 +195,44 @@
         for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) { var px = ox + (x + 0.5) * G, py = oy + (y + 0.5) * G, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py) - h, c = y * W + x;
           if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } } }
       seen.forEach(function (c) { var e0 = edge[c], e1 = tmpE[c], hh = Math.max(KR - Math.abs(e0 - e1), 0) / KR; edge[c] = Math.min(e0, e1) - hh * hh * KR / 4; tmpE[c] = 1e9; }); seen.length = 0; });
-    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
+    var rings = rooms.map(function (r) { return ring(F.cellPolys[r.cell].poly); });   // (14 Dec 2026) each room's own outline, for drawing its parcels' edges exactly
+    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, rings: rings, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
       dWater: dWater, dDeck: dDeck, dRoad: dRoad, siteA: siteA, edge: edge, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
 
   // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
   function sdOf(B, p) { if (B.sd[p.id]) return B.sd[p.id]; var pad = 10, i0 = Math.max(0, p.box[0] - pad), j0 = Math.max(0, p.box[1] - pad), i1 = Math.min(B.W - 1, p.box[2] + pad), j1 = Math.min(B.H - 1, p.box[3] + pad), w = i1 - i0 + 1, h = j1 - j0 + 1, m = new Uint8Array(w * h), o = new Uint8Array(w * h), k;
     for (k = 0; k < p.cells.length; k++) { var c = p.cells[k]; m[(((c / B.W) | 0) - j0) * w + (c % B.W - i0)] = 1; } for (k = 0; k < w * h; k++) o[k] = m[k] ? 0 : 1;
     var din = edt(o, w, h), dout = edt(m, w, h), f = new Float32Array(w * h), mx = 0, am = 0; for (k = 0; k < w * h; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, w, h, 2);
-    toStreet(B, f, m, w, h, i0, j0, function (c) { return B.room[c] === p.room; });
+    exact(B, f, w, h, i0, j0, [p.room]);
     for (k = 0; k < w * h; k++) if (f[k] > mx) { mx = f[k]; am = k; }
     return (B.sd[p.id] = { f: f, w: w, h: h, i0: i0, j0: j0, x0: B.ox + (i0 + 0.5) * G, y0: B.oy + (j0 + 0.5) * G, max: mx, ax: B.ox + (i0 + am % w + 0.5) * G, ay: B.oy + (j0 + ((am / w) | 0) + 0.5) * G }); }
-  // (12 Dec 2026) a field drawn to the street: within 4 m of the footway's outer edge (B.edge − footway) the field is that exact distance, blended back
-  //   to its own over the next 2 m. The cells it may take are its own and the road strip's cells beside them (within two cells) whose room `own` accepts:
-  //   so the edge runs with the street, no step of the grid in it, and no further than the footway. A window w × h of the grid from (i0, j0); m: its mask.
-  function toStreet(B, f, m, w, h, i0, j0, own) { if (!B.edge) return; var FW = DEF.street.footway, k, near = new Uint8Array(w * h);
-    for (k = 0; k < w * h; k++) if (m[k]) { var x = k % w, y = (k / w) | 0; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) { var X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) near[Y * w + X] = 1; } }
-    for (k = 0; k < w * h; k++) { var c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w, e = B.edge[c] - FW; if (!(e < 6 && e > -6)) continue;
-      if (m[k] || (near[k] && B.road[c] && !B.water[c] && own(c))) { var wt = Math.max(0, Math.min(1, (6 - Math.abs(e)) / 2)); f[k] = wt * e + (1 - wt) * f[k]; }
-      else if (e < 0) f[k] = Math.min(f[k], e); } }
+  // (14 Dec 2026) a parcel's field drawn exactly. Its edge is the nearest of three: its room's own outline (the room polygon Structure Studio drew),
+  //   the footway's outer edge (B.edge − footway), and the water and the site's own line (from the grid, as before); where the room's line meets the
+  //   street the corner is rounded by DEF.street.lot. All three are exact distances, so the edge has no step of the grid in it. Before (12 Dec) the
+  //   field near a street was swapped for the street's distance in the parcel's own cells only, and changed sign at the cell beside them: a 2 m stair.
+  //   f: the field of the mask on a window w × h of the grid from (i0, j0), blurred; ids: the rooms whose outlines bound it (their union).
+  //   The mask's own field plus 3 m keeps the other pieces of the same room, across a street (at least 9.5 m away), out of this one.
+  function ring(P) { var n = P.length, p = new Float64Array(2 * n), bb = [Infinity, Infinity, -Infinity, -Infinity], i, q;
+    for (i = 0; i < n; i++) { p[2 * i] = P[i][0]; p[2 * i + 1] = P[i][1]; if (P[i][0] < bb[0]) bb[0] = P[i][0]; if (P[i][0] > bb[2]) bb[2] = P[i][0]; if (P[i][1] < bb[1]) bb[1] = P[i][1]; if (P[i][1] > bb[3]) bb[3] = P[i][1]; }
+    var BS = 4, rows = []; for (q = 0; q <= Math.ceil((bb[3] - bb[1]) / BS); q++) rows.push([]);
+    for (i = 0; i < n; i++) { var ya = p[2 * i + 1], yb = p[2 * ((i + 1) % n) + 1]; for (q = Math.floor((Math.min(ya, yb) - bb[1]) / BS); q <= Math.floor((Math.max(ya, yb) - bb[1]) / BS); q++) rows[q].push(i); }
+    return { p: p, n: n, bb: bb, BS: BS, rows: rows }; }
+  function ringSD(R, list, x, y) { var P = R.p, n = R.n, d = Infinity, q, s, a, b;
+    for (q = 0; q < list.length; q++) { s = list[q]; var ax = P[2 * s], ay = P[2 * s + 1], bx = P[2 * ((s + 1) % n)], by = P[2 * ((s + 1) % n) + 1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1e-12, t = ((x - ax) * dx + (y - ay) * dy) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; var ex = ax + t * dx - x, ey = ay + t * dy - y, e2 = ex * ex + ey * ey; if (e2 < d) d = e2; }
+    var ins = false, row = Math.floor((y - R.bb[1]) / R.BS), L2 = row >= 0 && row < R.rows.length ? R.rows[row] : [];   // inside: the crossings of a ray to +x, from the edges in this row of the outline
+    for (q = 0; q < L2.length; q++) { s = L2[q]; a = P[2 * s + 1]; b = P[2 * ((s + 1) % n) + 1]; if ((a > y) !== (b > y) && x < P[2 * s] + (y - a) * (P[2 * ((s + 1) % n)] - P[2 * s]) / (b - a)) ins = !ins; }
+    d = Math.sqrt(d); return ins ? d : -d; }
+  function exact(B, f, w, h, i0, j0, ids) { if (!B.rings) return f; var FW = DEF.street.footway, KC = DEF.street.lot, N = w * h, o = new Uint8Array(N), no = new Uint8Array(N), all = 1, k, c, r, q;
+    for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; o[k] = B.site[c] && !B.water[c] ? 1 : 0; no[k] = 1 - o[k]; if (!o[k]) all = 0; }
+    var fo = null; if (!all) { var din = edt(no, w, h), dout = edt(o, w, h); fo = new Float32Array(N); for (k = 0; k < N; k++) fo[k] = o[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(fo, w, h, 2); }
+    var x0 = B.ox + (i0 + 0.5) * G, y0 = B.oy + (j0 + 0.5) * G, X1 = x0 + w * G, Y1 = y0 + h * G, M = 8;
+    var R = ids.map(function (id) { return B.rings[id]; }).filter(function (R) { return R && R.bb[0] < X1 + M && R.bb[2] > x0 - M && R.bb[1] < Y1 + M && R.bb[3] > y0 - M; });
+    var segs = R.map(function (R) { var out = [], P = R.p; for (var s = 0; s < R.n; s++) { var t = (s + 1) % R.n; if (Math.max(P[2 * s], P[2 * t]) < x0 - M || Math.min(P[2 * s], P[2 * t]) > X1 + M || Math.max(P[2 * s + 1], P[2 * t + 1]) < y0 - M || Math.min(P[2 * s + 1], P[2 * t + 1]) > Y1 + M) continue; out.push(s); } return out; });
+    for (k = 0; k < N; k++) { var fk = f[k], d = fk;
+      if (R.length && fk > -6 && fk < 6) { var x = x0 + (k % w) * G, y = y0 + ((k / w) | 0) * G, best = -Infinity; for (r = 0; r < R.length; r++) { var bb = R[r].bb; if (x < bb[0] - M || x > bb[2] + M || y < bb[1] - M || y > bb[3] + M) continue; q = ringSD(R[r], segs[r], x, y); if (q > best) best = q; } if (best > -Infinity) d = best; }
+      c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; var e = B.edge ? B.edge[c] - FW : 1e9, hh = Math.max(KC - Math.abs(d - e), 0) / KC, v = Math.min(d, e) - hh * hh * KC / 4;
+      v = Math.min(v, fk + 3); if (fo && fo[k] < v) v = fo[k]; f[k] = v; }
+    return f; }
   function samp(S, x, y) { var u = (x - S.x0) / G, v = (y - S.y0) / G, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= S.w - 1 || j >= S.h - 1) return -50; var a = u - i, b = v - j, k = j * S.w + i;
     return (S.f[k] * (1 - a) + S.f[k + 1] * a) * (1 - b) + (S.f[k + S.w] * (1 - a) + S.f[k + S.w + 1] * a) * b; }
 
@@ -459,7 +479,7 @@
   function ground(B, z, court) { var out = {}, isC = {}; (court || []).forEach(function (k) { isC[k] = 1; }); B.parcels.forEach(function (u, ui) { var S = sdOf(B, u); raise(out, S.f, S.w, S.h, S.x0, S.y0, 0.03, 0, 'g_' + (isC[ui] ? 'court_' : '') + z[ui]); });
     // the room a planting tower stands in is no parcel: its ground, between the streets, is farmland like the fields round it (seen through the openings of the tower base)
     if (!B.towerF) { var W = B.W, H = B.H, N = W * H, m = new Uint8Array(N), o = new Uint8Array(N), f = new Float32Array(N), k, any = 0; for (k = 0; k < N; k++) { m[k] = B.room[k] >= 0 && B.rooms[B.room[k]].tower && !B.road[k] && !B.water[k] ? 1 : 0; o[k] = m[k] ? 0 : 1; any += m[k]; }
-      if (any) { var din = edt(o, W, H), dout = edt(m, W, H); for (k = 0; k < N; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); toStreet(B, f, m, W, H, 0, 0, function (c) { return B.room[c] >= 0 && B.rooms[B.room[c]].tower; }); } B.towerF = any ? f : false; }
+      if (any) { var din = edt(o, W, H), dout = edt(m, W, H); for (k = 0; k < N; k++) f[k] = m[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); exact(B, f, W, H, 0, 0, B.rooms.map(function (r, i) { return r.tower ? i : -1; }).filter(function (i) { return i >= 0; })); } B.towerF = any ? f : false; }
     // (12 Dec 2026) the street edge: the footway (DEF.street.footway wide, between the carriageway and the parcels), the carriageway where two streets
     //   meet with the kerb's radius, drawn above it (the asphalt of the streets themselves is drawn by engine/site.js, above both), and the verges: what a street cuts off a room,
     //   too small for a parcel, planted. None of them is a parcel or counts in a share.
@@ -468,7 +488,7 @@
       for (c2 = 0; c2 < N2; c2++) { var on = B.site[c2] && !B.water[c2], e2 = B.edge[c2]; fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
         vm[c2] = on && B.room[c2] >= 0 && !B.rooms[B.room[c2]].tower && own[c2] < 0 && !B.road[c2] ? 1 : 0; vo[c2] = vm[c2] ? 0 : 1; }
       var vf = new Float32Array(N2), vin = edt(vo, W2, H2), vout = edt(vm, W2, H2); for (c2 = 0; c2 < N2; c2++) vf[c2] = vm[c2] ? vin[c2] - G / 2 : -(vout[c2] - G / 2); blur(vf, W2, H2, 1);
-      toStreet(B, vf, vm, W2, H2, 0, 0, function (c) { return B.room[c] >= 0 && !B.rooms[B.room[c]].tower && own[c] < 0; });
+      var vr = {}; for (c2 = 0; c2 < N2; c2++) if (vm[c2]) vr[B.room[c2]] = 1; exact(B, vf, W2, H2, 0, 0, Object.keys(vr).map(Number));
       B.streetF = { footway: fw, asphalt: as, verge: vf }; }
     if (B.streetF) { raise(out, B.streetF.footway, B.W, B.H, B.ox + G / 2, B.oy + G / 2, 0.05, 0, 'g_footway'); raise(out, B.streetF.asphalt, B.W, B.H, B.ox + G / 2, B.oy + G / 2, 0.06, 0, 'g_asphalt'); raise(out, B.streetF.verge, B.W, B.H, B.ox + G / 2, B.oy + G / 2, 0.03, 0, 'g_verge'); }
     if (B.towerF) raise(out, B.towerF, B.W, B.H, B.ox + G / 2, B.oy + G / 2, 0.03, 0, 'g_farm');
@@ -557,6 +577,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.3.1', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.3.2', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

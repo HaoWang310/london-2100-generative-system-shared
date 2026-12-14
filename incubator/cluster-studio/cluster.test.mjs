@@ -346,3 +346,22 @@ test('The street edge: parcels end at the footway’s outer edge, with the stree
   assert.ok(g.g_footway && g.g_footway.length && g.g_asphalt && g.g_asphalt.length && g.g_verge && g.g_verge.length, 'the footway, the corners of the carriageway and the verges are drawn');
   for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(K.shares[u] - CS.parks(B, Z).shares[u]) < 1e-12, 'drawing the street edge changes no share: ' + u);
   const page = read('cluster-studio/index.html'); assert.ok(/const STREET = \{ footway: '#B4B6B2', asphalt: '#1E1F22', verge: '#3E6234' \}/.test(page) && /if \(STREET\[use\]\) \{ col = STREET\[use\]; on = on && SHOW\.road !== false; \}/.test(page), 'the page colours them and shows them with the streets'); });
+
+test('The parcels’ edges: their room’s own outline and the footway’s outer edge, both exact, so no step of the grid where a room meets a street; no share changed', () => {
+  const { B, Z, K } = run('station-p2'), F = SS.buildStructure(SS.prepareSite(JSON.parse(read('structure-studio/assets/station-p2.snapshot.json'))), Function('return ' + m[1])(), new Set());
+  assert.ok(B.rings && B.rings.length === B.rooms.length && CS.DEFAULTS.street.lot === 2, 'each room keeps its outline; parcel corners at a street rounded by 2 m');
+  CS.ground(B, K.z); const G = B.G, FW = CS.DEFAULTS.street.footway;
+  const samp = (S, x, y) => { const u = (x - S.x0) / G, v = (y - S.y0) / G, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= S.w - 1 || j >= S.h - 1) return -50; const a = u - i, c = v - j, k = j * S.w + i; return (S.f[k] * (1 - a) + S.f[k + 1] * a) * (1 - c) + (S.f[k + S.w] * (1 - a) + S.f[k + S.w + 1] * a) * c; };
+  const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+  const zone = [], rest = [];
+  B.parcels.forEach((p, k) => { if (k % 2) return; const S = B.sd[p.id], cs = new Set(p.cells), P = F.cellPolys[B.rooms[p.room].cell].poly;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[j], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue; const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+      for (let s = 0.5; s < L; s += 2) { const x = a[0] + (b[0] - a[0]) * s / L, y = a[1] + (b[1] - a[1]) * s / L, ii = Math.floor((x - B.ox) / G), jj = Math.floor((y - B.oy) / G); if (ii < 3 || jj < 3 || ii >= B.W - 3 || jj >= B.H - 3) continue;
+        let mine = false, bad = false; for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const q = (jj + dj) * B.W + ii + di; if (Math.abs(di) <= 2 && Math.abs(dj) <= 2 && cs.has(q)) mine = true; if (!B.site[q] || B.water[q]) bad = true; }
+        const e = B.edge[jj * B.W + ii] - FW; if (!mine || bad || e < 1.5) continue; const sg = inside(P, x + nx * 0.5, y + ny * 0.5) ? 1 : -1;
+        let prev = samp(S, x - sg * nx * 4, y - sg * ny * 4), hit = null; for (let t = -3.95; t <= 4; t += 0.05) { const v = samp(S, x + sg * nx * t, y + sg * ny * t); if (prev < 0 && v >= 0) { hit = Math.abs(t); break; } prev = v; } if (hit !== null) (e < 6 ? zone : rest).push(hit); } } });
+  const share = (A, t) => A.filter(v => v <= t).length / A.length;
+  assert.ok(zone.length > 500 && share(zone, 0.25) >= 0.93, 'within 6 m of a street the drawn edge within 0.25 m of the room’s outline: ' + share(zone, 0.25).toFixed(3) + ' of ' + zone.length + ' (14 Dec 2026: 0.29 before, a stair of the 2 m grid)');
+  assert.ok(rest.length > 3000 && share(rest, 0.25) >= 0.99, 'along the walkways: ' + share(rest, 0.25).toFixed(3) + ' of ' + rest.length + ' (0.70 before)');
+  for (const u of ['housing', 'public', 'office', 'commercial']) assert.ok(Math.abs(K.shares[u] - CS.parks(B, Z).shares[u]) < 1e-12, 'drawing the edges changes no share: ' + u);
+});
