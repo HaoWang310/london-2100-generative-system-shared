@@ -194,15 +194,31 @@
     //   nearest of its own segments, two streets joined by a smooth minimum (the kerb's radius at a junction, DEF.street.corner); only near the streets.
     //   The parcels, the footway and the verges are drawn to it, so their edge runs with the street and not in steps of the 2 m grid.
     var edge = new Float32Array(N).fill(1e9), tmpE = new Float32Array(N).fill(1e9), seen = [], KR = DEF.street.corner, REACH = DEF.street.footway + 8;
-    (snap.roads || []).forEach(function (r) { var P = r.pts || [], h = (r.width || 6.5) / 2;
+    var band = new Uint8Array(N), TE = snap.trunkEdge || [];   // (15 Dec 2026) the trunk road's footway is drawn between the carriageway and the pieces too, where the site is not
+    // a street that ends on another street running through (a T junction): its end is flat. Where streets only meet end to end nothing would cover the junction behind a flat end, so those keep their round ends
+    var RS = (snap.roads || []).filter(function (r) { return r.pts && r.pts.length > 1; }), joined = function (p, self) { return RS.some(function (o) { if (o === self) return false; var Q = o.pts, h2 = (o.width || 6.5) / 2;
+      if (Math.hypot(Q[0][0] - p[0], Q[0][1] - p[1]) < h2 || Math.hypot(Q[Q.length - 1][0] - p[0], Q[Q.length - 1][1] - p[1]) < h2) return false;
+      for (var i = 0; i + 1 < Q.length; i++) { var a = Q[i], b = Q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)); if (Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]) < 1) return true; } return false; }); };
+    (snap.roads || []).concat(snap.trunkEdge || []).forEach(function (r) { var P = r.pts || [], h = (r.width || 6.5) / 2;   // (15 Dec 2026) the trunk road's carriageways too: a footway along it, corners where a street joins it
+      // (15 Dec 2026) a street that ends at a junction ends flat there, not in a half circle: the half circle reached the far kerb of the street it joins and the corner's smoothing pushed that kerb out
+      var isT = TE.indexOf(r) >= 0, flat0 = P.length > 1 && !isT && joined(P[0], r), flat1 = P.length > 1 && !isT && joined(P[P.length - 1], r), n0 = P.length > 1 ? [P[1][0] - P[0][0], P[1][1] - P[0][1]] : null, n1 = P.length > 1 ? [P[P.length - 2][0] - P[P.length - 1][0], P[P.length - 2][1] - P[P.length - 1][1]] : null;
+      var nearE = h + REACH, behind = function (px, py) { return (flat0 && Math.hypot(px - P[0][0], py - P[0][1]) < nearE && (px - P[0][0]) * n0[0] + (py - P[0][1]) * n0[1] < 0) || (flat1 && Math.hypot(px - P[P.length - 1][0], py - P[P.length - 1][1]) < nearE && (px - P[P.length - 1][0]) * n1[0] + (py - P[P.length - 1][1]) * n1[1] < 0); };   // just behind a flat end: none of this street's segments counts there
       for (var s = 0; s + 1 < P.length; s++) { var a = P[s], b = P[s + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, m = h + REACH;
         var xa = Math.max(0, Math.floor((Math.min(a[0], b[0]) - m - ox) / G)), xb = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + m - ox) / G)), ya = Math.max(0, Math.floor((Math.min(a[1], b[1]) - m - oy) / G)), yb = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + m - oy) / G));
-        for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) { var px = ox + (x + 0.5) * G, py = oy + (y + 0.5) * G, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)), d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py) - h, c = y * W + x;
-          if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } } }
+        for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) { var px = ox + (x + 0.5) * G, py = oy + (y + 0.5) * G, tr = ((px - a[0]) * dx + (py - a[1]) * dy) / L2, t = Math.max(0, Math.min(1, tr)), d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py) - h, c = y * W + x;
+          if (behind(px, py)) continue;
+          if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } if (isT && d < DEF.street.footway + G) band[c] = 1; } }
       seen.forEach(function (c) { var e0 = edge[c], e1 = tmpE[c], hh = Math.max(KR - Math.abs(e0 - e1), 0) / KR; edge[c] = Math.min(e0, e1) - hh * hh * KR / 4; tmpE[c] = 1e9; }); seen.length = 0; });
+    // (15 Dec 2026) the junctions' larger corners (engine/site.js lays them, snap.cornerPolys): carriageway too, so the footway and the parcels go round them
+    (snap.cornerPolys || []).forEach(function (Rg) { if (!Rg || Rg.length < 3) return; var b = [Infinity, Infinity, -Infinity, -Infinity]; Rg.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
+      var xa = Math.max(0, Math.floor((b[0] - REACH - ox) / G)), xb = Math.min(W - 1, Math.ceil((b[2] + REACH - ox) / G)), ya = Math.max(0, Math.floor((b[1] - REACH - oy) / G)), yb = Math.min(H - 1, Math.ceil((b[3] + REACH - oy) / G));
+      for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) { var px = ox + (x + 0.5) * G, py = oy + (y + 0.5) * G, din = false, dm = Infinity;
+        for (var i = 0, j = Rg.length - 1; i < Rg.length; j = i++) { var a = Rg[j], c2 = Rg[i]; if ((c2[1] > py) !== (a[1] > py) && px < (a[0] - c2[0]) * (py - c2[1]) / (a[1] - c2[1]) + c2[0]) din = !din;
+          var dx = c2[0] - a[0], dy = c2[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)); dm = Math.min(dm, Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py)); }
+        var dd = din ? -dm : dm, cc = y * W + x; if (dd < REACH && dd < edge[cc]) edge[cc] = dd; } });
     var rings = rooms.map(function (r) { return ring(F.cellPolys[r.cell].poly); });   // (14 Dec 2026) each room's own outline, for drawing its parcels' edges exactly
     return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, rings: rings, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
-      dWater: dWater, dDeck: dDeck, dRoad: dRoad, siteA: siteA, edge: edge, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
+      dWater: dWater, dDeck: dDeck, dRoad: dRoad, siteA: siteA, edge: edge, band: band, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
 
   // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
   function sdOf(B, p) { if (B.sd[p.id]) return B.sd[p.id]; var pad = 10, i0 = Math.max(0, p.box[0] - pad), j0 = Math.max(0, p.box[1] - pad), i1 = Math.min(B.W - 1, p.box[2] + pad), j1 = Math.min(B.H - 1, p.box[3] + pad), w = i1 - i0 + 1, h = j1 - j0 + 1, m = new Uint8Array(w * h), o = new Uint8Array(w * h), k;
@@ -531,7 +547,7 @@
     //   too small for a parcel, planted. None of them is a parcel or counts in a share.
     if (!B.streetF && B.edge) { var W2 = B.W, H2 = B.H, N2 = W2 * H2, FW = DEF.street.footway, fw = new Float32Array(N2), as = new Float32Array(N2), own = new Int32Array(N2).fill(-1), vm = new Uint8Array(N2), vo = new Uint8Array(N2), c2;
       B.parcels.forEach(function (u) { u.cells.forEach(function (c) { own[c] = u.id; }); });
-      for (c2 = 0; c2 < N2; c2++) { var on = B.site[c2] && !B.water[c2], e2 = B.edge[c2]; fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
+      for (c2 = 0; c2 < N2; c2++) { var on = (B.site[c2] || (B.band && B.band[c2])) && !B.water[c2], e2 = B.edge[c2]; fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
         vm[c2] = on && B.room[c2] >= 0 && !B.rooms[B.room[c2]].tower && own[c2] < 0 && !B.road[c2] ? 1 : 0; vo[c2] = vm[c2] ? 0 : 1; }
       var vf = new Float32Array(N2), vin = edt(vo, W2, H2), vout = edt(vm, W2, H2); for (c2 = 0; c2 < N2; c2++) vf[c2] = vm[c2] ? vin[c2] - G / 2 : -(vout[c2] - G / 2); blur(vf, W2, H2, 1);
       var vr = {}; for (c2 = 0; c2 < N2; c2++) if (vm[c2]) vr[B.room[c2]] = 1; exact(B, vf, W2, H2, 0, 0, Object.keys(vr).map(Number));
@@ -623,6 +639,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.3.6', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.3.7', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

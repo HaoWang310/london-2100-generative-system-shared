@@ -91,8 +91,8 @@ test('The trunk road is a dual carriageway: lanes, hard strips and edge lines ea
   const bar = []; for (let i = 2; i < L.pole.length; i += 3) if (Math.abs(L.pole[i] - (0.37 + RU.trBarrier)) < 1e-4) bar.push(dT([L.pole[i - 2], L.pole[i - 1]]).d); assert.ok(bar.length > 100 && bar.every(d => d < 0.3), 'barrier ' + bar.length);
   // no crossing, stop line or signal on it: people cross it on the walkways
   assert.ok(st.zebraAt.every(z => { const m = dT(z.q); return m.d >= m.h - 0.5 || z.w < 12; }), 'a crossing on the trunk'); assert.ok(st.zebraTrunk >= 0);
-  // no landing leads on to it: there is no footway
-  assert.ok(/if \(r\.grade === 'trunk'\) return; var P = r\.pts/.test(read('cluster-studio/engine/site.js')));
+  // (15 Dec 2026) a landing may run on to its footway, where it has one (the runs that streets join); none on the others
+  assert.ok(/if \(r\.grade === 'trunk' && !\(st\.footwayRuns && st\.footwayRuns\[r\.id\]\)\) return;/.test(read('cluster-studio/engine/site.js')));
 });
 test('A ramp’s mouth is open: no parapet across the edge where it meets the ground; its sides start there', () => {
   const RU = CSSite.RULES, par = L.parapet; assert.equal(RU.rampOpen, 0.3);
@@ -143,4 +143,53 @@ test('Step 2 measures its parks from the walkways: the share of the parks’ are
     const ga = g.reduce((s, k) => s + U[k].a, 0), hit = g.some(k => Array.from(U[k].cells).some((c, i) => i % 2 === 0 && st.rampAt.some(p => Math.hypot(p[0] - (B.ox + (c % B.W + 0.5) * B.G), p[1] - (B.oy + (((c / B.W) | 0) + 0.5) * B.G)) <= D.walkReach))); t += ga; if (hit) a += ga; }
   const G = K.park.goals.find(g => g.key === 'walk'); assert.ok(Math.abs(G.value - a / t) < 1e-9 && G.target === 0.9 && G.ok === (a / t >= 0.9), 'Station P2: ' + (G.value * 100).toFixed(1) + '%');
   assert.ok(page.includes('B.access = SITE.stats.rampAt'), 'the page hands the ramps’ feet to the zoning');
+});
+
+// 15 Dec 2026 (engine 0.3.7): the streets' line made a road's; the trunk road's mouths and footway; a junction's corners by their angle
+const A2 = CSSite.alignRoads(CSSite.cutTrunk(snap)), R2 = CSSite.build(SS, CS, A2, F, P, { tower, cell: 3, sub: 1 }), st2 = R2.stats;
+const B2 = CS.base(Object.assign({}, A2, { trunkEdge: st2.trunkEdge || [], cornerPolys: st2.cornerPolys || [] }), F);
+const resample = (Pl, h) => { const L = [0]; for (let i = 1; i < Pl.length; i++) L.push(L[i - 1] + Math.hypot(Pl[i][0] - Pl[i - 1][0], Pl[i][1] - Pl[i - 1][1])); const o = []; let j = 1; for (let s = 0; s <= L[L.length - 1] + 1e-6; s += h) { while (j < Pl.length - 1 && L[j] < s) j++; const t = (s - L[j - 1]) / ((L[j] - L[j - 1]) || 1); o.push([Pl[j - 1][0] + (Pl[j][0] - Pl[j - 1][0]) * t, Pl[j - 1][1] + (Pl[j][1] - Pl[j - 1][1]) * t]); } return o; };
+const kap = (a, b, c) => { const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ac = Math.hypot(c[0] - a[0], c[1] - a[1]); return ab && bc && ac ? 2 * Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / (ab * bc * ac) : 0; };
+const tight = roads => { const RS = { local: 25, through: 40, main: 65 }; let n = 0; roads.forEach(r => { if (!r.pts || r.pts.length < 3) return; const Q = resample(r.pts, 5); for (let i = 1; i + 1 < Q.length; i++) if (kap(Q[i - 1], Q[i], Q[i + 1]) > 1.05 / (RS[r.grade] || 25)) n++; }); return n; };
+test('The streets are given a road’s line: Bézier curves for the tensor field’s single-point turns, junctions and ends where they were, no street far from its line', () => {
+  const RU = CSSite.RULES, raw = CSSite.cutTrunk(snap).roads; assert.equal(A2.roads.length, raw.length);
+  const t0 = tight(raw), t1 = tight(A2.roads); assert.ok(t1 < 0.6 * t0, 'turns tighter than the grade’s radius: ' + t0 + ' -> ' + t1);
+  assert.ok(A2.align && A2.align.stubs > 10 && A2.align.stubs < 80, 'short stubs at junctions taken out: ' + (A2.align && A2.align.stubs));
+  raw.forEach((r, i) => { const Q = A2.roads[i].pts; if (!r.pts || r.pts.length < 2) return; assert.ok(Math.hypot(Q[0][0] - r.pts[0][0], Q[0][1] - r.pts[0][1]) < 1e-6 && Math.hypot(Q[Q.length - 1][0] - r.pts[r.pts.length - 1][0], Q[Q.length - 1][1] - r.pts[r.pts.length - 1][1]) < 1e-6, 'a street’s ends stay');
+    let far = 0; Q.forEach(p => { far = Math.max(far, seg(r.pts, p).d); }); assert.ok(far < 7.5, 'street ' + r.id + ' moved ' + far.toFixed(2) + ' m'); });
+  (snap.junctions || []).forEach(j => { const p = [j.x, j.y]; raw.forEach((r, i) => { if (!r.pts || r.pts.length < 2 || seg(r.pts, p).d > 0.5) return; assert.ok(seg(A2.roads[i].pts, p).d < 0.6, 'a street still runs through its junction ' + p.map(Math.round)); }); });
+  A2.roads.forEach(r => { const Q = r.pts || []; for (let i = 1; i + 1 < Q.length; i++) { const u = [Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]], v = [Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]]; assert.ok(u[0] * v[0] + u[1] * v[1] > -0.5 * Math.hypot(...u) * Math.hypot(...v), 'no spike left in street ' + r.id); } });
+  assert.ok(RU && /alignRoads\(SNAP\)/.test(page) && /alignRoads\(snap\)/.test(read('cluster-studio/loop-worker.js')), 'the zoning page and the loop view both use it, after the walkways are grown');
+});
+test('A street that joins the trunk road: a mouth, square to the carriageway, the trunk’s edge line in short dashes across it; the trunk gets a footway where streets join it', () => {
+  assert.ok(st2.mouths >= 12 && st2.mouths <= 20, 'mouths on Station P2: ' + st2.mouths); assert.ok(st2.mouthAt.every(m => m.s1 > m.s0 && m.s1 - m.s0 < 45), 'each mouth spans its street and its corners');
+  const TE = st2.trunkEdge || []; assert.ok(TE.length >= 1 && TE.length <= st2.trunk.length, 'trunk runs with a footway: ' + TE.length); assert.ok(st2.trunkFootway > 2000, 'footway along the trunk: ' + Math.round(st2.trunkFootway) + ' m');
+  assert.ok(TE.every(t => { const run = st2.trunk.find(r => r.pts === t.pts); return run && st2.mouthAt.some(m => m.trunk === run.id); }), 'only the runs that streets join');
+  let onBand = 0; for (let c = 0; c < B2.edge.length; c++) if (B2.band[c]) onBand++; assert.ok(onBand > 500, 'the footway’s band beside the trunk: ' + onBand + ' cells');
+  assert.equal(CS.base(CSSite.cutTrunk(snap), F).band.reduce((a, v) => a + v, 0), 0, 'no band without a trunk footway (the loop sites)');
+  const g = CS.ground(B2, B2.parcels.map(() => 'housing')); assert.ok(g.g_footway && g.g_footway.length > 0, 'CS.base draws the footways, the trunk’s with them');
+  assert.ok(!st2.zebraAt.some(z => z.w > 15), 'still no crossing on the trunk');
+});
+test('A junction’s corners by their angle: wide and acute corners get a larger radius, laid with asphalt; crossings and signals stay off it; the parcels stand back from it', () => {
+  const RU = CSSite.RULES; assert.ok(st2.cornersBig > 100, 'corners with a larger radius on Station P2: ' + st2.cornersBig); assert.ok(st2.cornerPolys.length >= st2.cornersBig);
+  const CPb = st2.cornerPolys.map(r => ({ r, b: [Math.min(...r.map(p => p[0])), Math.min(...r.map(p => p[1])), Math.max(...r.map(p => p[0])), Math.max(...r.map(p => p[1]))] })), inC = p => CPb.some(c => p[0] >= c.b[0] && p[0] <= c.b[2] && p[1] >= c.b[1] && p[1] <= c.b[3] && inRing(p, c.r));
+  // a crossing reaches the kerb: 0.6 m beyond each of its ends is not a corner’s widened asphalt (the corner’s edge along the street’s own kerb may touch it)
+  const out = (a, b, m) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / d * m, a[1] + (a[1] - b[1]) / d * m]; };
+  const zIn = st2.crossings.filter(q => [out(q[0], q[3], 0.6), out(q[3], q[0], 0.6), out(q[1], q[2], 0.6), out(q[2], q[1], 0.6)].some(inC)).length; assert.ok(zIn <= 2, 'crossings that stop short of the kerb at a corner: ' + zIn);
+  // no signal stands on a corner’s asphalt (a signal’s pole tops out at 4.2 m)
+  const pl = R2.layers.pole; let onC = 0, poles = 0; for (let i = 0; i < pl.length; i += 3) if (Math.abs(pl[i + 2] - 4.2) < 1e-4) { poles++; if (inC([pl[i], pl[i + 1]])) onC++; } assert.ok(poles > 1000 && onC === 0, 'signal pole corners on a corner’s asphalt: ' + onC + ' / ' + poles);
+  // the parcels stand back from the corners: none of a corner’s asphalt is in a parcel
+  let inParcel = 0, tested = 0; CPb.forEach(c => { for (let jj = Math.floor((c.b[1] - B2.oy) / B2.G); jj <= Math.ceil((c.b[3] - B2.oy) / B2.G); jj++) for (let ii = Math.floor((c.b[0] - B2.ox) / B2.G); ii <= Math.ceil((c.b[2] - B2.ox) / B2.G); ii++) {
+    const x = B2.ox + (ii + 0.5) * B2.G, y = B2.oy + (jj + 0.5) * B2.G; if (!inRing([x, y], c.r)) continue; tested++; if (B2.edge[jj * B2.W + ii] > 0.05) inParcel++; } });
+  assert.ok(tested > 200 && inParcel === 0, 'cells of the corners outside the street edge: ' + inParcel + ' / ' + tested);
+  // a street that ends on one running through ends flat: the far kerb of the street it joins stays straight (Station P2, the T junction at 831.9, 971.8)
+  const r28 = A2.roads.find(r => r.id === 28), J = [831.9, 971.8]; let worst = 0; for (let c = 0; c < B2.edge.length; c++) { const x = B2.ox + (c % B2.W + 0.5) * B2.G, y = B2.oy + (Math.floor(c / B2.W) + 0.5) * B2.G; if (Math.hypot(x - J[0], y - J[1]) > 10) continue;
+    const q = seg(r28.pts, [x, y]); if (q.d < 4.5 + 0.3 || q.d > 4.5 + 1.5) continue; const side = (x - J[0]) * (-q.t[1]) + (y - J[1]) * q.t[0]; const r53 = A2.roads.find(r => r.id === 53); if (seg(r53.pts, [x, y]).d < 9) continue; worst = Math.max(worst, (q.d - 4.5) - B2.edge[c]); }
+  assert.ok(worst < 0.25, 'the far kerb pushed out by ' + worst.toFixed(2) + ' m');
+  assert.ok(RU.cornerR && RU.cornerR.obtuse === 15 && RU.cornerR.acute === 8 && RU.cornerDeg[0] === 75);
+});
+test('The planting factory is inside the structure: its trays only between two levels, none hung under the first level over the ground', () => {
+  const LV = SS.deck.LV, T = R2.layers.tray; assert.ok(T.length > 1000, 'trays drawn');
+  let low = 0; for (let i = 2; i < T.length; i += 3) if (T[i] < LV[1] - 0.05) low++; assert.equal(low, 0, 'tray vertices below the first level: ' + low);
+  assert.ok(st2.trayHeld > 1000 && st2.trayFree > 0 && st2.trayFree < 0.03 * st2.trayHeld, 'tray stations held by a lower level ' + st2.trayHeld + ', left out ' + st2.trayFree);
 });
