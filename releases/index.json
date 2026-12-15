@@ -1,5 +1,12 @@
 [
   {
+    "id": "0.1.0-e22ce0c",
+    "version": "0.1.0",
+    "commit": "e22ce0c50d213f87f3f81faed1be2b06a8708a82",
+    "builtAt": "2026-12-15T19:46:23.767Z",
+    "path": "releases/0.1.0-e22ce0c/"
+  },
+  {
     "id": "0.1.0-6afaa6b",
     "version": "0.1.0",
     "commit": "6afaa6b0845ad66d79e0bb7e77036b6773abd708",
@@ -131,12 +138,5 @@
     "commit": "ec7aefa673be09c42650c0c6caea78fa7b758b4a",
     "builtAt": "2026-12-11T16:26:21.061Z",
     "path": "releases/0.1.0-ec7aefa/"
-  },
-  {
-    "id": "0.1.0-cb638df",
-    "version": "0.1.0",
-    "commit": "cb638dffe16b61f39cbad2c62923367cc54c7ae1",
-    "builtAt": "2026-12-11T13:46:51.114Z",
-    "path": "releases/0.1.0-cb638df/"
   }
 ]
