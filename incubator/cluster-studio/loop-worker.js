@@ -2,12 +2,12 @@
    engine grows the structure, Cluster Studio's engine cuts the parcels and sets the uses and the parks, as the zoning page
    does with its defaults (the trunk road's pull on auto, the shares of the site's station unless the loop view was given
    others). What goes back is a summary and one dot a parcel, not the model: the view only draws plans. */
-importScripts('../structure-studio/engine/structure.js', 'engine/cluster.js?v=26', 'engine/site.js?v=10');
+importScripts('../structure-studio/engine/structure.js', 'engine/cluster.js?v=27', 'engine/site.js?v=11');
 self.onmessage = function (e) {
   var d = e.data, t0 = Date.now();
   try {
     var snap = self.CSSite.cutTrunk(d.snap), SS = self.SS, CS = self.CS, CSSite = self.CSSite, P = Object.assign({}, d.P0, snap.structureParams || {}, d.extra || {});
-    var F = SS.buildStructure(SS.prepareSite(snap), P, new Set()), B = CS.base(snap, F); B.trunkRuns = CSSite.trunk(snap);
+    var F = SS.buildStructure(SS.prepareSite(snap), P, new Set()); snap = CSSite.alignRoads(snap); var B = CS.base(snap, F);   // (15 Dec 2026) the streets' line made a road's, as on the zoning page B.trunkRuns = CSSite.trunk(snap);
     var place = CS.loopPlace(snap, d.stations, B.landA), Zin = { share: place.share || CS.DEFAULTS.zone.share, station: place.at };
     var ta = CS.trunkAuto(B, Zin); if (ta) Zin.trunk = ta.trunk;
     var Z = CS.zone(B, Zin), K = CS.parks(B, Z), U = B.parcels, area = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }, USE = ['farm', 'agripark', 'public', 'housing', 'commercial', 'office'];
