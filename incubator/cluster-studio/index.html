@@ -80,6 +80,33 @@ html.l2phone .cs-auto{padding:8px 14px}
 #busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(0,0,0,.86);border:1px solid var(--l2-bd);border-radius:var(--l2-r);padding:14px 20px;display:none}
 #busy.on{display:block}
 #err{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;color:var(--l2-warn);background:#000;border:1px solid var(--l2-warn);border-radius:var(--l2-r);padding:10px 16px;display:none;max-width:80vw}
+/* (15 Dec 2026) step 3: the library of buildings along the bottom, and the annealing's curve */
+#libBar{position:fixed;left:calc(var(--l2-gap)*2 + var(--l2-w-left));right:calc(var(--l2-gap)*2 + var(--l2-w-right));bottom:var(--l2-gap);z-index:19;background:rgba(0,0,0,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--l2-bd);border-radius:24px;box-shadow:var(--l2-shadow);padding:10px 12px}
+#libBar[hidden]{display:none}
+.lb-tabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none} .lb-tabs::-webkit-scrollbar,.lb-row::-webkit-scrollbar{display:none}
+.lb-tabs button{all:unset;flex:none;box-sizing:border-box;min-height:36px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--l2-ink2);cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.lb-tabs button.on{background:#fff;color:#000} .lb-tabs button:disabled{color:var(--l2-ink4);cursor:default} .lb-tabs button:focus-visible,.lb-card:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lb-tabs .cs-dot{margin:0} .lb-tabs .sp{flex:1} .lb-tabs small{flex:none;font-size:12px;color:var(--l2-ink3);white-space:nowrap}
+.lb-row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px} #libBar.shut .lb-row{display:none}
+.lb-card{all:unset;position:relative;flex:none;width:122px;border:1px solid var(--l2-line);border-radius:16px;padding:6px 6px 9px;cursor:pointer;box-sizing:border-box}
+.lb-card>*{opacity:.42} .lb-card.on>*{opacity:1} .lb-card.on{border-color:#fff}
+.lb-img{display:block;height:72px;border-radius:11px;background:#000 url(assets/kinds.jpg?v=1) no-repeat;background-size:500% 300%;margin-bottom:7px}
+.lb-card b{display:block;font-size:12.5px;font-weight:600;padding:0 4px} .lb-card small,.lb-card i{display:block;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-card small{font-size:11.5px;color:var(--l2-ink2)} .lb-card i{font-style:normal;font-size:10.5px;color:var(--l2-ink3);padding-top:2px}
+.lb-ck{position:absolute;top:11px;right:11px;width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);box-sizing:border-box;background:rgba(0,0,0,.4)}
+.lb-card.on .lb-ck{background:#fff;border-color:#fff} .lb-card.on .lb-ck::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lb-new{position:absolute;top:11px;left:11px;font-size:10px;line-height:16px;padding:0 7px;border-radius:999px;background:#FF6A00;color:#000;font-weight:700;opacity:1!important}
+.lb-sum{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0;color:var(--l2-ink2)} .lb-sum .cs-dot{margin-right:6px}
+.lb-link,.lb-dice{all:unset;box-sizing:border-box;font-size:12.5px;color:#fff;border:1px solid var(--l2-bd);border-radius:999px;padding:0 12px;min-height:32px;display:inline-flex;align-items:center;cursor:pointer} .lb-link{margin-left:auto}
+html.l2phone .lb-link,html.l2phone .lb-dice{min-height:44px;padding:0 16px}
+.lb-ends{grid-column:1/3;display:flex;justify-content:space-between;color:var(--l2-ink4);font-size:11px}
+.lb-curve{border:1px solid var(--l2-line);border-radius:14px;padding:10px 12px 8px;margin-top:8px} .lb-curve svg{width:100%;height:60px;display:block} .lb-curve div{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--l2-ink3);margin-top:4px}
+html.cstablet #libBar{left:340px;right:290px}
+@media (max-width:1100px){#libBar{left:340px;right:290px}}
+@media (max-width:900px){#libBar{right:var(--l2-gap);z-index:21}}
+html.l2phone #libBar{left:8px;right:8px;bottom:150px;z-index:60;border-radius:20px;padding:8px;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.92)}
+html.l2phone.l2ph-open #libBar{display:none}
+html.l2phone .lb-tabs button{min-height:44px} html.l2phone .lb-tabs small{display:none} html.l2phone .lb-card{width:112px} html.l2phone .lb-img{height:62px} html.l2phone .lb-card i span{display:none}
 html.cstablet .cs-panel{width:300px} html.cstablet .cs-display{width:250px}
 @media (max-width:1100px){.cs-panel{width:300px}.cs-display{width:250px}}
 html.l2phone .cs-panel,html.l2phone .cs-display{border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -133,8 +160,24 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
         <div class="cs-row"><label><span data-zh="水边开放的目标" data-en="Waterside to be open"></span></label><output id="o_wsShare"></output><input type="range" id="wsShare" min="0" max="100" step="5" value="50"><small><span data-zh="不管" data-en="left as it is"></span><span data-zh="全部开放" data-en="all of it"></span></small></div>
         <div class="cs-kv" id="kv2"></div></div></section>
     <section class="cs-step" data-step="3"><button type="button"><span class="n">3</span><span class="t" data-zh="建筑体量" data-en="Masses"></span><span class="s" id="s3"></span></button>
-      <div class="cs-body"><p class="cs-note" data-zh="位置、高度和廊桥由规划体量决定，高度服从一张高度场：聚落中心高，向农田降低。形体逐层生成：每层是一块白色的厚板，约占层高的六成，板缝里是退进约 0.8 m 的一条功能色玻璃；露出的屋面是绿化；靠近的体量会融在一起。办公按聚落轮流用四种塔（收腰圆塔、扭转方塔、收分塔、直塔），塔脚是台地；住宅按地块轮流用三种（波浪阳台板楼、切出山谷的宽板楼、带两翼的点式）；商业是带院子的卵形体量或层叠的台地。" data-en="Where a mass stands, how high it is and which towers are bridged come from the planning masses; heights follow one field, high at the settlement centres and lower toward the farmland. The form is drawn floor by floor: a thick white slab, about six tenths of the floor height, and in the gap under it a band of glass in the programme colour set about 0.8 m back; planted roofs where a floor is left open; masses that come near each other melt together. Offices take four kinds of tower in turn by settlement (round with a waist, a turning soft square, tapering, straight) on terraces; housing takes three in turn by parcel (a slab with waving balconies, a broad slab with a valley cut up its faces, a point block with two wings); commerce is pebbles with courts or mounds of lobed floors."></p>
-        <div class="cs-row"><label for="seed" data-zh="住宅塔的随机种子" data-en="Seed of the housing towers"></label><span></span><input type="number" id="seed" min="1" max="9999" step="1" value="7"></div>
+      <div class="cs-body"><p class="cs-note" data-zh="先在建筑库里选要用的建筑。位置、高度和类型先按规则给出，再由退火算法一起调整：每一步改一座塔的层数或位置、给一块地换一种建筑、或者去掉一座住宅塔；结果更好就留下，变差的按温度留下一部分，温度降到头就是结果。它同时照顾六件事，各有一个权重。同样的种子总是同样的结果。形体逐层生成：白色的厚板，板缝里是一条功能色玻璃，露出的屋面是绿化；标着「形体待做」的建筑先用相近的形体画。" data-en="Choose the buildings to use in the library first. Where a tower stands, how high it is and of which kind come from the rules, then the annealing adjusts them together: a step changes a tower’s floors or its point, gives a parcel another kind, or takes a housing tower away; what is better is kept, what is worse is kept now and then as the temperature allows, and when the temperature has fallen that is the result. It looks after six things at once, each with a weight. The same seed gives the same city. The form is drawn floor by floor: thick white slabs, a band of glass in the programme colour between them, planted roofs; a kind marked “form to come” is drawn with a form near it for now."></p>
+        <h5 data-zh="建筑库" data-en="Library"></h5>
+        <div class="lb-sum" id="libSum"></div>
+        <h5 data-zh="退火在这几项之间取舍" data-en="What the annealing weighs"></h5>
+        <div class="cs-row"><label for="wSky" data-zh="天际线 · 高度贴合高度场" data-en="Skyline · heights follow the field"></label><output id="o_wSky"></output><input type="range" id="wSky" min="0" max="3" step="0.5" value="1"></div>
+        <div class="cs-row"><label for="wSun" data-zh="日照 · 住宅不被挡" data-en="Sun · housing out of shadow"></label><output id="o_wSun"></output><input type="range" id="wSun" min="0" max="3" step="0.5" value="1"></div>
+        <div class="cs-row"><label for="wGap" data-zh="间距 · 塔与塔不挤" data-en="Gaps · towers apart"></label><output id="o_wGap"></output><input type="range" id="wGap" min="0" max="3" step="0.5" value="3"></div>
+        <div class="cs-row"><label for="wGfa" data-zh="面积 · 守住规划面积" data-en="Floor area · as planned"></label><output id="o_wGfa"></output><input type="range" id="wGfa" min="0" max="3" step="0.5" value="1"></div>
+        <div class="cs-row"><label for="wMix" data-zh="多样 · 相邻不重样" data-en="Variety · neighbours differ"></label><output id="o_wMix"></output><input type="range" id="wMix" min="0" max="3" step="0.5" value="1"></div>
+        <div class="cs-row"><label for="wRelief" data-zh="起伏 · 同一聚落高低有差" data-en="Relief · heights differ in a settlement"></label><output id="o_wRelief"></output><input type="range" id="wRelief" min="0" max="3" step="0.5" value="0.5"></div>
+        <h5 data-zh="随机性" data-en="Randomness"></h5>
+        <div class="cs-row"><label for="anRand" data-zh="结束时的温度" data-en="Temperature at the end"></label><output id="o_anRand"></output><input type="range" id="anRand" min="0" max="100" step="5" value="30"><small class="lb-ends"><span data-zh="收敛 · 最优" data-en="settled · the best"></span><span data-zh="多变 · 更自由" data-en="looser · more varied"></span></small></div>
+        <label class="cs-check"><input type="checkbox" id="anCount" checked><span data-zh="住宅塔可以增减" data-en="Housing towers may be taken away or put back"></span></label>
+        <div class="cs-row"><label for="seed" data-zh="随机种子" data-en="Seed"></label><button type="button" class="lb-dice" id="seedDice" data-zh="换一个" data-en="Another"></button><input type="number" id="seed" min="1" max="9999" step="1" value="7"></div>
+        <h5 data-zh="步数" data-en="Steps"></h5>
+        <div class="cs-seg" id="anSteps"><button type="button" data-steps="10000" data-zh="快 · 1 万" data-en="Quick · 10k"></button><button type="button" data-steps="30000" data-zh="标准 · 3 万" data-en="Standard · 30k"></button><button type="button" data-steps="100000" data-zh="细 · 10 万" data-en="Fine · 100k"></button></div>
+        <h5 data-zh="退火过程" data-en="The annealing"></h5>
+        <div class="lb-curve" id="anCurve"></div>
         <div class="cs-kv" id="kv3"></div></div></section>
     <section class="cs-step" data-step="4"><button type="button"><span class="n">4</span><span class="t" data-zh="廊桥与结构" data-en="Bridges and the structure"></span><span class="s" id="s4"></span></button>
       <div class="cs-body"><p class="cs-note" data-zh="办公连办公，住宅连住宅，每组用最短的一套桥连成一串，全部从结构上方跨过。靠近结构的一侧，底层台地抬到步道的高度并铺到步道边；步道再分出支路绕到每座住宅塔脚下，塔脚是一圈圈落向花园的台地。" data-en="Offices are joined to offices and housing to housing, each group by the shortest set of bridges, all of them passing over the structure. On the side toward the structure the lowest terrace is raised to the walkway’s level and laid up to its edge; the walkway then branches to the foot of every housing tower, where terraces step down to the garden."></p>
@@ -164,16 +207,17 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
     <p class="cs-note" style="margin-top:10px;color:var(--l2-ink4)" data-zh="坐标：英国国家网格 EPSG:27700，单位米。" data-en="Coordinates: British National Grid, EPSG:27700, metres."></p>
   </div>
 </aside>
+<div id="libBar" hidden><div class="lb-tabs" id="libTabs" role="tablist"></div><div class="lb-row" id="libRow"></div></div>
 <div id="busy"></div><div id="err"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=27"></script>
+<script src="engine/cluster.js?v=28"></script>
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=11"></script>
-<script src="engine/build.js?v=3"></script>
+<script src="engine/build.js?v=4"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -204,7 +248,13 @@ const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, hou
 // ---- the model ---------------------------------------------------------------------------------------------
 let STEP = 0, SNAP = null, F = null, B = null, Z = null, K = null, M = null, BUILD = null, A = null, CTX = null, GZ = null, GK = null, GC = null, SITE = null, NAME = '', ENV = '', CLIM = null, ENVM = null;
 const PHONE = document.documentElement.classList.contains('l2phone');
-const P = { zone: {}, parks: { waterside: {} }, mass: {} };
+const P = { zone: {}, parks: { waterside: {} }, mass: { kinds: JSON.parse(JSON.stringify(CS.DEFAULTS.mass.kinds)), anneal: { steps: CS.DEFAULTS.mass.anneal.steps, w: {} } } };
+// (15 Dec 2026) the library: CS.KINDS, five kinds of each use; the names, and where each one's picture is in assets/kinds.jpg (a row a use, in the order of CS.KINDS)
+const LIB_USE = [['housing', '住宅', 'Housing'], ['office', '办公', 'Office'], ['commercial', '商业', 'Commerce']], LIB_ROW = { office: 0, housing: 1, commercial: 2 };
+const LIB_NAME = { office: { A: ['直塔加收分主塔', 'Straight towers round a tapering one'], B: ['尖顶收分塔', 'Tapering to a tip'], D: ['平顶圆塔收腰', 'Round, with a waist'], E: ['圆角方塔扭转', 'A turning soft square'], F: ['切角塔 · 地景裙房', 'Chamfered, on a landscape podium'] },
+  housing: { A: ['带两翼的点式', 'Point block with two wings'], B: ['波浪阳台板楼', 'Slab with waving balconies'], E: ['白色框架', 'Homes in a white frame'], F: ['切出山谷的板楼', 'Broad slab with a valley'], H: ['台地山坡', 'Terraces on a hillside'] },
+  commercial: { C: ['带院子的卵形体量', 'Pebbles with courts'], E: ['悬浮的薄板', 'Floating thin plates'], F: ['褶皱的壳', 'A folded shell'], H: ['盘旋升起的体量', 'A mass spiralling up'], I: ['层叠的台地', 'Mounds of lobed floors'] } };
+let LIBTAB = 'housing', LIBOPEN = !document.documentElement.classList.contains('l2phone');
 const SHARE = ['housing', 'public', 'office', 'commercial'], FOLLOWS = [['foOffice', 'office'], ['foCommercial', 'commercial'], ['foPublic', 'public'], ['foHousing', 'housing']];
 const FOLLOW_NAME = { centre: ['聚落中心', 'the settlement’s centre'], main: ['主要吸引点', 'the main attractors'], sec: ['次要吸引点', 'the secondary attractors'], road: ['主路', 'the main streets'], water: ['水边', 'the water'], outer: ['聚落外圈', 'the settlement’s edge'], even: ['均匀', 'nothing in particular'] };
 const SRC = [{ id: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') },
@@ -319,6 +369,16 @@ requestAnimationFrame(frame); addEventListener('resize', () => { dirty = true; }
 
 // ---- words and numbers -----------------------------------------------------------------------------------------
 const kv = (id, rows) => { $(id).innerHTML = rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join(''); };
+// the library along the bottom (step 3): a tab a use, a card a kind; a tap takes a kind in or out (one of each use stays), and the annealing runs again
+function lib() { const bar = $('libBar'), on = P.mass.kinds, FLH = { office: CS.DEFAULTS.mass.floorOffice, housing: CS.DEFAULTS.mass.floorHousing }; bar.hidden = STEP !== 3 || !A; bar.classList.toggle('shut', !LIBOPEN);
+  $('libSum').innerHTML = LIB_USE.map(u => `<span><i class="cs-dot" style="background:${COL[u[0]]}"></i>${L(u[1], u[2])} ${on[u[0]].length}/5</span>`).join('') + `<button type="button" class="lb-link" id="libGo">${L('在底部选择 ↓', 'Choose below ↓')}</button>`;
+  $('libTabs').innerHTML = LIB_USE.map(u => `<button type="button" role="tab" aria-selected="${u[0] === LIBTAB}" class="${u[0] === LIBTAB ? 'on' : ''}" data-tab="${u[0]}"><i class="cs-dot" style="background:${COL[u[0]]}"></i>${L(u[1], u[2])} ${on[u[0]].length}/5</button>`).join('') + `<button type="button" disabled>${L('农业 · 公园 · 待做', 'Farmland · parks · to come')}</button><span class="sp"></span><small>${L('点一下选或不选 · 每类至少留一种', 'Tap to take in or out · one of each use stays')}</small>`;
+  $('libRow').innerHTML = Object.keys(CS.KINDS[LIBTAB]).map((k, c) => { const d = CS.KINDS[LIBTAB][k], sel = on[LIBTAB].indexOf(k) >= 0, base = LIBTAB === 'office' ? CS.DEFAULTS.mass.deckTop : 0, nm = `${L(LIB_USE.find(u => u[0] === LIBTAB)[1], LIB_USE.find(u => u[0] === LIBTAB)[2])} ${k}`;
+    const line = d.fl ? `${d.fl[0]}–${d.fl[1]} ${L('层', 'floors')}<span> · ${Math.round(base + d.fl[0] * FLH[LIBTAB])}–${Math.round(base + d.fl[1] * FLH[LIBTAB])} m</span>` : d.as ? L(`暂用 ${d.as} 的形体`, `drawn as ${d.as} for now`) : L('2–9 层', '2–9 floors');
+    return `<button type="button" class="lb-card${sel ? ' on' : ''}" aria-pressed="${sel}" data-kind="${k}" title="${nm} · ${LIB_NAME[LIBTAB][k][LANG === 'zh' ? 0 : 1]}"><span class="lb-img" style="background-position:${c * 25}% ${LIB_ROW[LIBTAB] * 50}%"></span><span class="lb-ck"></span>${d.as ? `<span class="lb-new">${L('形体待做', 'form to come')}</span>` : ''}<b>${nm}</b><small>${LIB_NAME[LIBTAB][k][LANG === 'zh' ? 0 : 1]}</small><i>${line}</i></button>`; }).join('');
+  libPlace(); }
+// on a phone the library floats over the folded sheet
+function libPlace() { if (!PHONE) return; const r = $('panel').getBoundingClientRect(); $('libBar').style.bottom = Math.max(8, innerHeight - r.top + 8) + 'px'; }
 function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en'; document.title = L('组团工作室', 'Cluster Studio');
   document.querySelectorAll('[data-zh]').forEach(el => { el.textContent = el.getAttribute(LANG === 'zh' ? 'data-zh' : 'data-en'); });
   document.querySelectorAll('#langSw button').forEach(b => { const on = b.dataset.language === LANG; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
@@ -327,6 +387,7 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('active', b.dataset.view === cam.view));
   document.querySelectorAll('.cs-step').forEach(s => s.classList.toggle('on', +s.dataset.step === STEP));
   for (const id of ['shHousing', 'shPublic', 'shOffice', 'shCommercial', 'conc', 'clump', 'trunk']) $('o_' + id).textContent = $(id).value + '%'; if (trunkAuto) $('o_trunk').textContent = L('自动 · ', 'auto · ') + $('trunk').value + '%'; $('trunkAuto').classList.toggle('on', trunkAuto); $('o_spacing').textContent = $('spacing').value + ' m';
+  for (const id of ['wSky', 'wSun', 'wGap', 'wGfa', 'wMix', 'wRelief']) $('o_' + id).textContent = fmt(+$(id).value, 1); $('o_anRand').textContent = $('anRand').value; document.querySelectorAll('#anSteps button').forEach(b => b.classList.toggle('active', +b.dataset.steps === P.mass.anneal.steps)); lib();
   $('o_link').textContent = $('link').value + ' m'; $('o_openMax').textContent = +$('openMax').value >= 45 ? L('不限', 'no limit') : L(`农田的 ${$('openMax').value}%`, `${$('openMax').value}% of the farmland`); $('o_wsShare').textContent = $('wsShare').value + '%';
   { const sh = P.zone.share || {}, farm = 1 - SHARE.reduce((a, k) => a + (sh[k] || 0), 0); $('o_farm').textContent = Math.round(farm * 100) + '%'; $('barT').innerHTML = [['farm', farm]].concat(SHARE.map(k => [k, sh[k] || 0])).map(([k, v]) => `<i style="width:${v * 100}%;background:${COL[k]}"></i>`).join('');
     document.querySelectorAll('.cs-dot').forEach(e => { e.style.background = COL[e.dataset.use]; }); for (const [id, k] of FOLLOWS) { const el = $(id), cur = el.value || (P.zone.follow || CS.DEFAULTS.zone.follow)[k]; const noSec = !!Z && !Z.attractors.some(a => a.kind !== 'main'); el.innerHTML = CS.FOLLOW.map(f => `<option value="${f}"${f === 'sec' && noSec ? ' disabled' : ''}>${FOLLOW_NAME[f][LANG === 'zh' ? 0 : 1]}${f === 'sec' && noSec ? L('（此场地没有）', ' (none on this site)') : ''}</option>`).join(''); el.value = cur; } } $('o_clear').textContent = fmt($('clear').value, 1) + ' m';
@@ -355,7 +416,15 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   kv('kv2', K.park.goals.map(g => [`<i class="${g.ok ? 'ok' : 'no'}">${g.ok ? '✓' : '○'}</i> ${GN[g.key]}<em class="g">${L('目标', 'target')} ${GT(g)}${GX[g.key] ? ' · ' + GX[g.key] : ''}</em>`, `<i class="${g.ok ? 'ok' : 'no'}">${Math.round(g.value * 100)}%</i>`]).concat([[L('公园', 'Parks'), K.park.n], [L('区级 ≥ 20 · 地方 2–20 · 小型 0.4–2 · 口袋 < 0.4 ha', 'District ≥ 20 · local 2–20 · small 0.4–2 · pocket < 0.4 ha'), `${K.park.district} · ${K.park.regional} · ${K.park.neigh} · ${K.park.pocket}`], [L('最大的一座', 'The largest'), ha(K.park.biggest) + (Z.used ? `<em>${Z.used.mainPark ? L('主公园：配额 40%', 'main park: 40% of the quota') : L('没加大：不会更大', 'as it was: no larger')}</em>` : '')],
     [L('连续生产性景观', 'Productive landscape'), `${K.park.links} ${L('条', 'links')} · ${ha(s.area.agripark)}`], [L('建成地块 400 m 内有公园', 'Built land within 400 m of a park'), pct(K.park.cover)],
     [L('住宅 400 m 内没有商店 · 没有公园', 'Housing with no shops · no park within 400 m'), `${pct(K.park.unmet.shops)} · ${pct(K.park.unmet.parks)}${K.park.unmet.shops || K.park.unmet.parks ? '<em>' + L('占比已偏到 0.8 个点，再补就超了', 'the shares are 0.8 points out; more would pass that') + '</em>' : ''}`], [L('农业（含生产性景观）', 'Farmland (with the landscape)'), pct(s.farm + s.agripark)]]));
-  kv('kv3', [[L('办公塔', 'Office towers'), `${st.office} · ${L('最高', 'up to')} ${fmt(st.hOffice)} m`], [L('住宅塔', 'Housing towers'), `${st.housing} · ${fmt(st.hHousingMin)}–${fmt(st.hHousing)} m`], [L('商业体量', 'Commercial masses'), `${st.commercial} · ${L('最高', 'up to')} ${fmt(st.hShop)} m`]]);
+  { const an = M.anneal, b = an && an.before, a = an && an.after, ch = (x, y) => x === y ? `${x}` : `${x} → ${y}`, dp = (x, y) => { const v = x ? (y / x - 1) * 100 : 0; return (v >= 0 ? '+' : '−') + fmt(Math.abs(v), 1) + '%'; };
+    const rows = [[L('办公塔', 'Office towers'), `${st.office} · ${L('最高', 'up to')} ${fmt(st.hOffice)} m`], [L('住宅塔', 'Housing towers'), `${an ? ch(b.housing, a.housing) : st.housing} · ${fmt(st.hHousingMin)}–${fmt(st.hHousing)} m`], [L('商业体量', 'Commercial masses'), `${st.commercial} · ${L('最高', 'up to')} ${fmt(st.hShop)} m`]];
+    if (an) { const as = Object.keys(M.drawnAs || {}).map(k => k.slice(-1) === M.drawnAs[k] ? '' : `${L(LIB_USE.find(u => k.indexOf(u[0]) === 0)[1], LIB_USE.find(u => k.indexOf(u[0]) === 0)[2])} ${k.slice(-1)}→${M.drawnAs[k]}`).filter(Boolean);
+      rows.push([L('住宅在别的塔的影子里', 'Housing in another tower’s shadow'), ch(b.shaded, a.shaded)], [L('间距不够的塔', 'Towers too close'), L(`${ch(b.close, a.close)} 对 · 共缺 ${ch(fmt(b.lack), fmt(a.lack))} m`, `${ch(b.close, a.close)} pairs · ${ch(fmt(b.lack), fmt(a.lack))} m short`)], [L('相邻用同一种', 'Neighbours of one kind'), L(`${ch(b.same, a.same)} 对`, `${ch(b.same, a.same)} pairs`)],
+        [L('用到的建筑', 'Kinds in use'), L(`${a.kindsUsed} 种`, `${a.kindsUsed}`)], [L('建筑面积（和规则相比）', 'Floor area (against the rule’s)'), `${L('办公', 'office')} ${dp(b.gfaOffice, a.gfaOffice)} · ${L('住宅', 'housing')} ${dp(b.gfaHousing, a.gfaHousing)}`]);
+      if (as.length) rows.push([L('形体待做，暂用', 'Form to come, drawn as'), as.join(' · ')]); }
+    kv('kv3', rows);
+    const c = an ? an.curve : [], top = c.reduce((m, p) => Math.max(m, p[1]), 1e-9);
+    $('anCurve').innerHTML = an ? `<svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="${L('能量随步数下降', 'energy falling with the steps')}"><polyline points="${c.map(p => (p[0] / an.steps * 300).toFixed(1) + ',' + (58 - p[1] / top * 54).toFixed(1)).join(' ')}" fill="none" stroke="#C6FF00" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div><span>${L('能量', 'Energy')} ${fmt(b.E, 2)} → ${fmt(a.E, 2)}</span><span>${L(`${fmt(an.steps)} 步 · 留下 ${fmt(an.kept)}`, `${fmt(an.steps)} steps · ${fmt(an.kept)} kept`)}</span></div>` : ''; }
   kv('kv4', [[L('办公廊桥', 'Office bridges'), st.bridgeOffice], [L('住宅廊桥', 'Housing bridges'), st.bridgeHousing], [L('最低的桥底', 'Lowest underside'), fmt(st.lowBridge, 1) + ' m'], [L('结构步道最高', 'Top of the structure’s walkways'), fmt(M.params.deckTop, 1) + ' m'], [L('新增分叉步道', 'New walkway branches'), ha(st.walkA)]]);
   kv('kv5', [[L('居民', 'Residents'), fmt(T.residents)], [L('岗位', 'Jobs'), fmt(T.jobs)], [L('岗位 / 居民', 'Jobs per resident'), fmt(T.jobsPerResident, 2)], [L('人口密度', 'Density'), fmt(T.density) + L(' 人/km²', ' /km²')], [L('住宅建筑面积', 'Housing floor space'), wan(T.housing)], [L('办公建筑面积', 'Office floor space'), wan(T.office)], [L('商业建筑面积', 'Commercial floor space'), wan(T.commercial)], [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²'], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)]]);
   $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}</th><th>${L('农业', 'Farm')}</th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th></tr>` + A.clusters.map(c => `<tr><td>${c.id + 1}${c.tower ? L(' · 塔', ' · tower') : ''}</td><td>${ha(c.a)}</td><td>${pct(c.farm)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td></tr>`).join('');
@@ -378,12 +447,21 @@ for (const k of SHARE) { const id = 'sh' + k[0].toUpperCase() + k.slice(1), el =
   bind(id, P.zone.share, k, v => v / 100, 1, true); el.addEventListener('change', () => { shareManual = true; }); el.addEventListener('input', () => { const rest = SHARE.reduce((a, j) => a + (j === k ? 0 : P.zone.share[j]), 0), top = Math.max(0, Math.round((0.9 - rest) * 100)); const hit = +el.value > top; if (hit) { el.value = top; P.zone.share[k] = top / 100; texts(); } const h = $('h_share'); h.hidden = !hit; h.textContent = L(`其余几类已用掉 ${Math.round(rest * 100)}%，农业至少留一成，不能再加`, `The others use ${Math.round(rest * 100)}%, and a tenth stays farmland: no more can be added`); }); }
 bind('spacing', P.zone, 'spacing', Number, 1); bind('conc', P.zone, 'conc', v => v / 100, 1); bind('clump', P.zone, 'clump', v => v / 100 * CLUMP_TOP, 1);   /* the slider's 0–100% is clump 0–0.6: from 0.6 up the uses hardly clump more (see docs/RULES.md, appendix A) */ bind('trunk', P.zone, 'trunk', v => v / 100, 1); $('trunk').addEventListener('input', () => { trunkAuto = false; texts(); }); $('trunkAuto').addEventListener('click', () => { trunkAuto = true; texts(); run(1); });
 for (const [id, k] of FOLLOWS) $(id).addEventListener('change', () => { P.zone.follow[k] = $(id).value; run(1); });
-bind('linkOn', P.parks, 'linkOn', Boolean, 2); bind('link', P.parks, 'link', Number, 2); bind('openMax', P.parks, 'openMax', v => +v >= 45 ? null : +v / 100, 2); bind('wsShare', P.parks.waterside, 'share', v => +v / 100, 2); bind('seed', P.mass, 'seed', v => Math.max(1, Math.round(+v) || 7), 3); bind('bridges', P.mass, 'bridges', Boolean, 3); bind('meet', P.mass, 'meet', Boolean, 3); bind('clear', P.mass, 'clear', Number, 3);
+bind('linkOn', P.parks, 'linkOn', Boolean, 2); bind('link', P.parks, 'link', Number, 2); bind('openMax', P.parks, 'openMax', v => +v >= 45 ? null : +v / 100, 2); bind('wsShare', P.parks.waterside, 'share', v => +v / 100, 2); bind('seed', P.mass, 'seed', v => Math.max(1, Math.round(+v) || 7), 3);
+for (const [id, k] of [['wSky', 'sky'], ['wSun', 'sun'], ['wGap', 'gap'], ['wGfa', 'gfa'], ['wMix', 'mix'], ['wRelief', 'relief']]) bind(id, P.mass.anneal.w, k, Number, 3);
+bind('anRand', P.mass.anneal, 'rand', v => +v / 100, 3); bind('anCount', P.mass.anneal, 'count', Boolean, 3);
+$('seedDice').addEventListener('click', () => { const el = $('seed'); el.value = P.mass.seed = P.mass.seed % 9999 + 1; run(3); });
+$('anSteps').addEventListener('click', e => { const b = e.target.closest('button[data-steps]'); if (!b) return; P.mass.anneal.steps = +b.dataset.steps; texts(); run(3); });
+$('libTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; if (b.dataset.tab === LIBTAB) LIBOPEN = !LIBOPEN; else { LIBTAB = b.dataset.tab; LIBOPEN = true; } lib(); });
+$('libRow').addEventListener('click', e => { const b = e.target.closest('.lb-card'); if (!b) return; const l = P.mass.kinds[LIBTAB], k = b.dataset.kind, at = l.indexOf(k); if (at >= 0 && l.length < 2) return; if (at >= 0) l.splice(at, 1); else l.push(k); lib(); run(3); });
+$('libSum').addEventListener('click', e => { if (!e.target.closest('#libGo')) return; LIBOPEN = true; lib(); if (PHONE) { const f = document.querySelector('.l2ph-fold'); if (f && document.documentElement.classList.contains('l2ph-open')) f.click(); } else $('libRow').querySelector('.lb-card').focus(); });
+addEventListener('resize', libPlace); $('panel').addEventListener('transitionend', libPlace); bind('bridges', P.mass, 'bridges', Boolean, 3); bind('meet', P.mass, 'meet', Boolean, 3); bind('clear', P.mass, 'clear', Number, 3);
 $('runBtn').addEventListener('click', () => { carryNext = false; run(Z && Z.carried ? 1 : 0); });   // after a carried-on plan, Generate again chooses the uses afresh: the plan these values give by themselves
 const save = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const r1 = v => Math.round(v * 10) / 10;
 $('exJson').addEventListener('click', () => { if (!A) return; const { deck: _d, crossings: _c, ...site0 } = SITE.stats; save('cluster-studio.json', new Blob([JSON.stringify({ format: 'cluster-studio/result@2', engine: CS.VERSION, crs: 'EPSG:27700', site: NAME, made: new Date().toISOString(), loop: PLACE, shares_by_hand: shareManual, params: { zone: P.zone, parks: P.parks, mass: P.mass }, carried: !!Z.carried, used: Z.used || null, order: Z.order, trunk: Z.trunk, trunkAuto: Z.trunk == null ? null : trunkAuto,
   centres: K.cent.map((c, i) => ({ id: i + 1, x: r1(c.p[0]), y: r1(c.p[1]), tower: !!c.tower })), parcels: B.parcels.map((u, k) => ({ id: k, x: r1(u.x), y: r1(u.y), area_m2: Math.round(u.a), use: K.z[k], cluster: K.own[k] + 1 })),
+  kinds: M.kinds, annealing: M.anneal && { steps: M.anneal.steps, kept: M.anneal.kept, rand: M.anneal.rand, before: M.anneal.before, after: M.anneal.after },
   office: M.office.map(t => ({ x: r1(t.x), y: r1(t.y), height_m: r1(t.h), radius_m: r1(t.r), cluster: t.cluster + 1 })), housing: M.housing.map(t => ({ x: r1(t.x), y: r1(t.y), height_m: r1(t.h), a_m: r1(t.ra), b_m: r1(t.rb), cluster: t.cluster + 1 })),
   bridges: M.bridges.map(b => ({ use: b.use, from: b.a.map(r1), to: b.b.map(r1), top_m: r1(b.z) })), site_detail: site0, shares: K.shares, parks: K.park, stats: M.stats, clusters: A.clusters, total: A.total })], { type: 'application/json' })); });
 $('exObj').addEventListener('click', () => { if (!M) return; const parts = ['# Cluster Studio · EPSG:27700 metres, z up\n']; let n = 1; const all = Object.assign({}, { ground: CTX.ground, water: CTX.water }, SITE.layers, GK, { bridgeHousing: M.layers.bridgeHousing, walk: M.layers.walk, terrace1: M.layers.terrace1, terrace2: M.layers.terrace2, terrace3: M.layers.terrace3 }, BUILD.layers);
@@ -398,7 +476,7 @@ loopReady.then(() => { const m = /[#&]site=([\w:]+)/.exec(location.hash || ''); 
 <script>
 /* the phone: the one layout of shared/ui/phone. The process panel is the sheet along the bottom, the display panel opens from Display at the top left. */
 if (window.L2Phone && L2Phone.is && L2Phone.is()) L2Phone.init({ sheet: $('panel'), display: $('display'), lang: $('langSw'), quick: [$('runBtn')], hide: [$('csHead')],
-  zh: () => LANG === 'zh', title: () => L('组团工作室', 'Cluster Studio'), status: () => A ? L(`第 ${STEP} 步 · ${NAME}`, `Step ${STEP} · ${NAME}`) : '', onChange: () => { dirty = true; } });
+  zh: () => LANG === 'zh', title: () => L('组团工作室', 'Cluster Studio'), status: () => A ? L(`第 ${STEP} 步 · ${NAME}`, `Step ${STEP} · ${NAME}`) : '', onChange: () => { dirty = true; libPlace(); setTimeout(libPlace, 350); } });
 </script>
 </body>
 </html>

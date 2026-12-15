@@ -1,0 +1,66 @@
+// Cluster Studio · step 3: the library of buildings and the annealing (engine/cluster.js, 15 Dec 2026), on the built-in site
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const INC = fileURLToPath(new URL('../', import.meta.url)), read = f => readFileSync(INC + f, 'utf8');
+const load = (f, name) => { const self = {}; new Function('self', 'module', read(f))(self, undefined); return self[name]; };
+const SS = load('structure-studio/engine/structure.js', 'SS'), CS = load('cluster-studio/engine/cluster.js', 'CS'), CSBuild = load('cluster-studio/engine/build.js', 'CSBuild');
+const page = read('cluster-studio/index.html'), P0 = Function('return ' + /const P = (\{[^}]*\});/.exec(read('structure-studio/index.html'))[1])();
+const snap = JSON.parse(read('structure-studio/assets/station-p2.snapshot.json'));
+const F = SS.buildStructure(SS.prepareSite(snap), P0, new Set()), B = CS.base(snap, F), Z = CS.zone(B), K = CS.parks(B, Z), U = B.parcels;
+const RULE = CS.massing(B, K, { anneal: { steps: 0 } }), M = CS.massing(B, K), a = M.anneal;
+
+test('the library: five kinds of each use, all in use by default; a kind without its own form names the one it is drawn with', () => {
+  for (const u of ['office', 'housing', 'commercial']) { const ks = Object.keys(CS.KINDS[u]); assert.equal(ks.length, 5, u); assert.deepEqual(CS.DEFAULTS.mass.kinds[u].slice().sort(), ks.slice().sort());
+    for (const k of ks) { const d = CS.KINDS[u][k]; if (u !== 'commercial') assert.ok(d.fl[0] < d.fl[1], u + k + ' has a range of floors'); if (d.as) assert.ok(CS.KINDS[u][d.as] && !CS.KINDS[u][d.as].as && CSBuild.KINDS[u].includes(d.as), u + k + ' is drawn as a form that exists'); else assert.ok(CSBuild.KINDS[u].includes(k), u + k + ' has its form'); } }
+  assert.deepEqual(CS.kindsOn({ kinds: { office: [], housing: ['H', 'H', 'Z'], commercial: ['C'] } }), { office: ['A', 'B', 'D', 'E', 'F'], housing: ['H'], commercial: ['C'] }, 'one of each use stays; an unknown kind is left out');
+});
+
+test('with no steps the rule\'s towers stand as they were and the kinds go in turn', () => {
+  assert.equal(RULE.kinds, null); assert.equal(RULE.anneal, null); assert.ok(RULE.stats.office > 10 && RULE.stats.housing > 20);
+  const st = CSBuild.build(CS, B, K, RULE, { cell: 3, every: 4 }).stats; assert.deepEqual(Object.keys(st.officeKinds).sort(), ['A', 'B', 'D', 'E'].filter(k => st.officeKinds[k]));
+});
+
+test('Station P2: the annealing lowers the energy and what it weighs: shadow, gaps, like beside like; the floor area stays', () => {
+  const b = a.before, f = a.after; assert.equal(a.steps, 30000); assert.ok(a.kept > 1000 && a.kept < a.steps);
+  assert.ok(a.drift < 1e-9, 'the energy kept step by step is the energy counted whole: ' + a.drift);
+  assert.ok(f.E < b.E * 0.6, 'energy ' + b.E + ' → ' + f.E); assert.ok(a.curve.length > 100 && a.curve[0][1] === b.E);
+  assert.ok(f.shaded < b.shaded && f.shaded <= 4, 'housing in shadow ' + b.shaded + ' → ' + f.shaded);
+  assert.ok(f.lack < b.lack * 0.7, 'metres short between towers ' + b.lack + ' → ' + f.lack);
+  assert.ok(f.same < b.same * 0.5, 'neighbours of one kind ' + b.same + ' → ' + f.same);
+  assert.equal(f.kindsUsed, 15); assert.equal(f.office, b.office, 'no office tower is taken away');
+  for (const k of ['gfaOffice', 'gfaHousing']) assert.ok(Math.abs(f[k] / b[k] - 1) < 0.05, k + ' ' + (f[k] / b[k] - 1));
+  assert.equal(M.stats.office, f.office); assert.equal(M.stats.housing, f.housing); assert.equal(M.housing.length, f.housing);
+});
+
+test('every tower stays on its parcel with room round it; every parcel that had a tower keeps one; heights are whole floors', () => {
+  for (const t of M.office) { assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= t.r * 0.8 + 3.5, 'office room'); const k = t.h / M.params.floorOffice; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 8 && k <= 28); }
+  for (const t of M.housing) { const k = t.h / M.params.floorHousing; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 3 && k <= 22, 'housing floors ' + k); assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= 12, 'housing room'); }
+  const had = new Set(RULE.housing.map(t => t.parcel)), has = new Set(M.housing.map(t => t.parcel)); assert.deepEqual([...has].sort(), [...had].sort()); assert.deepEqual(M.court, RULE.court, 'the courts are the rule\'s');
+  for (let i = 0; i < M.housing.length; i++) for (let j = i + 1; j < M.housing.length; j++) { const p = M.housing[i], q = M.housing[j]; if (p.parcel === q.parcel) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 8, 'two towers of a parcel apart'); }
+});
+
+test('the same seed gives the same city; another seed another; the kinds given are the kinds in use', () => {
+  const again = CS.massing(B, K); assert.deepEqual(again.kinds, M.kinds); assert.deepEqual(again.stats, M.stats); assert.deepEqual(again.anneal.after, a.after);
+  const other = CS.massing(B, K, { seed: 8 }); assert.notDeepEqual(other.housing.map(t => [t.x, t.y, t.h]), M.housing.map(t => [t.x, t.y, t.h])); assert.ok(other.anneal.after.E < other.anneal.before.E * 0.6);
+  const few = CS.massing(B, K, { kinds: { office: ['B'], housing: ['A', 'H'], commercial: ['C', 'F'] } });
+  assert.deepEqual([...new Set(Object.values(few.kinds.office))], ['B']); for (const k of Object.values(few.kinds.housing)) assert.ok(k === 'A' || k === 'H'); for (const k of Object.values(few.kinds.commercial)) assert.ok(k === 'C' || k === 'F');
+  assert.equal(few.anneal.after.kindsUsed, 5); assert.ok(few.anneal.after.shaded <= few.anneal.before.shaded);
+  assert.equal(Object.keys(M.kinds.office).length, new Set(M.office.map(t => t.cluster)).size); assert.equal(Object.keys(M.kinds.housing).length, new Set(M.housing.map(t => t.parcel)).size);
+});
+
+test('housing towers are taken away only where that is allowed; more freedom at the end leaves a higher energy', () => {
+  const keep = CS.massing(B, K, { anneal: { count: false } }); assert.equal(keep.stats.housing, RULE.stats.housing); assert.ok(M.stats.housing <= RULE.stats.housing);
+  const loose = CS.massing(B, K, { anneal: { rand: 0.9 } }); assert.ok(loose.anneal.after.E > a.after.E, 'rand 0.9: ' + loose.anneal.after.E + ' against ' + a.after.E);
+});
+
+test('engine/build.js draws each kind with its own form or the one it stands in for; the page has the library and the controls', () => {
+  const st = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; for (const u of ['office', 'housing', 'commercial']) for (const k of Object.keys(st[u + 'Kinds'])) assert.ok(CSBuild.KINDS[u].includes(k), u + ' ' + k);
+  assert.ok(M.drawnAs && M.drawnAs.officeF === 'A' && M.drawnAs.housingH === 'B');
+  for (const id of ['libBar', 'libTabs', 'libRow', 'libSum', 'anCurve', 'anSteps', 'seedDice']) assert.ok(page.includes(`id="${id}"`), id);
+  for (const id of ['wSky', 'wSun', 'wGap', 'wGfa', 'wMix', 'wRelief', 'anRand', 'anCount', 'seed']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
+  assert.ok(existsSync(INC + 'cluster-studio/assets/kinds.jpg') && page.includes('assets/kinds.jpg'));
+  const v = /engine\/cluster\.js\?v=(\d+)/.exec(page)[1]; for (const f of ['cluster-studio/loop.html', 'cluster-studio/loop-worker.js']) assert.ok(read(f).includes('cluster.js?v=' + v), f + ' loads the same engine');
+});
