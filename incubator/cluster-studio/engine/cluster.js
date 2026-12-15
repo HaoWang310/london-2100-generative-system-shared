@@ -222,7 +222,8 @@
           var dx = c2[0] - a[0], dy = c2[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)); dm = Math.min(dm, Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py)); }
         var dd = din ? -dm : dm, cc = y * W + x; if (dd < REACH && dd < edge[cc]) edge[cc] = dd; } });
     var rings = rooms.map(function (r) { return ring(F.cellPolys[r.cell].poly); });   // (14 Dec 2026) each room's own outline, for drawing its parcels' edges exactly
-    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, rings: rings, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
+    var wIx = waterIndex(snap, ox, oy, W, H, water), wSD = wIx.field();   // (15 Dec 2026) the water's edge read exactly (waterIndex, below)
+    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, waterIx: wIx, waterSD: wSD, road: road, deck: deck, room: room, rooms: rooms, rings: rings, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
       dWater: dWater, dDeck: dDeck, dRoad: dRoad, siteA: siteA, edge: edge, band: band, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
 
   // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
@@ -248,9 +249,38 @@
     var ins = false, row = Math.floor((y - R.bb[1]) / R.BS), L2 = row >= 0 && row < R.rows.length ? R.rows[row] : [];   // inside: the crossings of a ray to +x, from the edges in this row of the outline
     for (q = 0; q < L2.length; q++) { s = L2[q]; a = P[2 * s + 1]; b = P[2 * ((s + 1) % n) + 1]; if ((a > y) !== (b > y) && x < P[2 * s] + (y - a) * (P[2 * ((s + 1) % n)] - P[2 * s]) / (b - a)) ins = !ins; }
     d = Math.sqrt(d); return ins ? d : -d; }
+  // (15 Dec 2026) the water read exactly. The grid above says which cells are water (for the parcels and every count), but a stream 3-6 m wide on a
+  //   2 m grid has an edge of 2 m steps, and so had the parcels beside it. Here the edge is the water's own outline: at(x, y) is the signed distance to
+  //   it (positive in the water), from the outline's segments within 8 m (a hash of 8 m buckets) and a crossing count for inside; beyond 8 m of any
+  //   outline the grid says which side, as ±8. A stream narrower than WATER_MIN (2 m, by its mean width: twice its area over its perimeter) is widened
+  //   to it, so that it is drawn as one line, not a row of beads. field(): at() at every cell's centre (B.waterSD), for the parcels' edges.
+  var WATER_MIN = 2, WATER_BK = 8, WATER_CAP = 8;
+  function inRing(R, x, y) { var P = R.p, n = R.n, ins = false, row = Math.floor((y - R.bb[1]) / R.BS), L2 = row >= 0 && row < R.rows.length ? R.rows[row] : [], q, s, a, b;
+    for (q = 0; q < L2.length; q++) { s = L2[q]; a = P[2 * s + 1]; b = P[2 * ((s + 1) % n) + 1]; if ((a > y) !== (b > y) && x < P[2 * s] + (y - a) * (P[2 * ((s + 1) % n)] - P[2 * s]) / (b - a)) ins = !ins; } return ins; }
+  function waterIndex(snap, ox, oy, W, H, water) { var BK = WATER_BK, CAP = WATER_CAP, BW = Math.ceil(W * G / BK) + 1, BH = Math.ceil(H * G / BK) + 1, bins = new Array(BW * BH), polys = [];
+    (snap.water || []).forEach(function (w) { var rr = (typeof w[0][0] === 'number' ? [w] : w).filter(function (r) { return r && r.length > 2; }); if (!rr.length) return; var A = 0, L = 0;
+      var R = rr.map(function (r, ri) { var a = 0; for (var i = 0; i < r.length; i++) { var p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; L += Math.hypot(q[0] - p[0], q[1] - p[1]); } A += (ri ? -1 : 1) * Math.abs(a) / 2; return ring(r); });
+      polys.push({ R: R, delta: L > 0 ? Math.max(0, (WATER_MIN - 2 * Math.max(A, 0) / L) / 2) : 0 }); });   // the outer ring and its holes: inside is an odd count over them
+    polys.forEach(function (po, pi) { po.R.forEach(function (R, ri) { var P = R.p; for (var s = 0; s < R.n; s++) { var t = (s + 1) % R.n, xa = Math.min(P[2 * s], P[2 * t]), xb = Math.max(P[2 * s], P[2 * t]), ya = Math.min(P[2 * s + 1], P[2 * t + 1]), yb = Math.max(P[2 * s + 1], P[2 * t + 1]);
+      var i0 = Math.max(0, Math.floor((xa - ox) / BK)), i1 = Math.min(BW - 1, Math.floor((xb - ox) / BK)), j0 = Math.max(0, Math.floor((ya - oy) / BK)), j1 = Math.min(BH - 1, Math.floor((yb - oy) / BK));
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) { var b = j * BW + i; (bins[b] || (bins[b] = [])).push(pi, ri, s); } } }); });
+    var dIn = null; function deep(c) { if (!dIn) { var o = new Uint8Array(W * H); for (var k = 0; k < W * H; k++) o[k] = water[k] ? 0 : 1; dIn = edt(o, W, H); } return water[c] && dIn[c] > 6; }
+    var dm = new Float64Array(polys.length).fill(Infinity), seen = [];
+    function at(x, y) { var bi = Math.floor((x - ox) / BK), bj = Math.floor((y - oy) / BK), ci = Math.min(W - 1, Math.max(0, Math.floor((x - ox) / G))), cj = Math.min(H - 1, Math.max(0, Math.floor((y - oy) / G))), c = cj * W + ci, n = 0, q, best;
+      for (var j = Math.max(0, bj - 1); j <= Math.min(BH - 1, bj + 1); j++) for (var i = Math.max(0, bi - 1); i <= Math.min(BW - 1, bi + 1); i++) { var L2 = bins[j * BW + i]; if (!L2) continue;
+        for (q = 0; q < L2.length; q += 3) { var pi = L2[q], R = polys[pi].R[L2[q + 1]], P = R.p, s = L2[q + 2], t = (s + 1) % R.n, ax = P[2 * s], ay = P[2 * s + 1], dx = P[2 * t] - ax, dy = P[2 * t + 1] - ay, l2 = dx * dx + dy * dy || 1e-12, u = ((x - ax) * dx + (y - ay) * dy) / l2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+          var ex = ax + u * dx - x, ey = ay + u * dy - y, e2 = ex * ex + ey * ey; if (dm[pi] === Infinity) seen[n++] = pi; if (e2 < dm[pi]) dm[pi] = e2; } }
+      best = n ? (water[c] && deep(c) ? CAP : -CAP) : (water[c] ? CAP : -CAP);
+      for (q = 0; q < n; q++) { var p2 = seen[q], po = polys[p2], d = Math.min(CAP, Math.sqrt(dm[p2])), ins = false; dm[p2] = Infinity; for (var r = 0; r < po.R.length; r++) if (inRing(po.R[r], x, y)) ins = !ins; var v = (ins ? d : -d) + po.delta; if (v > best) best = v; }
+      return best; }
+    function near(c) { var x = ox + (c % W + 0.5) * G, y = oy + (((c / W) | 0) + 0.5) * G, bi = Math.floor((x - ox) / BK), bj = Math.floor((y - oy) / BK); for (var j = Math.max(0, bj - 1); j <= Math.min(BH - 1, bj + 1); j++) for (var i = Math.max(0, bi - 1); i <= Math.min(BW - 1, bi + 1); i++) if (bins[j * BW + i]) return true; return false; }
+    function field() { var f = new Float32Array(W * H); for (var c = 0; c < W * H; c++) f[c] = near(c) ? at(ox + (c % W + 0.5) * G, oy + (((c / W) | 0) + 0.5) * G) : (water[c] ? CAP : -CAP); return f; }
+    return { at: at, field: field, polys: polys.length }; }
   function exact(B, f, w, h, i0, j0, ids) { if (!B.rings) return f; var FW = DEF.street.footway, KC = DEF.street.lot, N = w * h, o = new Uint8Array(N), no = new Uint8Array(N), all = 1, k, c, r, q;
-    for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; o[k] = B.site[c] && !B.water[c] ? 1 : 0; no[k] = 1 - o[k]; if (!o[k]) all = 0; }
-    var fo = null; if (!all) { var din = edt(no, w, h), dout = edt(o, w, h); fo = new Float32Array(N); for (k = 0; k < N; k++) fo[k] = o[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(fo, w, h, 2); }
+    var WS = B.waterSD, wet = 0; for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; o[k] = B.site[c] && (WS || !B.water[c]) ? 1 : 0; no[k] = 1 - o[k]; if (!o[k]) all = 0; if (WS && WS[c] > -WATER_CAP + 0.5) wet = 1; }
+    var fo = null; if (!all || wet) { var din = edt(no, w, h), dout = edt(o, w, h); fo = new Float32Array(N); for (k = 0; k < N; k++) fo[k] = o[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(fo, w, h, 2);
+      // (15 Dec 2026) the water's edge exactly (B.waterSD), not the grid's: the parcel runs 0.6 m under the water, which is drawn over it, so no ground shows between
+      if (WS) for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; if (WS[c] > -WATER_CAP + 0.5) fo[k] = Math.min(fo[k], 0.6 - WS[c]); } }
     var x0 = B.ox + (i0 + 0.5) * G, y0 = B.oy + (j0 + 0.5) * G, X1 = x0 + w * G, Y1 = y0 + h * G, M = 8;
     var R = ids.map(function (id) { return B.rings[id]; }).filter(function (R) { return R && R.bb[0] < X1 + M && R.bb[2] > x0 - M && R.bb[1] < Y1 + M && R.bb[3] > y0 - M; });
     var segs = R.map(function (R) { var out = [], P = R.p; for (var s = 0; s < R.n; s++) { var t = (s + 1) % R.n; if (Math.max(P[2 * s], P[2 * t]) < x0 - M || Math.min(P[2 * s], P[2 * t]) > X1 + M || Math.max(P[2 * s + 1], P[2 * t + 1]) < y0 - M || Math.min(P[2 * s + 1], P[2 * t + 1]) > Y1 + M) continue; out.push(s); } return out; });
@@ -536,10 +566,19 @@
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
   function context(B, Min) { var M = merge(DEF.mass, Min), W = B.W, H = B.H, N = W * H, out = {}, k;
     function whole(mask, zTop, zBot, cap, wall) { var o = new Uint8Array(N), f = new Float32Array(N); for (k = 0; k < N; k++) o[k] = mask[k] ? 0 : 1; var din = edt(o, W, H), dout = edt(mask, W, H); for (k = 0; k < N; k++) f[k] = mask[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, zTop, zBot, cap, wall); }
+    // (15 Dec 2026) the water drawn from its own outline (B.waterIx), on a grid of 1 m in tiles of 128 m where there is water, so its edge is the outline's
+    //   and not the 2 m grid's steps; 'within reach' as below, read between the cells. Deep in the water and far from it the grid answers, as ±8.
+    function water1(dS, dF) { var g = 1, T = 128, n = T / g + 1, f = new Float32Array(n * n), WS = B.waterSD, X0 = B.ox + G / 2, Y0 = B.oy + G / 2, Xm = B.ox + (W - 0.5) * G, Ym = B.oy + (H - 0.5) * G;
+      function bil(a, x, y) { var u = Math.min(W - 1.001, Math.max(0, (x - X0) / G)), v = Math.min(H - 1.001, Math.max(0, (y - Y0) / G)), i = u | 0, j = v | 0, s = u - i, t = v - j, c = j * W + i; return (a[c] * (1 - s) + a[c + 1] * s) * (1 - t) + (a[c + W] * (1 - s) + a[c + W + 1] * s) * t; }
+      for (var ty = Y0; ty < Ym; ty += T) for (var tx = X0; tx < Xm; tx += T) { var any = false, i, j;
+        for (j = Math.floor((ty - Y0) / G) - 4; j <= Math.ceil((ty + T - Y0) / G) + 4 && !any; j++) for (i = Math.floor((tx - X0) / G) - 4; i <= Math.ceil((tx + T - X0) / G) + 4; i++) { if (i < 0 || j < 0 || i >= W || j >= H) continue; if (WS[j * W + i] > -WATER_CAP + 0.5) { any = true; break; } }
+        if (!any) continue;
+        for (j = 0; j < n; j++) for (i = 0; i < n; i++) { var x = tx + i * g, y = ty + j * g, ws = bil(WS, x, y), v = ws > WATER_CAP - 1 || ws < -WATER_CAP + 1 ? ws : B.waterIx.at(x, y); f[j * n + i] = Math.min(v, Math.max(30 - bil(dS, x, y), bil(dF, x, y) - 150)); }
+        raise(out, f, n, n, tx, ty, 0.05, 0.05, 'water', null, g); } }
     // the water: all of it within the site's reach (a lake is a hole in the site, and wide: its middle is water too), and what lies just beyond the edge.
     //   'Within reach' is the site closed by 150 m: not farther than 150 m from the site, and not within 150 m of anywhere that is.
     var dS = edt(B.site, W, H), far = new Uint8Array(N), wat = new Uint8Array(N); for (k = 0; k < N; k++) far[k] = dS[k] > 150 ? 1 : 0; var dF = edt(far, W, H); for (k = 0; k < N; k++) wat[k] = B.water[k] && (dS[k] < 30 || dF[k] > 150) ? 1 : 0;
-    whole(B.site, -0.3, -0.3, 'ground'); whole(wat, 0.05, 0.05, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
+    whole(B.site, -0.3, -0.3, 'ground'); if (B.waterIx) water1(dS, dF); else whole(wat, 0.05, 0.05, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
     B.towers.forEach(function (t) { drum(out, 'ptower', t[0], t[1], 22, 22, 0, 0, 178, 0.35, 0, 1, 0); });
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
   // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
@@ -775,6 +814,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.6.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.6.1', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -95,7 +95,7 @@
   // The site file holds no line for it: at the scale above (the loops) a trunk road runs between the pieces of the site, and
   // here it is only the gap they leave. Where two different pieces lie within TRUNK_GAP of each other the road runs midway,
   // as wide as the gap (a gap that is water is not a road). It is a street of the grade above 'main'; the site's own streets stop at the edge of their piece.
-  var TRUNK_GAP = 46, TRUNK_MIN = 80;
+  var TRUNK_GAP = 46, TRUNK_MIN = 80, TRUNK_BRIDGE = 120, TRUNK_WIDEN = 70, TRUNK_JOIN = 70, TRUNK_TRIM = 25;
   // A site made at a Loop City station (tools/loop-batch.py) carries the trunk roads of the scale above as lines, loop.trunk (12 Dec 2026): the research line
   //   sends Tensor Studio one outline, so they run through the site. Before anything else they are cut out of it, TRUNK_CUT wide, on a grid of CUT_PX: the
   //   pieces are drawn, the road taken off, the outlines traced again and smoothed (to CUT_TOL); a piece left under CUT_MIN goes. The road is then the gap between
@@ -151,14 +151,47 @@
     var P = (snap.pieces || []).map(function (pc) { var r = pc.outer || [], o = []; for (var i = 0; i < r.length; i++) { var a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (var t = 0; t < n; t++) o.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); } return o; }), runs = [];
     var WAT = (snap.water || []).map(function (w) { var r = typeof w[0][0] === 'number' ? w : w[0], x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; r.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }); return { r: r, b: [x0, y0, x1, y1] }; });
     function wet(p) { for (var w = 0; w < WAT.length; w++) { var b = WAT[w].b; if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue; var r = WAT[w].r, c = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) return true; } return false; }
+    var bridged = [];
     for (var A = 0; A < P.length; A++) for (var B = A + 1; B < P.length; B++) { var pa = P[A], pb = P[B], n = pa.length, mid = new Array(n), wid = new Float32Array(n), on = new Uint8Array(n), i, j, any = 0;
-      for (i = 0; i < n; i++) { var bd = Infinity, bq = null; for (j = 0; j < pb.length; j++) { var d = (pa[i][0] - pb[j][0]) * (pa[i][0] - pb[j][0]) + (pa[i][1] - pb[j][1]) * (pa[i][1] - pb[j][1]); if (d < bd) { bd = d; bq = pb[j]; } } bd = Math.sqrt(bd); if (bd <= TRUNK_GAP) { var m0 = [(pa[i][0] + bq[0]) / 2, (pa[i][1] + bq[1]) / 2]; if (!wet(m0)) { on[i] = 1; any++; mid[i] = m0; wid[i] = bd; } } }   // a gap that is water is the water's, not a road
+      var near2 = new Float32Array(n), mm = new Array(n), wt = new Uint8Array(n);
+      for (i = 0; i < n; i++) { var bd = Infinity, bq = null; for (j = 0; j < pb.length; j++) { var d = (pa[i][0] - pb[j][0]) * (pa[i][0] - pb[j][0]) + (pa[i][1] - pb[j][1]) * (pa[i][1] - pb[j][1]); if (d < bd) { bd = d; bq = pb[j]; } } bd = Math.sqrt(bd); near2[i] = bd; mm[i] = [(pa[i][0] + bq[0]) / 2, (pa[i][1] + bq[1]) / 2];
+        if (bd <= TRUNK_GAP) { wt[i] = wet(mm[i]) ? 1 : 0; if (!wt[i]) { on[i] = 1; any++; mid[i] = mm[i]; wid[i] = bd; } } }   // a gap that is water is the water's, not a road
+      // (15 Dec 2026, night) a short break is no end of the road: where a stream crosses the gap (up to TRUNK_BRIDGE m) or the gap widens a little (up to
+      //   TRUNK_WIDEN) for a short way, the trunk road runs on, over a bridge or across the wider gap. Before, it stopped there and the two ends were joined
+      //   by a hook to the nearest point (the jog under the walkway, the road that ends at the stream)
+      if (any && any < n) { for (i = 0; i < n; i++) { if (on[i] || !on[(i + n - 1) % n]) continue; var len = 0, ok2 = true, j2 = i; while (!on[j2] && len < n) { if (near2[j2] > TRUNK_WIDEN) ok2 = false; len++; j2 = (j2 + 1) % n; } if (!ok2 || len * 4 > TRUNK_BRIDGE || len >= n) continue;
+          for (j2 = i, k = 0; k < len; k++, j2 = (j2 + 1) % n) { on[j2] = 1; any++; mid[j2] = mm[j2]; wid[j2] = Math.min(near2[j2], TRUNK_GAP); if (wt[j2]) bridged.push(mm[j2]); } } }
       if (!any || any === n) continue; var start = 0; while (on[start]) start++;
       for (var k = 1; k <= n; k++) { i = (start + k) % n; if (!on[i]) continue; var run = []; while (on[i] && run.length < n) { run.push(i); k++; i = (start + k) % n; }
         if (run.length * 4 < TRUNK_MIN) continue; var pts = [], ws = []; for (j = 0; j < run.length; j++) { var x = 0, y = 0, c = 0; for (var q = Math.max(0, j - 3); q <= Math.min(run.length - 1, j + 3); q++) { x += mid[run[q]][0]; y += mid[run[q]][1]; c++; } if (j % 3 === 0 || j === run.length - 1) pts.push([x / c, y / c]); ws.push(wid[run[j]]); }
         if (line(pts).len < TRUNK_MIN) continue; ws.sort(function (a, b) { return a - b; }); runs.push({ pts: pts, width: Math.max(12, Math.min(40, ws[ws.length >> 1])), grade: 'trunk', id: 'trunk' + runs.length }); } }
-    // where one trunk road ends beside another, it runs on into it
-    runs.forEach(function (r, ri) { [0, 1].forEach(function (end) { var e = end ? r.pts[r.pts.length - 1] : r.pts[0], bd = 70, bp = null; runs.forEach(function (o, oi) { if (oi === ri) return; var l = line(o.pts), nr = near(l, e); if (nr.d < bd) { bd = nr.d; bp = at(l, nr.s).p; } }); if (bp) { if (end) r.pts.push(bp); else r.pts.unshift(bp); } }); });
+    // where one trunk road ends beside another, it runs on into it. (15 Dec 2026, night) Two ends that meet are one road: the runs are joined end to end,
+    //   each cut back TRUNK_TRIM m and the two met by a curve tangent to both (a cubic), so no hook and no jog. An end that meets the other road along its
+    //   length turns into it the same way, by a curve. Before, the end was pulled straight to the nearest point of the other: a hook of a metre or two, a
+    //   kink of 80 or 180 degrees
+    function trimEnd(P, end, d) { var Q = end ? P.slice().reverse() : P.slice(), acc = 0; while (Q.length > 2) { var l = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]); if (acc + l > d) break; acc += l; Q.shift(); } return end ? Q.reverse() : Q; }
+    function dirAt(P, end) { var a = end ? P[P.length - 1] : P[0], b = end ? P[Math.max(0, P.length - 4)] : P[Math.min(P.length - 1, 3)], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [(a[0] - b[0]) / l, (a[1] - b[1]) / l]; }
+    function curve(a, ta, b, tb) { var L = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.45, o = []; for (var q = 1; q < 12; q++) { var t = q / 12, u = 1 - t, A1 = [a[0] + ta[0] * L, a[1] + ta[1] * L], B1 = [b[0] - tb[0] * L, b[1] - tb[1] * L]; o.push([u * u * u * a[0] + 3 * u * u * t * A1[0] + 3 * u * t * t * B1[0] + t * t * t * b[0], u * u * u * a[1] + 3 * u * u * t * A1[1] + 3 * u * t * t * B1[1] + t * t * t * b[1]]); } return o; }
+    for (var pass = 0; pass < 8; pass++) { var done = false;
+      for (var r1 = 0; r1 < runs.length && !done; r1++) for (var e1 = 0; e1 < 2 && !done; e1++) for (var r2 = 0; r2 < runs.length && !done; r2++) for (var e2 = 0; e2 < 2 && !done; e2++) { if (r1 === r2) continue; var A0 = runs[r1].pts, B0 = runs[r2].pts, pa1 = e1 ? A0[A0.length - 1] : A0[0], pb1 = e2 ? B0[B0.length - 1] : B0[0]; if (Math.hypot(pa1[0] - pb1[0], pa1[1] - pb1[1]) > TRUNK_JOIN) continue;
+        var A1 = trimEnd(A0, e1, TRUNK_TRIM), B1 = trimEnd(B0, e2, TRUNK_TRIM), ta = dirAt(A1, e1), tb = dirAt(B1, e2), pa2 = e1 ? A1[A1.length - 1] : A1[0], pb2 = e2 ? B1[B1.length - 1] : B1[0];
+        if (ta[0] * -tb[0] + ta[1] * -tb[1] < 0.2) continue;   // they must head toward each other
+        var Aord = e1 ? A1 : A1.slice().reverse(), Bord = e2 ? B1.slice().reverse() : B1, pts = Aord.concat(curve(pa2, ta, pb2, [-tb[0], -tb[1]]), Bord);
+        runs[r1] = { pts: pts, width: Math.max(runs[r1].width, runs[r2].width), grade: 'trunk', id: runs[r1].id, joined: true }; runs.splice(r2, 1); done = true; }
+      if (!done) break; }
+    // two ends that meet but do not head toward each other (a fork, where three pieces of the site meet): both end at the point between them, a Y
+    var forked = {}; runs.forEach(function (r, ri) { [0, 1].forEach(function (end) { runs.forEach(function (o, oi) { if (oi <= ri) return; [0, 1].forEach(function (e2) { var a = end ? r.pts[r.pts.length - 1] : r.pts[0], b = e2 ? o.pts[o.pts.length - 1] : o.pts[0]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > TRUNK_JOIN) return;
+      var m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], A1 = trimEnd(r.pts, end, 10), B1 = trimEnd(o.pts, e2, 10); r.pts = end ? A1.concat([m]) : [m].concat(A1); o.pts = e2 ? B1.concat([m]) : [m].concat(B1); forked[ri + ':' + end] = forked[oi + ':' + e2] = 1; }); }); }); });
+    runs.forEach(function (r, ri) { [0, 1].forEach(function (end) { if (forked[ri + ':' + end]) return; var e = end ? r.pts[r.pts.length - 1] : r.pts[0], bd = TRUNK_JOIN, bs = 0, bo = null; runs.forEach(function (o, oi) { if (oi === ri) return; var l = line(o.pts), nr = near(l, e); if (nr.d < bd && nr.s > 20 && nr.s < l.len - 20) { bd = nr.d; bs = nr.s; bo = l; } }); if (!bo) return;
+      var P1 = trimEnd(r.pts, end, TRUNK_TRIM), te = dirAt(P1, end), pe = end ? P1[P1.length - 1] : P1[0], q = at(bo, bs), tt = q.t, sg = te[0] * tt[0] + te[1] * tt[1] >= 0 ? 1 : -1, tq = [tt[0] * sg, tt[1] * sg], tgt = at(bo, Math.max(0, Math.min(bo.len, bs + sg * 25))).p, c = curve(pe, te, tgt, tq);
+      r.pts = end ? P1.concat(c, [tgt]) : [tgt].concat(c.reverse(), P1); }); });
+    // then every run is resampled every 4 m, a point that turns back on the way is dropped, and the line is smoothed (a window of 7): where two runs were
+    //   joined or a stream bridged, the pieces' two edges gave the middle line a step or a doubling-back of a metre or two
+    runs.forEach(function (r) { var l = line(r.pts), Q = []; for (var s4 = 0; s4 <= l.len; s4 += 4) Q.push(at(l, s4).p); Q.push(at(l, l.len).p);
+      var keep = [Q[0]]; for (var q = 1; q < Q.length; q++) { var a = keep[keep.length - 1], b = Q[q]; if (keep.length > 1) { var z = keep[keep.length - 2], u = [a[0] - z[0], a[1] - z[1]], v = [b[0] - a[0], b[1] - a[1]]; if (u[0] * v[0] + u[1] * v[1] < 0) { keep.pop(); q--; continue; } } if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5) keep.push(b); }
+      for (var it2 = 0; it2 < 3; it2++) { var o = keep.map(function (p, i) { if (i < 3 || i > keep.length - 4) return p; var x = 0, y = 0; for (var k2 = -3; k2 <= 3; k2++) { x += keep[i + k2][0]; y += keep[i + k2][1]; } return [x / 7, y / 7]; }); keep = o; }
+      r.pts = keep; });
+    runs.bridged = bridged;
     return runs; }
   function offset(l, d, s0, s1) { var o = []; for (var s = s0; s < s1 + 2; s += 4) { var q = at(l, Math.min(s, s1)); o.push([q.p[0] - q.t[1] * d, q.p[1] + q.t[0] * d]); } return line(o); }
 

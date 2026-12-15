@@ -59,8 +59,9 @@ test('Station P2: a trunk road runs in the gap between the pieces of the site, d
   assert.ok(T.length >= 2 && T.length <= 6 && total > 1600 && total < 2600, 'the two gaps of this site, about 0.9 km and 1.0 km: ' + T.map(r => Math.round(len(r))));
   assert.ok(T.every(r => r.grade === 'trunk' && r.width >= 12 && r.width <= 40 && len(r) >= 80), 'as wide as the gap: ' + T.map(r => Math.round(r.width)));
   const pip = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
-  let inSite = 0, wet = 0, n = 0; T.forEach(r => r.pts.slice(1, -1).forEach(p => { n++; if (snap.pieces.some(pc => pip(p, pc.outer))) inSite++; if (snap.water.some(w => pip(p, typeof w[0][0] === 'number' ? w : w[0]))) wet++; }));
-  assert.ok(inSite <= n * 0.02 && wet === 0, 'between the pieces, not on them, and not in the water: ' + inSite + ' / ' + n + ', wet ' + wet);
+  const BR = CSSite.trunk(snap).bridged, onBridge = p => BR.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 30);   // (15 Dec 2026, night) over a stream it runs on, as a bridge
+  let inSite = 0, wet = 0, n = 0; T.forEach(r => r.pts.slice(1, -1).forEach(p => { n++; if (snap.pieces.some(pc => pip(p, pc.outer))) inSite++; if (snap.water.some(w => pip(p, typeof w[0][0] === 'number' ? w : w[0])) && !onBridge(p)) wet++; }));
+  assert.ok(inSite <= n * 0.02 && wet === 0, 'between the pieces, not on them, and in the water only on a bridge: ' + inSite + ' / ' + n + ', wet ' + wet);
   assert.ok(st.trunkJoins >= 0, 'one that stops short runs on to it');
   assert.equal(snap.roads.some(r => r.grade === 'trunk'), false, 'the snapshot is not changed');
   const none = CSSite.build(SS, CS, Object.assign({}, snap, { pieces: [snap.pieces[0]] }), F, P, { cell: 3, sub: 1 }).stats; assert.equal(none.trunk.length, 0, 'one piece: no gap, no trunk road');
@@ -192,4 +193,16 @@ test('The planting factory is inside the structure: its trays only between two l
   const LV = SS.deck.LV, T = R2.layers.tray; assert.ok(T.length > 1000, 'trays drawn');
   let low = 0; for (let i = 2; i < T.length; i += 3) if (T[i] < LV[1] - 0.05) low++; assert.equal(low, 0, 'tray vertices below the first level: ' + low);
   assert.ok(st2.trayHeld > 1000 && st2.trayFree > 0 && st2.trayFree < 0.03 * st2.trayHeld, 'tray stations held by a lower level ' + st2.trayHeld + ', left out ' + st2.trayFree);
+});
+
+// 15 Dec 2026, night (engine 0.6.1): the trunk road runs on over a short stream or a short widening of the gap; two runs that meet are one road
+test('The trunk road does not break at a stream or a short widening of the gap, and has no hook where two runs meet', () => {
+  const T = CSSite.trunk(snap), len = r => r.pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]) : 0, 0);
+  assert.equal(T.length, 2, 'Station P2: two runs (four before: broken at the stream and at the gap by the shops) ' + T.map(r => Math.round(len(r))));
+  assert.ok(T.reduce((a, r) => a + len(r), 0) > 2050, 'total length');
+  assert.ok(T.bridged.length >= 10, 'over the stream on a bridge: ' + T.bridged.length + ' samples');
+  for (const r of T) { const p = r.pts; let mx = 0; for (let i = 2; i < p.length - 2; i++) { const a = [p[i][0] - p[i - 2][0], p[i][1] - p[i - 2][1]], b = [p[i + 2][0] - p[i][0], p[i + 2][1] - p[i][1]];
+      mx = Math.max(mx, Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b)))) * 180 / Math.PI); }
+    assert.ok(mx < 45, r.id + ': no hook or kink (the most it turns over 8 m: ' + mx.toFixed(1) + '°; 101° before)'); }
+  const s = read('cluster-studio/engine/site.js'); assert.ok(/TRUNK_BRIDGE = 120, TRUNK_WIDEN = 70, TRUNK_JOIN = 70, TRUNK_TRIM = 25/.test(s));
 });
