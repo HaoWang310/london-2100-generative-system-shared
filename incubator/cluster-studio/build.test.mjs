@@ -51,3 +51,13 @@ test('Station P2: buildings and masses keep off the streets', () => { const N = 
   for (const k of ['office', 'officeTop', 'commercial', 'commercialTop', 'housing', 'roof', 'terrace1', 'terrace2', 'terrace3']) if (M.layers[k]) assert.equal(over(M.layers[k], 1e9), 0, 'mass ' + k + ' over a street');
   assert.ok(over(M.layers.bridgeOffice, 1e9) + over(M.layers.bridgeHousing, 1e9) > 0 && over(M.layers.bridgeOffice, 20) === 0, 'the sky bridges do cross, high up');
   assert.ok(B.dRoad && B.dRoad.length === N && /Math\.min\(v, rd\[q\]\)/.test(read('cluster-studio/engine/build.js'))); });
+
+test('Station P2: the offices\' terraces stay on their own ground, meet the structure only where the building is near it, and leave no crumbs (15 Dec 2026)', () => {
+  const use = new Array(B.W * B.H).fill(null); B.parcels.forEach((u, i) => { for (const c of u.cells) use[c] = K.z[i]; });
+  let low = 0, out = 0, water = 0, other = 0, far = 0; const dO = (() => { const m = new Uint8Array(B.W * B.H); for (let c = 0; c < m.length; c++) m[c] = use[c] === 'office' ? 1 : 0; return CS._edt(m, B.W, B.H); })();
+  for (const k of ['officeSlab', 'officeGlass', 'officeRoof']) { const a = L[k]; for (let q = 0; q < a.length; q += 9) { const z = (a[q + 2] + a[q + 5] + a[q + 8]) / 3; if (z >= 7.3) continue; const ar = Math.abs((a[q + 3] - a[q]) * (a[q + 7] - a[q + 1]) - (a[q + 6] - a[q]) * (a[q + 4] - a[q + 1])) / 2; if (ar < 1e-6) continue;
+    const x = (a[q] + a[q + 3] + a[q + 6]) / 3, y = (a[q + 1] + a[q + 4] + a[q + 7]) / 3, c = Math.floor((y - B.oy) / B.G) * B.W + Math.floor((x - B.ox) / B.G); low += ar;
+    if (B.water[c]) water += ar; else if (!B.site[c]) { if (dO[c] > 4) out += ar; } else if (use[c] && use[c] !== 'office') other += ar; if (dO[c] > 16) far += ar; } }
+  assert.ok(low > 20000, 'low office floors ' + low); assert.ok(out < 40, 'outside the site ' + out); assert.ok(water < 40, 'over water ' + water); assert.ok(other < 40, 'on another use ' + other); assert.equal(far, 0, 'further than 16 m from office land');
+  const src = read('cluster-studio/engine/build.js'); assert.match(src, /NEAR \+ v - dd\[q\]/); assert.match(src, /crumbs\(F, Gl, gr, CRUMB\)/); assert.match(src, /bil\(B, E\.deck, x, y\)/);
+});

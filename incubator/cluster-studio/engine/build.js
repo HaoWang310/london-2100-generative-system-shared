@@ -58,6 +58,30 @@
   // (15 Dec 2026) the kind the annealing gave (M.kinds, CS.KINDS), drawn with its own form or, until that is made, with the form it stands in for (`as`);
   //   with no annealing, the kinds in turn as before
   function form(CS, M, use, id, turn) { var kd = M.kinds && M.kinds[use][id]; if (!kd) return turn; var as = CS.KINDS[use][kd].as || kd; M.drawnAs = M.drawnAs || {}; if (as !== kd) M.drawnAs[use + kd] = as; return as; }
+  // (15 Dec 2026) the structure's and the streets' edges as signed distances read between the cells of the grid (positive outside, metres), so a floor that
+  //   stops at one of them has a smooth edge; read at the nearest cell, as before, the edge took the 2 m steps of the grid.
+  var NEAR = 14;   // the lowest terraces meet the structure where the way from the building to the structure's edge is shorter than this: a point is covered when its
+                   //   distance to the building plus its distance to the structure is under it. A bridge of ground between the two, widest where they are
+                   //   nearest; before, a band 11 m wide ran along the structure wherever the parcel touched it, a ribbon by itself
+  // a piece of a terrace floor smaller than CRUMB m² is no building: what is left of a terrace cut by a street, the structure or the site's line is taken away
+  var CRUMB = 90;
+  function crumbs(F, Gl, gr, least) { var n = gr.w * gr.h, seen = new Uint8Array(n), st = new Int32Array(n), a, q, top, k; for (a = 0; a < n; a++) { if (seen[a] || !(F[a] > 0)) continue; var comp = [a]; seen[a] = 1; top = 0; st[top++] = a;
+      while (top) { q = st[--top]; var x = q % gr.w, nb = [x ? q - 1 : -1, x < gr.w - 1 ? q + 1 : -1, q - gr.w, q + gr.w]; for (k = 0; k < 4; k++) { var c = nb[k]; if (c >= 0 && c < n && !seen[c] && F[c] > 0) { seen[c] = 1; st[top++] = c; comp.push(c); } } }
+      if (comp.length * gr.g * gr.g < least) for (k = 0; k < comp.length; k++) { F[comp[k]] = Math.min(F[comp[k]], -0.5); Gl[comp[k]] = F[comp[k]] - 0.8; } } }
+  function signed(CS, B, mask) { var n = B.W * B.H, inv = new Uint8Array(n), q; for (q = 0; q < n; q++) inv[q] = mask[q] ? 0 : 1; var dOut = CS._edt(mask, B.W, B.H), dIn = CS._edt(inv, B.W, B.H), f = new Float32Array(n);
+    for (q = 0; q < n; q++) f[q] = mask[q] ? -(dIn[q] - B.G / 2) : dOut[q] - B.G / 2;
+    for (var pass = 0; pass < 2; pass++) { var t = new Float32Array(n), W = B.W, H = B.H, x, y; for (y = 0; y < H; y++) for (x = 0; x < W; x++) { q = y * W + x; t[q] = x && y && x < W - 1 && y < H - 1 ? (f[q] * 4 + (f[q - 1] + f[q + 1] + f[q - W] + f[q + W]) * 2 + f[q - W - 1] + f[q - W + 1] + f[q + W - 1] + f[q + W + 1]) / 16 : f[q]; } f = t; }
+    return f; }
+  function edges(CS, B) { return B._edges || (B._edges = { deck: signed(CS, B, B.deck), road: signed(CS, B, B.road) }); }
+  function bil(B, f, x, y) { var u = (x - B.ox) / B.G - 0.5, v = (y - B.oy) / B.G - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= B.W - 1 || j >= B.H - 1) return -9; var a = u - i, b = v - j, k = j * B.W + i;
+    return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + B.W] * (1 - a) + f[k + B.W + 1] * a) * b; }
+  // the ground a settlement's offices may spread their two lowest terraces over: their own parcels, and from them the land that is no parcel (the footway, the
+  //   strip to the structure) as far as 16 m, never across a street, the water, another parcel or the site's line. Before, the terraces came up to the
+  //   structure over anything but a street: out of the site, over water, and as a sliver on the far side of a street.
+  function reach(CS, B, ps) { var W = B.W, H = B.H, n = W * H, m = new Uint8Array(n), dist = new Int16Array(n).fill(-1), Q = [], h = 0, own = {}, q, k; ps.forEach(function (p) { own[p] = 1; B.parcels[p].cells.forEach(function (c) { m[c] = 1; dist[c] = 0; Q.push(c); }); });
+    while (h < Q.length) { q = Q[h++]; if (dist[q] >= 8) continue; var x = q % W, y = (q / W) | 0, nb = [x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, y > 0 ? q - W : -1, y < H - 1 ? q + W : -1];
+      for (k = 0; k < 4; k++) { var c = nb[k]; if (c < 0 || dist[c] >= 0 || !B.site[c] || B.water[c] || B.road[c] || (B.label[c] >= 0 && !own[B.label[c]])) continue; dist[c] = dist[q] + 1; m[c] = 1; Q.push(c); } }
+    return signed(CS, B, m); }
   function offices(CS, B, K, M, out, st, o) { var G = B.G, by = {}, order = [], kinds = ['D', 'E', 'B', 'A'];
     M.office.forEach(function (t) { if (!by[t.cluster]) { by[t.cluster] = []; order.push(t.cluster); } by[t.cluster].push(t); });
     function zOf(k) { return k < 2 ? k * 3.6 : 7.2 + (k - 2) * FO; }
@@ -65,9 +89,9 @@
       var ps = []; tw.forEach(function (t) { if (ps.indexOf(t.parcel) < 0) ps.push(t.parcel); }); var S = ps.map(function (p) { return CS._sd(B, B.parcels[p]); });
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(function (s) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x0 + s.w * G); y1 = Math.max(y1, s.y0 + s.h * G); });
       tw.forEach(function (t) { x0 = Math.min(x0, t.x - t.r * 2.2); y0 = Math.min(y0, t.y - t.r * 2.2); x1 = Math.max(x1, t.x + t.r * 2.2); y1 = Math.max(y1, t.y + t.r * 2.2); });
-      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), rd = new Float32Array(N), i, j;
+      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), rd = new Float32Array(N), ok = new Float32Array(N), E = edges(CS, B), RC = reach(CS, B, ps), i, j;
       for (j = 0; j < gr.h; j++) for (i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, m = -50; for (var q = 0; q < S.length; q++) m = Math.max(m, CS._samp(S[q], x, y)); land[j * gr.w + i] = m - 3;
-        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; dk[j * gr.w + i] = gi < 0 ? -1 : B.deck[gi] ? -1 : B.dDeck[gi] - 1; dd[j * gr.w + i] = gi < 0 ? 99 : B.dDeck[gi]; rd[j * gr.w + i] = gi < 0 ? 99 : B.road[gi] ? -1.5 : B.dRoad[gi] - 1.5; }   // rd: off the streets, 1.5 m back from their edge
+        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; var sd = bil(B, E.deck, x, y), sr = bil(B, E.road, x, y); dk[j * gr.w + i] = gi < 0 ? -1 : sd - 1; dd[j * gr.w + i] = gi < 0 ? 99 : Math.max(0, sd); rd[j * gr.w + i] = gi < 0 ? 99 : sr - 1.5; ok[j * gr.w + i] = gi < 0 ? -9 : -bil(B, RC, x, y); }   // rd: off the streets, 1.5 m back from their edge
       // a wing of terraces from the tallest tower's parcel-mates out to the far corner of each parcel; bridges where the massing joined two towers
       var tall = tw.reduce(function (a, b) { return b.n > a.n ? b : a; }), tails = [], links = [];
       ps.forEach(function (p, pi) { var u = B.parcels[p]; if (u.a < 800) return; var far = null, fd = -1; for (var q = 0; q < u.cells.length; q += 7) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G, d = Math.hypot(cx - tall.x, cy - tall.y); if (d > fd) { fd = d; far = [cx, cy]; } }
@@ -84,8 +108,9 @@
           if (k < TER) for (a = 0; a < tails.length; a++) v = smax(v, Math.max(2, 16 - 3.4 * k) - dline(x, y, tails[a]), soft);
           v = Math.min(v, rd[q]);                                                                                                                              // no floor of a building over a street; only the bridges cross
           for (a = 0; a < links.length; a++) { var l = links[a], w = W4[k - l.k + 1]; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge four floors deep, grown out of the floors
-          if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, ap - dd[q])); v = Math.min(v, dk[q], rd[q]); }                                                   // inside its parcels; the lowest two reach to the structure
+          if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, NEAR + v - dd[q])); v = Math.min(v, dk[q], rd[q], ok[q]); }                                                   // inside its parcels; the lowest two reach to the structure
           F[q] = v; Gl[q] = v - 0.8; }
+        if (k < TER) crumbs(F, Gl, gr, CRUMB);
         return { garden: kind !== 'B' && kind !== 'A' && k % 9 === 8 && k >= TER }; }, { slab: 2.3, green: 2.0, every: o.every, under: true });
       st.officeKinds[kind] = (st.officeKinds[kind] || 0) + 1; }); }
 
@@ -130,7 +155,7 @@
             v = smax(v, f, soft); }
           for (a = 0; a < links.length; a++) if (k === links[a].k || k === 0) v = smax(v, 4.5 - dline(x, y, links[a].P), soft);
           var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix;
-          v = Math.min(v, hole, CS._samp(S, x, y) - 4, gi < 0 || B.deck[gi] ? -1 : B.dDeck[gi] - 1); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - (lobed ? 1.0 : 0.8); } }, { slab: 2.7, green: 2.0, every: 1 });
+          v = Math.min(v, hole, CS._samp(S, x, y) - 4, gi < 0 ? -1 : bil(B, edges(CS, B).deck, x, y) - 1); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - (lobed ? 1.0 : 0.8); } }, { slab: 2.7, green: 2.0, every: 1 });
       st.commercialKinds[kind] = (st.commercialKinds[kind] || 0) + 1; }); }
 
   function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1 }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0 }, layers = {}, k;
