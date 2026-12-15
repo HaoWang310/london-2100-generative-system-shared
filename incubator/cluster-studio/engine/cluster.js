@@ -212,7 +212,7 @@
         var xa = Math.max(0, Math.floor((Math.min(a[0], b[0]) - m - ox) / G)), xb = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + m - ox) / G)), ya = Math.max(0, Math.floor((Math.min(a[1], b[1]) - m - oy) / G)), yb = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + m - oy) / G));
         for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) { var px = ox + (x + 0.5) * G, py = oy + (y + 0.5) * G, tr = ((px - a[0]) * dx + (py - a[1]) * dy) / L2, t = Math.max(0, Math.min(1, tr)), d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py) - h, c = y * W + x;
           if (behind(px, py)) continue;
-          if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } if (isT && d < DEF.street.footway + G) band[c] = 1; } }
+          if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } if (d < DEF.street.footway + G && (isT || ((tr > 0 || s > 0) && (tr < 1 || s < P.length - 2)))) band[c] = 1; } }   // (15 Dec 2026, late) a street's footway beyond the pieces too (in the gap where it runs to the trunk road), only along it, not round its ends
       seen.forEach(function (c) { var e0 = edge[c], e1 = tmpE[c], hh = Math.max(KR - Math.abs(e0 - e1), 0) / KR; edge[c] = Math.min(e0, e1) - hh * hh * KR / 4; tmpE[c] = 1e9; }); seen.length = 0; });
     // (15 Dec 2026) the junctions' larger corners (engine/site.js lays them, snap.cornerPolys): carriageway too, so the footway and the parcels go round them
     (snap.cornerPolys || []).forEach(function (Rg) { if (!Rg || Rg.length < 3) return; var b = [Infinity, Infinity, -Infinity, -Infinity]; Rg.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
@@ -574,11 +574,11 @@
         for (j = Math.floor((ty - Y0) / G) - 4; j <= Math.ceil((ty + T - Y0) / G) + 4 && !any; j++) for (i = Math.floor((tx - X0) / G) - 4; i <= Math.ceil((tx + T - X0) / G) + 4; i++) { if (i < 0 || j < 0 || i >= W || j >= H) continue; if (WS[j * W + i] > -WATER_CAP + 0.5) { any = true; break; } }
         if (!any) continue;
         for (j = 0; j < n; j++) for (i = 0; i < n; i++) { var x = tx + i * g, y = ty + j * g, ws = bil(WS, x, y), v = ws > WATER_CAP - 1 || ws < -WATER_CAP + 1 ? ws : B.waterIx.at(x, y); f[j * n + i] = Math.min(v, Math.max(30 - bil(dS, x, y), bil(dF, x, y) - 150)); }
-        raise(out, f, n, n, tx, ty, 0.05, 0.05, 'water', null, g); } }
+        raise(out, f, n, n, tx, ty, 0.04, 0.04, 'water', null, g); } }
     // the water: all of it within the site's reach (a lake is a hole in the site, and wide: its middle is water too), and what lies just beyond the edge.
     //   'Within reach' is the site closed by 150 m: not farther than 150 m from the site, and not within 150 m of anywhere that is.
     var dS = edt(B.site, W, H), far = new Uint8Array(N), wat = new Uint8Array(N); for (k = 0; k < N; k++) far[k] = dS[k] > 150 ? 1 : 0; var dF = edt(far, W, H); for (k = 0; k < N; k++) wat[k] = B.water[k] && (dS[k] < 30 || dF[k] > 150) ? 1 : 0;
-    whole(B.site, -0.3, -0.3, 'ground'); if (B.waterIx) water1(dS, dF); else whole(wat, 0.05, 0.05, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
+    whole(B.site, -0.3, -0.3, 'ground'); if (B.waterIx) water1(dS, dF); else whole(wat, 0.04, 0.04, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
     B.towers.forEach(function (t) { drum(out, 'ptower', t[0], t[1], 22, 22, 0, 0, 178, 0.35, 0, 1, 0); });
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
   // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
@@ -591,7 +591,7 @@
     //   too small for a parcel, planted. None of them is a parcel or counts in a share.
     if (!B.streetF && B.edge) { var W2 = B.W, H2 = B.H, N2 = W2 * H2, FW = DEF.street.footway, fw = new Float32Array(N2), as = new Float32Array(N2), own = new Int32Array(N2).fill(-1), vm = new Uint8Array(N2), vo = new Uint8Array(N2), c2;
       B.parcels.forEach(function (u) { u.cells.forEach(function (c) { own[c] = u.id; }); });
-      for (c2 = 0; c2 < N2; c2++) { var on = (B.site[c2] || (B.band && B.band[c2])) && !B.water[c2], e2 = B.edge[c2]; fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
+      for (c2 = 0; c2 < N2; c2++) { var e2 = B.edge[c2], on = (B.site[c2] || (B.band && B.band[c2])) && (!B.water[c2] || e2 < FW + G);   /* (15 Dec 2026, late) beside a carriageway the footway runs on over the water, as on a bridge: it was cut wherever a stream ran under or along the road */ fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
         vm[c2] = on && B.room[c2] >= 0 && !B.rooms[B.room[c2]].tower && own[c2] < 0 && !B.road[c2] ? 1 : 0; vo[c2] = vm[c2] ? 0 : 1; }
       var vf = new Float32Array(N2), vin = edt(vo, W2, H2), vout = edt(vm, W2, H2); for (c2 = 0; c2 < N2; c2++) vf[c2] = vm[c2] ? vin[c2] - G / 2 : -(vout[c2] - G / 2); blur(vf, W2, H2, 1);
       var vr = {}; for (c2 = 0; c2 < N2; c2++) if (vm[c2]) vr[B.room[c2]] = 1; exact(B, vf, W2, H2, 0, 0, Object.keys(vr).map(Number));

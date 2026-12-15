@@ -206,3 +206,18 @@ test('The trunk road does not break at a stream or a short widening of the gap, 
     assert.ok(mx < 45, r.id + ': no hook or kink (the most it turns over 8 m: ' + mx.toFixed(1) + '°; 101° before)'); }
   const s = read('cluster-studio/engine/site.js'); assert.ok(/TRUNK_BRIDGE = 120, TRUNK_WIDEN = 70, TRUNK_JOIN = 70, TRUNK_TRIM = 25/.test(s));
 });
+
+// 15 Dec 2026, late: the footway beside a carriageway runs on over the water (a bridge's), and along a street beyond the pieces of the site
+test('The trunk road has its footway on both sides all along, over the streams too; a street that runs out of its piece to the trunk road has its footway on that side', () => {
+  const Z = CS.zone(B2), GZ = CS.ground(B2, Z.z), T = GZ.g_footway, BK = 8, H = new Map();
+  for (let i = 0; i < T.length; i += 9) { const xs = [T[i], T[i + 3], T[i + 6]], ys = [T[i + 1], T[i + 4], T[i + 7]]; for (let a = Math.floor(Math.min(...xs) / BK); a <= Math.floor(Math.max(...xs) / BK); a++) for (let b = Math.floor(Math.min(...ys) / BK); b <= Math.floor(Math.max(...ys) / BK); b++) { const k = a * 100000 + b; if (!H.has(k)) H.set(k, []); H.get(k).push(i); } }
+  const inT = (i, x, y) => { const s = (ax, ay, bx, by) => (bx - ax) * (y - ay) - (by - ay) * (x - ax), a = s(T[i], T[i + 1], T[i + 3], T[i + 4]), b = s(T[i + 3], T[i + 4], T[i + 6], T[i + 7]), c = s(T[i + 6], T[i + 7], T[i], T[i + 1]); return (a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0); };
+  const cov = (x, y) => (H.get(Math.floor(x / BK) * 100000 + Math.floor(y / BK)) || []).some(i => inT(i, x, y));
+  const ce = st2.trunkEdge[0].width / 2, MO = st2.mouthAt; let n = 0, miss = 0, wet = 0;
+  for (const r of st2.trunk) { const p = r.pts; for (const sg of [1, -1]) { let s = 0; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    for (let t = 0; t < l; t += 1) { const sa = s + t; if (MO.some(m => m.trunk === r.id && sa >= m.s0 - 2 && sa <= m.s1 + 2)) continue; const x = a[0] + dx * t / l + nx * sg * (ce + 0.75), y = a[1] + dy * t / l + ny * sg * (ce + 0.75); n++;
+      const c = Math.floor((y - B2.oy) / 2) * B2.W + Math.floor((x - B2.ox) / 2); if (B2.water[c] || B2.waterSD[c] > 0) wet++; if (!cov(x, y)) miss++; } s += l; } } }
+  assert.ok(n > 3000 && wet > 150 && miss === 0, 'the trunk road’s footway, both sides, outside the mouths: ' + miss + ' m missing of ' + n + ' (' + wet + ' m over the water; 200 m missing before)');
+  assert.ok(cov(1570.2, 1170) && cov(1567.8, 1165), 'the street running to the trunk road beside the stream has its footway on the side of the gap');
+  const cl = read('cluster-studio/engine/cluster.js'); assert.ok(/\(!B\.water\[c2\] \|\| e2 < FW \+ G\)/.test(cl) && /0\.04, 0\.04, 'water'/.test(cl), 'over the water beside a carriageway; the water under the footway');
+});
