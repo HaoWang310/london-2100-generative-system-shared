@@ -55,10 +55,13 @@
     B: function (t, k, u, v) { var n = t.n, q = k / (n - 1), sc = (1 + 0.9 * Math.exp(-k / 3)) * (1 + 0.06 * Math.sin(PI * q)) * (1 - 0.42 * Math.pow(q, 1.7)) * (k < n - 3 ? 1 : [0.9, 0.74, 0.5][k - (n - 3)]);
       var ro = t.rot + 0.73 * q, c = Math.cos(ro), s = Math.sin(ro); return sup(u * c + v * s, -u * s + v * c, t.r * 1.05 * sc, t.r * 0.8 * sc, 2.5); },                                                        // flares at the foot, tapers and turns to a rounded tip
     A: function (t, k, u, v) { var sc = k < t.n * 0.7 ? 1 : 0.8, c = Math.cos(t.rot), s = Math.sin(t.rot); return rrect(u * c + v * s, -u * s + v * c, t.r * 0.95 * sc, t.r * 0.8 * sc, 4.5 * sc); } };                     // straight, rounded corners, one set-back
+  // (15 Dec 2026) the kind the annealing gave (M.kinds, CS.KINDS), drawn with its own form or, until that is made, with the form it stands in for (`as`);
+  //   with no annealing, the kinds in turn as before
+  function form(CS, M, use, id, turn) { var kd = M.kinds && M.kinds[use][id]; if (!kd) return turn; var as = CS.KINDS[use][kd].as || kd; M.drawnAs = M.drawnAs || {}; if (as !== kd) M.drawnAs[use + kd] = as; return as; }
   function offices(CS, B, K, M, out, st, o) { var G = B.G, by = {}, order = [], kinds = ['D', 'E', 'B', 'A'];
     M.office.forEach(function (t) { if (!by[t.cluster]) { by[t.cluster] = []; order.push(t.cluster); } by[t.cluster].push(t); });
     function zOf(k) { return k < 2 ? k * 3.6 : 7.2 + (k - 2) * FO; }
-    order.forEach(function (c, ci) { var tw = by[c].map(function (t, i) { var top = M.params.deckTop + t.h; return { x: t.x, y: t.y, r: t.r, n: Math.max(8, 2 + Math.round((top - 7.2) / FO)), rot: hash(ci * 17 + i) * 6.283, twist: (hash(ci * 5 + i) > 0.5 ? 1 : -1) * 1.75, parcel: t.parcel }; }), kind = kinds[ci % kinds.length];
+    order.forEach(function (c, ci) { var tw = by[c].map(function (t, i) { var top = M.params.deckTop + t.h; return { x: t.x, y: t.y, r: t.r, n: Math.max(8, 2 + Math.round((top - 7.2) / FO)), rot: hash(ci * 17 + i) * 6.283, twist: (hash(ci * 5 + i) > 0.5 ? 1 : -1) * 1.75, parcel: t.parcel }; }), kind = form(CS, M, 'office', c, kinds[ci % kinds.length]);
       var ps = []; tw.forEach(function (t) { if (ps.indexOf(t.parcel) < 0) ps.push(t.parcel); }); var S = ps.map(function (p) { return CS._sd(B, B.parcels[p]); });
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(function (s) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x0 + s.w * G); y1 = Math.max(y1, s.y0 + s.h * G); });
       tw.forEach(function (t) { x0 = Math.min(x0, t.x - t.r * 2.2); y0 = Math.min(y0, t.y - t.r * 2.2); x1 = Math.max(x1, t.x + t.r * 2.2); y1 = Math.max(y1, t.y + t.r * 2.2); });
@@ -93,7 +96,7 @@
     M.housing.forEach(function (t) { if (!by[t.parcel]) { by[t.parcel] = []; order.push(t.parcel); } by[t.parcel].push(t); });
     function zOf(k) { return k * FH; }
     function wave(th, ph, m) { return 1.2 + 0.95 * Math.sin(m * th + ph) + 0.38 * Math.sin(2.3 * m * th - 1.7 * ph); }
-    order.forEach(function (pid, pi) { var ts = by[pid], kind = kinds[pi % kinds.length], u = B.parcels[pid], S = CS._sd(B, u), hmax = ts.reduce(function (a, t) { return Math.max(a, t.h); }, 0);
+    order.forEach(function (pid, pi) { var ts = by[pid], kind = form(CS, M, 'housing', pid, kinds[pi % kinds.length]), u = B.parcels[pid], S = CS._sd(B, u), hmax = ts.reduce(function (a, t) { return Math.max(a, t.h); }, 0);
       if (kind === 'F') { var ax = axisOf(B, u), c = Math.cos(ax.th), s = Math.sin(ax.th), w = 0, d = 0, ok = false;
         [[84, 32], [66, 28], [52, 24], [42, 21]].some(function (wd) { w = wd[0]; d = wd[1]; ok = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0]].every(function (e) { return CS._samp(S, ax.x + c * e[0] * w / 2 - s * e[1] * d / 2, ax.y + s * e[0] * w / 2 + c * e[1] * d / 2) > 1.5; }); return ok; });
         if (!ok) kind = 'B'; else { var n = Math.max(8, Math.min(16, Math.round(hmax / FH))), hw = w / 2, hd = d / 2, R = Math.hypot(hw, hd) + 6, gr = grid(ax.x - R, ax.y - R, ax.x + R, ax.y + R, 1.25 * o.cell), ph = hash(pid) * 6.283, cuts = [[1, -0.42, 0.062], [-1, 0.4, -0.058]];
@@ -112,7 +115,7 @@
   // ---- commerce -------------------------------------------------------------------------------------------------------------------
   function commerce(CS, B, K, M, out, st, o) { var G = B.G, ci = 0;
     B.parcels.forEach(function (u, ui) { if (K.z[ui] !== 'commercial' || u.a < 700) return; var S = CS._sd(B, u); if (S.max < 9) return; var cen = K.cent[K.own[ui]].p, dC = Math.hypot(cen[0] - u.x, cen[1] - u.y), nmax = Math.max(4, Math.min(9, Math.round(9 - dC / 70)));
-      var kind = u.a < 1800 ? 'C' : ['C', 'I'][ci++ % 2], pb = [], want = Math.max(1, Math.min(5, Math.round(u.a / 2600))), cand = [], q;
+      var kind = form(CS, M, 'commercial', ui, u.a < 1800 ? 'C' : ['C', 'I'][ci++ % 2]), pb = [], want = Math.max(1, Math.min(5, Math.round(u.a / 2600))), cand = [], q;
       for (q = 0; q < u.cells.length; q += 5) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G; cand.push([cx, cy, CS._samp(S, cx, cy)]); }
       pb.push([S.ax, S.ay, S.max]); while (pb.length < want) { var best = null, bs = 9; cand.forEach(function (p) { var m = p[2]; pb.forEach(function (b) { m = Math.min(m, Math.hypot(p[0] - b[0], p[1] - b[1]) * 0.45); }); if (m > bs) { bs = m; best = p; } }); if (!best) break; pb.push(best); }   // pebbles where there is most room, apart from each other
       pb = pb.map(function (p, i) { var a = Math.max(11, Math.min(46, p[2] * 1.25)), n = Math.max(3, Math.round(nmax * Math.max(0.5, Math.min(1, a / 34)))); return { x: p[0], y: p[1], a: a, b: a * (0.62 + 0.16 * hash(ui * 3 + i)), rot: hash(ui * 11 + i) * PI, n: n, dx: (hash(ui + i * 5) - 0.5) * 12, dy: (hash(ui * 2 + i * 7) - 0.5) * 12, ph: hash(ui * 13 + i) * 6.283 }; });

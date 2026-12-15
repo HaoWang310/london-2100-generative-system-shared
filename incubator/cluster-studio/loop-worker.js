@@ -2,7 +2,7 @@
    engine grows the structure, Cluster Studio's engine cuts the parcels and sets the uses and the parks, as the zoning page
    does with its defaults (the trunk road's pull on auto, the shares of the site's station unless the loop view was given
    others). What goes back is a summary and one dot a parcel, not the model: the view only draws plans. */
-importScripts('../structure-studio/engine/structure.js', 'engine/cluster.js?v=27', 'engine/site.js?v=11');
+importScripts('../structure-studio/engine/structure.js', 'engine/cluster.js?v=28', 'engine/site.js?v=11');
 self.onmessage = function (e) {
   var d = e.data, t0 = Date.now();
   try {
