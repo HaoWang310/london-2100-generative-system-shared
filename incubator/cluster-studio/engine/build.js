@@ -97,7 +97,7 @@
       ps.forEach(function (p, pi) { var u = B.parcels[p]; if (u.a < 800) return; var far = null, fd = -1; for (var q = 0; q < u.cells.length; q += 7) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G, d = Math.hypot(cx - tall.x, cy - tall.y); if (d > fd) { fd = d; far = [cx, cy]; } }
         var near = tw.reduce(function (a, b) { return Math.hypot(far[0] - b.x, far[1] - b.y) < Math.hypot(far[0] - a.x, far[1] - a.y) ? b : a; }); if (kind !== 'A') tails.push(bez([near.x, near.y], far, hash(ci * 3 + pi) > 0.5 ? 0.3 : -0.3, 12)); });
       M.bridges.forEach(function (b, bi) { if (b.use !== 'office') return; var A = null, Bt = null; tw.forEach(function (t) { if (Math.hypot(t.x - b.a[0], t.y - b.a[1]) < t.r + 3) A = t; if (Math.hypot(t.x - b.b[0], t.y - b.b[1]) < t.r + 3) Bt = t; });
-        if (A && Bt && A !== Bt) links.push({ k: 2 + Math.round((b.z - 7.2) / FO), P: bez([A.x, A.y], [Bt.x, Bt.y], hash(bi) > 0.5 ? 0.16 : -0.16, 12), a: A, b: Bt }); });
+        if (A && Bt && A !== Bt) links.push({ n: Math.max(1, Math.min(4, Math.round((b.span == null ? 60 : b.span) / 15))), k: 2 + Math.round((b.z - 7.2) / FO), P: bez([A.x, A.y], [Bt.x, Bt.y], hash(bi) > 0.5 ? 0.16 : -0.16, 12), a: A, b: Bt }); });
       var nmax = tw.reduce(function (a, t) { return Math.max(a, t.n); }, 0), W4 = [2.0, 4.4, 4.4, 2.4], f = TOWER[kind], ap = M.params.meet ? M.params.apron : 0;
       st.officeA += stack(CS, out, 'office', gr, nmax, zOf, function (k, F, Gl) { var soft = k < TER ? 7 : 4.5;
         var i0 = 0, i1 = gr.w, j0 = 0, j1 = gr.h; F.fill(-1e3); Gl.fill(-1e3);
@@ -107,7 +107,7 @@
           for (var a = 0; a < tw.length; a++) { t = tw[a]; if (k >= t.n) continue; d = Math.hypot(x - t.x, y - t.y); if (d > t.r * 2.4 + (k < TER ? 30 : 0)) continue; v = smax(v, f(t, k, x - t.x, y - t.y), soft); if (k < TER) v = smax(v, t.r + 24 - 6.5 * k - d, soft); }   // terraces ringing every foot
           if (k < TER) for (a = 0; a < tails.length; a++) v = smax(v, Math.max(2, 16 - 3.4 * k) - dline(x, y, tails[a]), soft);
           v = Math.min(v, rd[q]);                                                                                                                              // no floor of a building over a street; only the bridges cross
-          for (a = 0; a < links.length; a++) { var l = links[a], w = W4[k - l.k + 1]; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge four floors deep, grown out of the floors
+          for (a = 0; a < links.length; a++) { var l = links[a], wi = k - l.k + 1, w = l.n === 4 || (l.n === 3 && wi <= 2) || (l.n === 2 && (wi === 1 || wi === 2)) || (l.n === 1 && wi === 1) ? W4[wi] : 0; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge one to four floors deep by its span (a floor for every 15 m), grown out of the floors
           if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, NEAR + v - dd[q])); v = Math.min(v, dk[q], rd[q], ok[q]); }                                                   // inside its parcels; the lowest two reach to the structure
           F[q] = v; Gl[q] = v - 0.8; }
         if (k < TER) crumbs(F, Gl, gr, CRUMB);
