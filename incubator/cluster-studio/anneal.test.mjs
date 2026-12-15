@@ -31,7 +31,7 @@ test('Station P2: the annealing lowers the energy and what it weighs: shadow, ga
   assert.ok(f.funnels < b.funnels, 'gaps open to the wind ' + b.funnels + ' → ' + f.funnels); assert.ok(f.broadside <= b.broadside, 'slabs broadside ' + b.broadside + ' → ' + f.broadside); assert.ok(f.facing / f.slabs > b.facing / b.slabs - 0.12, 'slabs facing south ' + f.facing + '/' + f.slabs);
   assert.ok(f.lack < b.lack * 0.7, 'metres short between towers ' + b.lack + ' → ' + f.lack);
   assert.ok(f.same < b.same * 0.5, 'neighbours of one kind ' + b.same + ' → ' + f.same);
-  assert.equal(f.kindsUsed, 15); assert.equal(f.office, b.office, 'no office tower is taken away');
+  assert.equal(f.kindsUsed, 15); assert.ok(f.office <= b.office && f.office >= 0.7 * b.office, 'office towers ' + b.office + ' → ' + f.office); assert.equal(M.stats.office, f.office);
   for (const k of ['gfaOffice', 'gfaHousing']) assert.ok(Math.abs(f[k] / b[k] - 1) < 0.05, k + ' ' + (f[k] / b[k] - 1));
   assert.equal(M.stats.office, f.office); assert.equal(M.stats.housing, f.housing); assert.equal(M.housing.length, f.housing);
 });
@@ -39,7 +39,7 @@ test('Station P2: the annealing lowers the energy and what it weighs: shadow, ga
 test('every tower stays on its parcel with room round it; every parcel that had a tower keeps one; heights are whole floors', () => {
   for (const t of M.office) { assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= t.r * 0.8 + 3.5, 'office room'); const k = t.h / M.params.floorOffice; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 8 && k <= 28); }
   for (const t of M.housing) { const k = t.h / M.params.floorHousing; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 3 && k <= 22, 'housing floors ' + k); assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= 12, 'housing room'); }
-  const had = new Set(RULE.housing.map(t => t.parcel)), has = new Set(M.housing.map(t => t.parcel)); assert.deepEqual([...has].sort(), [...had].sort()); assert.deepEqual(M.court, RULE.court, 'the courts are the rule\'s');
+  for (const u of ['housing', 'office']) { const had = new Set(RULE[u].map(t => t.parcel)), has = new Set(M[u].map(t => t.parcel)); assert.deepEqual([...has].sort(), [...had].sort(), u + ': every parcel that had a tower keeps one'); } assert.deepEqual(M.court, RULE.court, 'the courts are the rule\'s');
   for (let i = 0; i < M.housing.length; i++) for (let j = i + 1; j < M.housing.length; j++) { const p = M.housing[i], q = M.housing[j]; if (p.parcel === q.parcel) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 8, 'two towers of a parcel apart'); }
 });
 
@@ -82,4 +82,18 @@ test('no sky bridge spans more than spanMax between the towers\' faces; a longer
   const far = CS.massing(B, K, { spanMax: 200 }), near = CS.massing(B, K, { spanMax: 30 }); assert.ok(far.bridges.length > M.bridges.length && near.bridges.length < M.bridges.length, near.bridges.length + ' < ' + M.bridges.length + ' < ' + far.bridges.length);
   assert.ok(Math.max(...far.bridges.map(b => b.span)) > 60); assert.equal(far.stats.walkLinks, M.stats.walkLinks, 'the towers of a parcel stay joined on the ground');
   assert.ok(page.includes('id="spanMax"') && page.includes("bind('spanMax'")); assert.match(read('cluster-studio/engine/build.js'), /b\.span == null \? 60 : b\.span\) \/ 15/);
+});
+
+test('every building takes part: offices turn and may go, shops\' masses move, turn and change floors; the planting towers stand fixed (15 Dec 2026, night)', () => {
+  const b = a.before, f = a.after; assert.ok(M.shops.length > 20 && f.commercial === b.commercial && f.commercial === M.shops.length, 'a parcel keeps its number of shop masses');
+  const R0 = new Map(RULE.shops.map(t => [t.parcel + ':' + t.x.toFixed(1), t])); let moved = 0, refl = 0;
+  M.shops.forEach((t, i) => { const r = RULE.shops[i]; assert.equal(t.parcel, r.parcel); if (Math.hypot(t.x - r.x, t.y - r.y) > 0.5) moved++; if (t.n !== r.n) refl++; const kd = M.kinds.commercial[t.parcel], fl = CS.KINDS.commercial[kd].fl; assert.ok(t.n >= 1 && t.n <= 9, 'shop floors ' + t.n);
+    assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= Math.max(9, 0.7 * t.a / 1.25) - 0.5, 'a shop mass keeps most of its room in the parcel (the drawing clips it to the parcel)'); });
+  assert.ok(moved > 5 && refl > 5, 'shops moved ' + moved + ', floors changed ' + refl);
+  assert.ok(f.shopsSouth > b.shopsSouth + 5, 'shops facing south ' + b.shopsSouth + ' → ' + f.shopsSouth); assert.ok(f.cornerOn / f.square > b.cornerOn / b.square, 'offices meeting the wind with a corner');
+  assert.ok(M.office.some((t, i) => RULE.office.every(r => Math.abs((r.rot || 0) - t.rot) > 1e-6)), 'an office tower was turned');
+  const keep = CS.massing(B, K, { anneal: { count: false } }); assert.equal(keep.stats.office, RULE.stats.office); assert.equal(keep.stats.housing, RULE.stats.housing);
+  const src = read('cluster-studio/engine/build.js'); assert.match(src, /if \(M\.shops\) pb = M\.shops\.filter/); assert.match(src, /rot: M\.anneal \? t\.rot : hash/);
+  const st = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; assert.ok(st.commercialA > 0.85 * CSBuild.build(CS, B, K, RULE, { cell: 3, every: 4 }).stats.commercialA, 'the shops drawn keep most of their floors');
+  assert.match(read('cluster-studio/engine/cluster.js'), /PF = T\.map/, 'the planting towers count in the gaps and the wind');
 });
