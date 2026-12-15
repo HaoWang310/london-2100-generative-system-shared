@@ -10,7 +10,8 @@
                             row of lamps, no crossings; the columns that stood in its lanes moved to the reserve
      the planting factory   a parapet along every deck edge; a planting strip on the deck, set in from its edge, so its
                             lines follow the structure; under each flat run a web and four tiers of trays, kept clear
-                            of the ramps and, under the first level, of the streets
+                            of the ramps and, under the first level, of the streets; only between two levels, where a
+                            lower level runs beneath (none hung under the first level, over the ground)
 
    CSSite.build(SS, CS, snapshot, F, P, { tower, deck, sub, cell }) -> { layers, stats }     EPSG:27700 metres, z up */
 (function (root) {
@@ -359,6 +360,10 @@
     // under the deck: a web along the mid-line of every walkway, four tiers of trays on each side of it. The mid-line is the line
     // equally far from the two outlines of the walkway, so the web and the tray edges run parallel to the structure's own lines.
     var all = new Uint8Array(N), fl = new Uint8Array(N); for (i = 0; i < n; i++) { raster(all, 9 * i, 1); if (flat[i]) raster(fl, 9 * i, flat[i]); }
+    // (15 Dec 2026) each level's own footprint: the planting factory is inside the structure, its trays between two levels, so a tray goes only where a
+    //   lower level runs beneath (under L1 there is only the ground, and the trays hung in the air)
+    var under = [null, new Uint8Array(N), new Uint8Array(N)]; for (i = 0; i < n; i++) if (lv[i] === 1 || lv[i] === 2) raster(under[lv[i]], 9 * i, 1);
+    var held = function (c, lev) { return (lev === 2 && under[1][c] === 1) || (lev === 3 && (under[2][c] === 1 || under[1][c] === 1)); }; st.trayHeld = 0; st.trayFree = 0;
     var lab = new Int32Array(N), nl = 0, size = [0], stack = [], q, c;
     for (q = 0; q < N; q++) if (!all[q] && !lab[q]) { nl++; var cn = 0; lab[q] = nl; stack.push(q); while (stack.length) { c = stack.pop(); cn++; var cx = c % W, cy = (c - cx) / W;
         if (cx > 0 && !all[c - 1] && !lab[c - 1]) { lab[c - 1] = nl; stack.push(c - 1); } if (cx < W - 1 && !all[c + 1] && !lab[c + 1]) { lab[c + 1] = nl; stack.push(c + 1); }
@@ -388,7 +393,7 @@
     lines.forEach(function (ln) { var pts = ln.pts; for (var pass = 0; pass < 4; pass++) { var o = pts.map(function (p, i) { return i === 0 || i === pts.length - 1 ? p : [(pts[i - 1][0] + 2 * p[0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4]; }); pts = o; }
       var l = line(pts); if (l.len < 8) return; st.midKm += l.len / 1000; var STEP = 2.5, ns = Math.max(1, Math.round(l.len / STEP)), S = [];
       for (var i = 0; i <= ns; i++) { var s = l.len * i / ns, p = at(l, s).p, a = at(l, s - 1.5).p, b = at(l, s + 1.5).p, tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, c = cell(p), lev = c < 0 ? 0 : fl[c];
-        var okW = lev > 0 && dRamp[c] >= WEB_RAMP && d1[c] >= 2.5 && !(lev === 1 && dRoad[c] < 1.5), okT = okW && dRamp[c] >= RAMP_CLEAR && d1[c] >= TRAY_OUT + TRAY_IN;
+        var okW = lev > 0 && dRamp[c] >= WEB_RAMP && d1[c] >= 2.5 && !(lev === 1 && dRoad[c] < 1.5), okT = okW && dRamp[c] >= RAMP_CLEAR && d1[c] >= TRAY_OUT + TRAY_IN; if (okT) { if (held(c, lev)) st.trayHeld++; else { okT = false; st.trayFree++; } }
         S.push({ p: p, n: [-(b[1] - a[1]) / tl, (b[0] - a[0]) / tl], lev: lev, w: okW, t: okT }); ST.push([p[0], p[1], c]); }
       [[ln.a, 0, 1], [ln.b, ns, -1]].forEach(function (e) { var k = e[1], far = Math.max(0, Math.min(ns, k + e[2] * 3)); if (!S[k].t || !S[far].t || far === k) return; var dx = S[far].p[0] - S[k].p[0], dy = S[far].p[1] - S[k].p[1], dl = Math.hypot(dx, dy) || 1;
         (ARM.get(e[0]) || ARM.set(e[0], []).get(e[0])).push({ p: S[k].p, u: [dx / dl, dy / dl], lev: S[k].lev }); });

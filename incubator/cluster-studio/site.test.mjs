@@ -188,3 +188,8 @@ test('A junction’s corners by their angle: wide and acute corners get a larger
   assert.ok(worst < 0.25, 'the far kerb pushed out by ' + worst.toFixed(2) + ' m');
   assert.ok(RU.cornerR && RU.cornerR.obtuse === 15 && RU.cornerR.acute === 8 && RU.cornerDeg[0] === 75);
 });
+test('The planting factory is inside the structure: its trays only between two levels, none hung under the first level over the ground', () => {
+  const LV = SS.deck.LV, T = R2.layers.tray; assert.ok(T.length > 1000, 'trays drawn');
+  let low = 0; for (let i = 2; i < T.length; i += 3) if (T[i] < LV[1] - 0.05) low++; assert.equal(low, 0, 'tray vertices below the first level: ' + low);
+  assert.ok(st2.trayHeld > 1000 && st2.trayFree > 0 && st2.trayFree < 0.03 * st2.trayHeld, 'tray stations held by a lower level ' + st2.trayHeld + ', left out ' + st2.trayFree);
+});
