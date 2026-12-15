@@ -27,7 +27,8 @@ test('Station P2: the annealing lowers the energy and what it weighs: shadow, ga
   const b = a.before, f = a.after; assert.equal(a.steps, 30000); assert.ok(a.kept > 1000 && a.kept < a.steps);
   assert.ok(a.drift < 1e-9, 'the energy kept step by step is the energy counted whole: ' + a.drift);
   assert.ok(f.E < b.E * 0.6, 'energy ' + b.E + ' → ' + f.E); assert.ok(a.curve.length > 100 && a.curve[0][1] === b.E);
-  assert.ok(f.shaded < b.shaded && f.shaded <= 4, 'housing in shadow ' + b.shaded + ' → ' + f.shaded);
+  assert.ok(f.shadeHours / f.housing < 0.6 * b.shadeHours / b.housing, 'hours in shadow a tower ' + b.shadeHours / b.housing + ' → ' + f.shadeHours / f.housing); assert.ok(f.shaded <= b.shaded);
+  assert.ok(f.funnels < b.funnels, 'gaps open to the wind ' + b.funnels + ' → ' + f.funnels); assert.ok(f.broadside <= b.broadside, 'slabs broadside ' + b.broadside + ' → ' + f.broadside); assert.ok(f.facing / f.slabs > b.facing / b.slabs - 0.12, 'slabs facing south ' + f.facing + '/' + f.slabs);
   assert.ok(f.lack < b.lack * 0.7, 'metres short between towers ' + b.lack + ' → ' + f.lack);
   assert.ok(f.same < b.same * 0.5, 'neighbours of one kind ' + b.same + ' → ' + f.same);
   assert.equal(f.kindsUsed, 15); assert.equal(f.office, b.office, 'no office tower is taken away');
@@ -60,7 +61,25 @@ test('engine/build.js draws each kind with its own form or the one it stands in 
   const st = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; for (const u of ['office', 'housing', 'commercial']) for (const k of Object.keys(st[u + 'Kinds'])) assert.ok(CSBuild.KINDS[u].includes(k), u + ' ' + k);
   assert.ok(M.drawnAs && M.drawnAs.officeF === 'A' && M.drawnAs.housingH === 'B');
   for (const id of ['libBar', 'libTabs', 'libRow', 'libSum', 'anCurve', 'anSteps', 'seedDice']) assert.ok(page.includes(`id="${id}"`), id);
-  for (const id of ['wSky', 'wSun', 'wGap', 'wGfa', 'wMix', 'wRelief', 'anRand', 'anCount', 'seed']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
+  for (const id of ['wSky', 'wSun', 'wWind', 'wGap', 'wGfa', 'wMix', 'wRelief', 'anRand', 'anCount', 'seed']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
   assert.ok(existsSync(INC + 'cluster-studio/assets/kinds.jpg') && page.includes('assets/kinds.jpg'));
   const v = /engine\/cluster\.js\?v=(\d+)/.exec(page)[1]; for (const f of ['cluster-studio/loop.html', 'cluster-studio/loop-worker.js']) assert.ok(read(f).includes('cluster.js?v=' + v), f + ' loads the same engine');
+});
+
+test('sun and wind in the annealing: slabs turn, more weight on one gives more of it; the planting towers cast shadows too (15 Dec 2026)', () => {
+  const rot = t => t.rot, r0 = RULE.housing.map(rot), r1 = M.housing.map(rot); assert.ok(r1.some(v => !r0.includes(v)), 'a slab was turned');
+  const off = CS.massing(B, K, { anneal: { w: { sun: 0, wind: 0 } } }).anneal.after, sun3 = CS.massing(B, K, { anneal: { w: { sun: 3 } } }).anneal.after, wind3 = CS.massing(B, K, { anneal: { w: { wind: 3 } } }).anneal.after;
+  assert.ok(a.after.shadeHours / a.after.housing < off.shadeHours / off.housing, 'with the sun weighed a tower is in shadow less than without');
+  assert.ok(sun3.facing / sun3.slabs >= a.after.facing / a.after.slabs - 0.05 && sun3.facing / sun3.slabs > off.facing / off.slabs, 'more weight on the sun: more slabs face south');
+  assert.ok(wind3.funnels <= a.after.funnels + 1 && wind3.funnels < off.funnels, 'more weight on the wind: fewer gaps open to it');
+  assert.equal(CS.DEFAULTS.mass.anneal.bearing, 225); assert.equal(CS.DEFAULTS.mass.anneal.w.wind, 1);
+  const src = read('cluster-studio/engine/cluster.js'); assert.match(src, /B\.towers \|\| \[\]\)\.filter/, 'the planting towers are among what casts a shadow');
+});
+
+test('no sky bridge spans more than spanMax between the towers\' faces; a longer limit joins more; a bridge\'s depth follows its span', () => {
+  assert.equal(M.params.spanMax, 60); assert.ok(M.bridges.length > 20); for (const b of M.bridges) assert.ok(b.span <= 60 + 1e-6, b.use + ' bridge of ' + b.span + ' m');
+  assert.ok(M.stats.bridgeLongest <= 60 && M.stats.bridgeLongest > 30);
+  const far = CS.massing(B, K, { spanMax: 200 }), near = CS.massing(B, K, { spanMax: 30 }); assert.ok(far.bridges.length > M.bridges.length && near.bridges.length < M.bridges.length, near.bridges.length + ' < ' + M.bridges.length + ' < ' + far.bridges.length);
+  assert.ok(Math.max(...far.bridges.map(b => b.span)) > 60); assert.equal(far.stats.walkLinks, M.stats.walkLinks, 'the towers of a parcel stay joined on the ground');
+  assert.ok(page.includes('id="spanMax"') && page.includes("bind('spanMax'")); assert.match(read('cluster-studio/engine/build.js'), /b\.span == null \? 60 : b\.span\) \/ 15/);
 });
