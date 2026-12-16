@@ -50,11 +50,11 @@
             // (15 Dec 2026) the library: the kinds in use; the annealing: its steps (0: the rule's towers as they are, kinds in turn), how much freedom is left at
             //   the end (rand 0–1), whether housing towers may be taken away or put back (count), and the weights of the energy's six terms
             kinds: { office: ['A', 'B', 'D', 'E', 'F'], housing: ['A', 'B', 'E', 'F', 'H'], commercial: ['C', 'E', 'F', 'H', 'I'] },
-            anneal: { steps: 30000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 2, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
+            anneal: { steps: 100000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 2, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
     account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
     // (12 Dec 2026) the loop: a site within `reach` of one of Loop City's stations takes the shares of that station's kind; a site further away, or with
     //   less than `minLand` of parcels, keeps the defaults above. The primary stations keep the defaults (Station P2 is one).
-    loop: { reach: 5000, minLand: 100000, share: { primary: { housing: 0.22, public: 0.14, office: 0.10, commercial: 0.09 },
+    loop: { reach: 5000, minLand: 100000, share: { primary: { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 },   // (16 Dec 2026) was 22 / 14 / 10 / 9 (the defaults above): counted by the floors drawn, Station P2 had 2.1 jobs a resident and 7.4 m² of park each
                                                    airport: { housing: 0.26, public: 0.12, office: 0.14, commercial: 0.11 },
                                                    secondary: { housing: 0.18, public: 0.14, office: 0.06, commercial: 0.06 } } }
   };
@@ -641,7 +641,7 @@
               commercial: { C: function (f) { return 1 - f.a / 4000; }, E: function (f) { return 1 - f.deck / 40; }, F: function (f) { return f.fd * Math.min(1, f.a / 5000); }, H: function (f) { return 1 - f.water / 200; }, I: function (f) { return f.a / 4000; } } };
   var USES3 = ['office', 'housing', 'commercial'], LEGACY = { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A'], commercial: ['C', 'I'] };
   function kindsOn(M) { var o = {}; USES3.forEach(function (u) { var l = ((M.kinds && M.kinds[u]) || []).filter(function (k, i, a) { return KINDS[u][k] && a.indexOf(k) === i; }); o[u] = l.length ? l : Object.keys(KINDS[u]); }); return o; }
-  function anneal(B, Pk, M, TO, TH, TC, field, R) { var A = M.anneal, Wt = A.w, U = B.parcels, z = Pk.z, FO = M.floorOffice, FH = M.floorHousing, on = kindsOn(M), nC = Pk.cent.length, i, j, k;
+  function anneal(B, Pk, M, TO, TH, TC, field, R, LO) { var A = M.anneal, Wt = A.w, U = B.parcels, z = Pk.z, FO = M.floorOffice, FH = M.floorHousing, on = kindsOn(M), nC = Pk.cent.length, i, j, k;
     var FC = M.floorShop, HR = { office: [46, 120], housing: [21.6, 75.6], commercial: [4 * FC, 9 * FC] }, FL = { office: FO, housing: FH, commercial: FC }, FMIN = { office: 8, housing: 6, commercial: 1 }, FMAX = { office: 28, housing: 22, commercial: 9 };
     function feat(ps) { var x = 0, y = 0, a = 0, wat = Infinity, dk = Infinity; ps.forEach(function (p) { var u = U[p]; x += u.x * u.a; y += u.y * u.a; a += u.a; if (u.dW < wat) wat = u.dW; for (var q = 0; q < u.cells.length; q += 3) if (B.dDeck[u.cells[q]] < dk) dk = B.dDeck[u.cells[q]]; });
       var u0 = U[ps[0]], W = B.W, m = u0.cells.length, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, cx, cy; for (k = 0; k < m; k++) { sx += u0.cells[k] % W; sy += (u0.cells[k] / W) | 0; } sx /= m; sy /= m;
@@ -675,7 +675,15 @@
     RS = 40 + Math.max(FMAX.office * FO, FMAX.housing * FH) * Math.max.apply(null, SUN.map(function (s) { return s[2]; }));
     for (i = 0; i < n0; i++) for (j = i + 1; j < n0; j++) if (Math.hypot(T[i].x - T[j].x, T[i].y - T[j].y) < RS + 30) { nbS[i].push(j); nbS[j].push(i); }
     var WX = Math.sin(A.bearing * Math.PI / 180), WY = Math.cos(A.bearing * Math.PI / 180), PTW = B.ptowers || (B.towers || []).map(function (p) { return { x: p[0], y: p[1], r: 24.7, top: 178.5 }; }), PF = T.map(function (t) { return PTW.filter(function (p) { return Math.hypot(p.x - t.x, p.y - t.y) < 240; }).map(function (p) { return { use: 'fixed', x: p.x, y: p.y, r: p.r, f: 1, base: p.top - 1 }; }); }), PT = T.map(function (t) { return t.use !== 'housing' ? [] : PTW.filter(function (p) { return Math.hypot(p.x - t.x, p.y - t.y) < 420; }).map(function (p) { return { x: p.x, y: p.y, r: p.r, top: p.top }; }); });
+    // (16 Dec 2026, evening) the low blocks: read only. How long each stands in the towers' (and the planting towers', and the other low blocks') shadow is
+    //   counted for the panel; it is not in the energy and they cast none on the towers, so the annealing goes exactly as before. Only what stands to the
+    //   south can shade a low block, and only as far as its shadow reaches
+    var LW = (LO || []).map(function (t) { return { x: t.x, y: t.y, r: Math.sqrt(t.ra * t.rb), top: t.h }; }), nL = LW.length, LT = LW.map(function () { return []; }), LF = LW.map(function () { return []; });
+    LW.forEach(function (l, li) { T.forEach(function (t, a) { if (t.y - l.y < 40 && Math.hypot(t.x - l.x, t.y - l.y) < 40 + (t.use === 'office' ? FMAX.office * FO : FMAX.housing * FH) * SUN[0][2]) LT[li].push(a); });
+      PTW.forEach(function (q) { if (Math.hypot(q.x - l.x, q.y - l.y) < 420) LF[li].push({ x: q.x, y: q.y, r: q.r, top: q.top }); }); LW.forEach(function (q, qi) { if (qi !== li && Math.hypot(q.x - l.x, q.y - l.y) < 200) LF[li].push(q); }); });
+    function shL(li) { var l = LW[li], n = 0, k2, b; for (k2 = 0; k2 < SUN.length; k2++) { var sn = SUN[k2], hit = false; for (b = 0; b < LF[li].length && !hit; b++) hit = shadeAt(l, l.top, LF[li][b].x, LF[li][b].y, LF[li][b].r, LF[li][b].top, sn); for (b = 0; b < LT[li].length && !hit; b++) { var o = T[LT[li][b]]; if (o.on) hit = shadeAt(l, l.top, o.x, o.y, o.r, o.base + hOf(o), sn); } if (hit) n++; } return n / SUN.length; }
     function shade1(t, ox, oy, or, top, sn) { var vx = ox - t.x, vy = oy - t.y, al = vx * sn[0] + vy * sn[1]; if (al <= 0) return false; var lat = Math.abs(vx * sn[1] - vy * sn[0]); return lat < or + 0.5 * t.r && al - or < (top - 0.4 * hOf(t)) * sn[2]; }
+    function shadeAt(t, h, ox, oy, or, top, sn) { var vx = ox - t.x, vy = oy - t.y, al = vx * sn[0] + vy * sn[1]; if (al <= 0) return false; var lat = Math.abs(vx * sn[1] - vy * sn[0]); return lat < or + 0.5 * t.r && al - or < (top - 0.4 * h) * sn[2]; }
     // how a slab stands: its long side off facing south (0 within 15 degrees, 1 end-on), and broadside to the prevailing wind (0 end-on, 1 broadside)
     function offSouth(t) { var a = Math.abs(Math.atan2(Math.sin(t.rot), Math.cos(t.rot))); if (a > Math.PI / 2) a = Math.PI - a; return Math.max(0, a - 0.262) / 1.309; }
     function broad(t) { return Math.abs(Math.cos(t.rot) * WY - Math.sin(t.rot) * WX); }
@@ -714,7 +722,7 @@
     function keyE(q) { var l = KEY[q].tw, e = 0, a; for (a = 0; a < l.length; a++) e += towerE(T[l[a]]); return e; }
     function fullE() { var e = globalE(), a, b; for (a = 0; a < n0; a++) { var t = T[a]; e += towerE(t) + fixedE(a) + Wt.sun * shOf(a) / nH0; if (t.on) for (b = 0; b < nb[a].length; b++) if (nb[a][b] > a && T[nb[a][b]].on) e += (Wt.gap * 10 * gapOf(t, T[nb[a][b]]) + Wt.wind * 4 * funnel(t, T[nb[a][b]])) / NT; } return e; }
     function clearAt(a, x, y) { var t = T[a], l = nb[a], b; for (b = 0; b < l.length; b++) { var o = T[l[b]]; if (o.on && Math.hypot(x - o.x, y - o.y) < t.r + o.r + 4) return false; } return true; }
-    function read() { var s = { shopsOut: 0, shopsOutSum: 0, commercial: 0, gfaShop: 0, cornerOn: 0, square: 0, shopsSouth: 0, shopsLong: 0, nearPlant: 0, shaded: 0, shadeHours: 0, slabs: 0, facing: 0, broadside: 0, funnels: 0, close: 0, lack: 0, same: same, office: 0, housing: 0, top: 0, gfaOffice: 0, gfaHousing: 0, kinds: { office: {}, housing: {}, commercial: {} }, kindsUsed: 0 }, a, b;
+    function read() { var s = { shopsOut: 0, shopsOutSum: 0, commercial: 0, gfaShop: 0, cornerOn: 0, square: 0, shopsSouth: 0, shopsLong: 0, nearPlant: 0, shaded: 0, shadeHours: 0, slabs: 0, facing: 0, broadside: 0, funnels: 0, close: 0, lack: 0, same: same, office: 0, housing: 0, top: 0, gfaOffice: 0, gfaHousing: 0, kinds: { office: {}, housing: {}, commercial: {} }, kindsUsed: 0, lows: nL, lowShadeHours: 0 }, a, b; for (a = 0; a < nL; a++) s.lowShadeHours += shL(a) * 6;
       for (a = 0; a < n0; a++) { var t = T[a]; if (!t.on) continue; s[t.use]++; if (t.base + hOf(t) > s.top) s.top = t.base + hOf(t); s[t.use === 'office' ? 'gfaOffice' : t.use === 'housing' ? 'gfaHousing' : 'gfaShop'] += gfaOf(t); if (t.use === 'office' && !ROUND[formOf(t)]) { s.square++; if (corner(t) < 0.25) s.cornerOn++; } if (t.use === 'commercial') { var oo = outOf(t); if (oo > 0.05) s.shopsOut++; s.shopsOutSum += oo; } if (t.use === 'commercial' && t.el > 0) { s.shopsLong++; if (offSouth(t) < 0.07) s.shopsSouth++; } for (b = 0; b < PF[a].length; b++) if (gapOf(t, PF[a][b]) > 0) s.nearPlant++; var sf = shOf(a); if (t.use === 'housing') { s.shadeHours += sf * 6; if (t.el > 0) { s.slabs++; if (offSouth(t) < 0.07) s.facing++; if (broad(t) > 0.8) s.broadside++; } } if (sf > 0.3) s.shaded++;
         for (b = 0; b < nb[a].length; b++) { var o = T[nb[a][b]]; if (nb[a][b] > a && o.on && !one(t, o)) { var d = Math.hypot(t.x - o.x, t.y - o.y), nd = needOf(t, o); if (d < nd) { s.close++; s.lack += nd - d; } if (funnel(t, o) > 0.25) s.funnels++; } } }
       KEY.forEach(function (K0) { var m = s.kinds[K0.use]; if (!m[K0.kind]) { m[K0.kind] = 0; s.kindsUsed++; } m[K0.kind]++; }); s.E = fullE(); return s; }
@@ -806,7 +814,7 @@
       if (reuse && reuse.key === AK && reuse.O.length === towersO.length && reuse.H.length === TH2.length && reuse.C.length === towersC.length) {
         var put = function (l, v) { l.forEach(function (t, i) { var q = v[i]; t.x = q[0]; t.y = q[1]; t.h = q[2]; t.rot = q[3]; t.off = !!q[4]; if (q[5] != null) t.rank = q[5]; if (q[6] != null) t.n = q[6]; }); };
         put(towersO, reuse.O); put(TH2, reuse.H); put(towersC, reuse.C); AN = { kinds: reuse.kinds, stats: reuse.stats, reused: true }; }
-      else AN = anneal(B, Pk, M, towersO, TH2, towersC, field, R); }
+      else AN = anneal(B, Pk, M, towersO, TH2, towersC, field, R, towersH.filter(function (t) { return t.low; })); }
     var snap = function (l) { return l.map(function (t) { return [t.x, t.y, t.h, t.rot, t.off ? 1 : 0, t.rank == null ? null : t.rank, t.n == null ? null : t.n]; }); };
     var annealState = AN ? { key: AK, O: snap(towersO), H: snap(TH2), C: snap(towersC), kinds: AN.kinds, stats: AN.stats } : null;
     if (AN) { towersH = towersH.filter(function (t) { return !t.off; }); towersO = towersO.filter(function (t) { return !t.off; }); towersC = towersC.filter(function (t) { return !t.off; }); }
@@ -863,6 +871,6 @@
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.1', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.2', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
