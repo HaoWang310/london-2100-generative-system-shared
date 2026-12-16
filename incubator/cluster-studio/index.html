@@ -223,10 +223,10 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=35"></script>
+<script src="engine/cluster.js?v=36"></script>
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=12"></script>
-<script src="engine/build.js?v=10"></script>
+<script src="engine/build.js?v=11"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -259,10 +259,10 @@ let STEP = 0, SNAP = null, F = null, B = null, Z = null, K = null, M = null, BUI
 const PHONE = document.documentElement.classList.contains('l2phone');
 const P = { zone: {}, parks: { waterside: {} }, mass: { kinds: JSON.parse(JSON.stringify(CS.DEFAULTS.mass.kinds)), anneal: { steps: CS.DEFAULTS.mass.anneal.steps, w: {} } } };
 // (15 Dec 2026) the library: CS.KINDS, five kinds of each use; the names, and where each one's picture is in assets/kinds.jpg (a row a use, in the order of CS.KINDS)
-const LIB_USE = [['housing', '住宅', 'Housing'], ['office', '办公', 'Office'], ['commercial', '商业', 'Commerce']], LIB_ROW = { office: 0, housing: 1, commercial: 2 };
+const LIB_USE = [['housing', '住宅', 'Housing'], ['office', '办公', 'Office'], ['commercial', '商业', 'Commerce']], LIB_ROW = { office: 0, housing: 1, commercial: 2 }, LIB_COL = { office: { A: 0, B: 1, D: 2, E: 3, F: 4 }, housing: { A: 0, B: 1, E: 2, F: 3, H: 4 }, commercial: { C: 0, E: 1, H: 3, I: 4 } };   // (16 Dec 2026, night) each kind's column in assets/kinds.jpg (commerce F, the folded shell, was taken out: its picture stays unused)
 const LIB_NAME = { office: { A: ['直塔加收分主塔', 'Straight towers round a tapering one'], B: ['尖顶收分塔', 'Tapering to a tip'], D: ['平顶圆塔收腰', 'Round, with a waist'], E: ['圆角方塔扭转', 'A turning soft square'], F: ['切角塔 · 地景裙房', 'Chamfered, on a landscape podium'] },
   housing: { A: ['带两翼的点式', 'Point block with two wings'], B: ['波浪阳台板楼', 'Slab with waving balconies'], E: ['白色框架', 'Homes in a white frame'], F: ['切出山谷的板楼', 'Broad slab with a valley'], H: ['台地山坡', 'Terraces on a hillside'] },
-  commercial: { C: ['带院子的卵形体量', 'Pebbles with courts'], E: ['悬浮的薄板', 'Floating thin plates'], F: ['褶皱的壳', 'A folded shell'], H: ['盘旋升起的体量', 'A mass spiralling up'], I: ['层叠的台地', 'Mounds of lobed floors'] } };
+  commercial: { C: ['带院子的卵形体量', 'Pebbles with courts'], E: ['悬浮的薄板', 'Floating thin plates'], H: ['盘旋升起的体量', 'A mass spiralling up'], I: ['层叠的台地', 'Mounds of lobed floors'] } };
 let LIBTAB = 'housing', LIBOPEN = !document.documentElement.classList.contains('l2phone');
 const SHARE = ['housing', 'public', 'office', 'commercial'], FOLLOWS = [['foOffice', 'office'], ['foCommercial', 'commercial'], ['foPublic', 'public'], ['foHousing', 'housing']];
 const FOLLOW_NAME = { centre: ['聚落中心', 'the settlement’s centre'], main: ['主要吸引点', 'the main attractors'], sec: ['次要吸引点', 'the secondary attractors'], road: ['主路', 'the main streets'], water: ['水边', 'the water'], outer: ['聚落外圈', 'the settlement’s edge'], even: ['均匀', 'nothing in particular'] };
@@ -390,12 +390,12 @@ const ruleRows = () => { const w = Z && Z.why; if (!w) return [];
   return r; };
 const kv = (id, rows) => { $(id).innerHTML = rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join(''); };
 // the library along the bottom (step 3): a tab a use, a card a kind; a tap takes a kind in or out (one of each use stays), and the annealing runs again
-function lib() { const bar = $('libBar'), on = P.mass.kinds, FLH = { office: CS.DEFAULTS.mass.floorOffice, housing: CS.DEFAULTS.mass.floorHousing }; bar.hidden = STEP !== 3 || !A; bar.classList.toggle('shut', !LIBOPEN);
-  $('libSum').innerHTML = LIB_USE.map(u => `<span><i class="cs-dot" style="background:${COL[u[0]]}"></i>${L(u[1], u[2])} ${on[u[0]].length}/5</span>`).join('') + `<button type="button" class="lb-link" id="libGo">${L('在底部选择 ↓', 'Choose below ↓')}</button>`;
-  $('libTabs').innerHTML = LIB_USE.map(u => `<button type="button" role="tab" aria-selected="${u[0] === LIBTAB}" class="${u[0] === LIBTAB ? 'on' : ''}" data-tab="${u[0]}"><i class="cs-dot" style="background:${COL[u[0]]}"></i>${L(u[1], u[2])} ${on[u[0]].length}/5</button>`).join('') + `<button type="button" disabled>${L('农业 · 公园 · 待做', 'Farmland · parks · to come')}</button><span class="sp"></span><small>${L('点一下选或不选 · 每类至少留一种', 'Tap to take in or out · one of each use stays')}</small>`;
+function lib() { const bar = $('libBar'), on = P.mass.kinds, FLH = { office: CS.DEFAULTS.mass.floorOffice, housing: CS.DEFAULTS.mass.floorHousing, commercial: CS.DEFAULTS.mass.floorShop };   /* (16 Dec 2026, night) commerce's storey too: its cards read NaN m */ bar.hidden = STEP !== 3 || !A; bar.classList.toggle('shut', !LIBOPEN);
+  $('libSum').innerHTML = LIB_USE.map(u => `<span><i class="cs-dot" style="background:${COL[u[0]]}"></i>${L(u[1], u[2])} ${on[u[0]].length}/${Object.keys(CS.KINDS[u[0]]).length}</span>`).join('') + `<button type="button" class="lb-link" id="libGo">${L('在底部选择 ↓', 'Choose below ↓')}</button>`;
+  $('libTabs').innerHTML = LIB_USE.map(u => `<button type="button" role="tab" aria-selected="${u[0] === LIBTAB}" class="${u[0] === LIBTAB ? 'on' : ''}" data-tab="${u[0]}"><i class="cs-dot" style="background:${COL[u[0]]}"></i>${L(u[1], u[2])} ${on[u[0]].length}/${Object.keys(CS.KINDS[u[0]]).length}</button>`).join('') + `<button type="button" disabled>${L('农业 · 公园 · 待做', 'Farmland · parks · to come')}</button><span class="sp"></span><small>${L('点一下选或不选 · 每类至少留一种', 'Tap to take in or out · one of each use stays')}</small>`;
   $('libRow').innerHTML = Object.keys(CS.KINDS[LIBTAB]).map((k, c) => { const d = CS.KINDS[LIBTAB][k], sel = on[LIBTAB].indexOf(k) >= 0, base = LIBTAB === 'office' ? CS.DEFAULTS.mass.deckTop : 0, nm = `${L(LIB_USE.find(u => u[0] === LIBTAB)[1], LIB_USE.find(u => u[0] === LIBTAB)[2])} ${k}`;
     const line = d.fl ? `${d.fl[0]}–${d.fl[1]} ${L('层', 'floors')}<span> · ${Math.round(base + d.fl[0] * FLH[LIBTAB])}–${Math.round(base + d.fl[1] * FLH[LIBTAB])} m</span>` : d.as ? L(`暂用 ${d.as} 的形体`, `drawn as ${d.as} for now`) : L('2–9 层', '2–9 floors');
-    return `<button type="button" class="lb-card${sel ? ' on' : ''}" aria-pressed="${sel}" data-kind="${k}" title="${nm} · ${LIB_NAME[LIBTAB][k][LANG === 'zh' ? 0 : 1]}"><span class="lb-img" style="background-position:${c * 25}% ${LIB_ROW[LIBTAB] * 50}%"></span><span class="lb-ck"></span>${d.as ? `<span class="lb-new">${L('形体待做', 'form to come')}</span>` : ''}<b>${nm}</b><small>${LIB_NAME[LIBTAB][k][LANG === 'zh' ? 0 : 1]}</small><i>${line}</i></button>`; }).join('');
+    return `<button type="button" class="lb-card${sel ? ' on' : ''}" aria-pressed="${sel}" data-kind="${k}" title="${nm} · ${LIB_NAME[LIBTAB][k][LANG === 'zh' ? 0 : 1]}"><span class="lb-img" style="background-position:${LIB_COL[LIBTAB][k] * 25}% ${LIB_ROW[LIBTAB] * 50}%"></span><span class="lb-ck"></span>${d.as ? `<span class="lb-new">${L('形体待做', 'form to come')}</span>` : ''}<b>${nm}</b><small>${LIB_NAME[LIBTAB][k][LANG === 'zh' ? 0 : 1]}</small><i>${line}</i></button>`; }).join('');
   libPlace(); }
 // on a phone the library floats over the folded sheet
 function libPlace() { if (!PHONE) return; const r = $('panel').getBoundingClientRect(); $('libBar').style.bottom = Math.max(8, innerHeight - r.top + 8) + 'px'; }

@@ -42,14 +42,14 @@
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60,
             // (16 Dec 2026) the floor area each form is drawn with (engine/build.js), as a share of the massing's estimate of it (a drum's floors), measured on Station P2 and
             //   four loop sites: the annealing weighs a settlement's floor area with them, as CS.account counts it from the forms drawn. A kind drawn as another takes that one's
-            formArea: { office: { A: 1.77, B: 1.52, D: 1.65, E: 1.70 }, housing: { A: 1.02, B: 1.77, F: 3.08, R: 1.02 }, commercial: { C: 0.98, I: 0.85 } },
+            formArea: { office: { A: 1.77, B: 1.52, D: 1.65, E: 1.70, F: 1.75 }, housing: { A: 1.02, B: 1.77, E: 0.82, F: 3.08, H: 0.85, R: 1.02 }, commercial: { C: 0.98, E: 0.91, H: 1.52, I: 0.85 } },   // (16 Dec 2026, night) the six new forms measured on P2 and four loop sites
             housingGrid: 34, housingEdge: 15, housingMax: 10, slabs: true, slabMax: 90,   // (16 Dec 2026) housing: candidates on a 34 m grid, 15 m inside the parcel, ten at most (was 40, 17, 7); a low slab where no tower fits
               // (15 Dec 2026) no sky bridge with a clear span (between the two towers' faces) over spanMax
            
             floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true,
             // (15 Dec 2026) the library: the kinds in use; the annealing: its steps (0: the rule's towers as they are, kinds in turn), how much freedom is left at
             //   the end (rand 0–1), whether housing towers may be taken away or put back (count), and the weights of the energy's six terms
-            kinds: { office: ['A', 'B', 'D', 'E', 'F'], housing: ['A', 'B', 'E', 'F', 'H'], commercial: ['C', 'E', 'F', 'H', 'I'] },
+            kinds: { office: ['A', 'B', 'D', 'E', 'F'], housing: ['A', 'B', 'E', 'F', 'H'], commercial: ['C', 'E', 'H', 'I'] },
             anneal: { steps: 100000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 2, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
     account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
     // (12 Dec 2026) the loop: a site within `reach` of one of Loop City's stations takes the shares of that station's kind; a site further away, or with
@@ -632,13 +632,13 @@
   //   A step changes one thing: a tower's floors by up to three, its point to another within 30 m, a slab turned by up to 20 degrees, a kind, two kinds swapped, a tower (housing or office) taken away or put
   //   back (a parcel keeps one). Better is kept; worse is kept with probability exp(−ΔE / T), T falling from 0.05 to 0.05 × 10^(−3 + 2.5 × rand): `rand` is how
   //   much freedom is left at the end. The same seed gives the same city. A step costs the towers near the one changed, not the whole site.
-  var KINDS = { office: { A: { fl: [11, 20] }, B: { fl: [16, 28] }, D: { fl: [12, 24] }, E: { fl: [12, 22] }, F: { fl: [14, 26], as: 'A' } },
-                housing: { A: { fl: [8, 20] }, B: { fl: [6, 16] }, E: { fl: [14, 22], as: 'A' }, F: { fl: [8, 16] }, H: { fl: [3, 9], as: 'B' } },
-                commercial: { C: { fl: [3, 9] }, E: { fl: [2, 4], as: 'C' }, F: { fl: [1, 3], as: 'C' }, H: { fl: [2, 5], as: 'I' }, I: { fl: [3, 9] } } };
+  var KINDS = { office: { A: { fl: [11, 20] }, B: { fl: [16, 28] }, D: { fl: [12, 24] }, E: { fl: [12, 22] }, F: { fl: [14, 26] } },
+                housing: { A: { fl: [8, 20] }, B: { fl: [6, 16] }, E: { fl: [14, 22] }, F: { fl: [8, 16] }, H: { fl: [3, 9] } },
+                commercial: { C: { fl: [3, 9] }, E: { fl: [2, 4] }, H: { fl: [2, 5] }, I: { fl: [3, 9] } } };
   var ROUND = { D: 1, B: 1 };   // office forms with no corners: their orientation does not matter
   var FIT = { office: { A: function (f) { return 1 - Math.abs(f.fd - 0.55); }, B: function (f) { return f.fd; }, D: function (f) { return f.a / 9000; }, E: function (f) { return 1 - Math.abs(f.fd - 0.6); }, F: function (f) { return 1 - f.water / 150; } },
               housing: { A: function (f) { return 2 - f.el; }, B: function () { return 0.7; }, E: function (f) { return f.fd; }, F: function (f) { return (f.el - 1) / 1.2; }, H: function (f) { return 1 - f.fd; } },
-              commercial: { C: function (f) { return 1 - f.a / 4000; }, E: function (f) { return 1 - f.deck / 40; }, F: function (f) { return f.fd * Math.min(1, f.a / 5000); }, H: function (f) { return 1 - f.water / 200; }, I: function (f) { return f.a / 4000; } } };
+              commercial: { C: function (f) { return 1 - f.a / 4000; }, E: function (f) { return 1 - f.deck / 40; }, H: function (f) { return 1 - f.water / 200; }, I: function (f) { return f.a / 4000; } } };
   var USES3 = ['office', 'housing', 'commercial'], LEGACY = { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A'], commercial: ['C', 'I'] };
   function kindsOn(M) { var o = {}; USES3.forEach(function (u) { var l = ((M.kinds && M.kinds[u]) || []).filter(function (k, i, a) { return KINDS[u][k] && a.indexOf(k) === i; }); o[u] = l.length ? l : Object.keys(KINDS[u]); }); return o; }
   function anneal(B, Pk, M, TO, TH, TC, field, R, LO) { var A = M.anneal, Wt = A.w, U = B.parcels, z = Pk.z, FO = M.floorOffice, FH = M.floorHousing, on = kindsOn(M), nC = Pk.cent.length, i, j, k;
@@ -871,6 +871,6 @@
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.2', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.3', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -13,7 +13,7 @@ const F = SS.buildStructure(SS.prepareSite(snap), P0, new Set()), B = CS.base(sn
 const RULE = CS.massing(B, K, { anneal: { steps: 0 } }), M = CS.massing(B, K), a = M.anneal;
 
 test('the library: five kinds of each use, all in use by default; a kind without its own form names the one it is drawn with', () => {
-  for (const u of ['office', 'housing', 'commercial']) { const ks = Object.keys(CS.KINDS[u]); assert.equal(ks.length, 5, u); assert.deepEqual(CS.DEFAULTS.mass.kinds[u].slice().sort(), ks.slice().sort());
+  for (const u of ['office', 'housing', 'commercial']) { const ks = Object.keys(CS.KINDS[u]); assert.equal(ks.length, u === 'commercial' ? 4 : 5, u + ' (16 Dec 2026, night: commerce F, the folded shell, taken out)'); assert.deepEqual(CS.DEFAULTS.mass.kinds[u].slice().sort(), ks.slice().sort());
     for (const k of ks) { const d = CS.KINDS[u][k]; if (u !== 'commercial') assert.ok(d.fl[0] < d.fl[1], u + k + ' has a range of floors'); if (d.as) assert.ok(CS.KINDS[u][d.as] && !CS.KINDS[u][d.as].as && CSBuild.KINDS[u].includes(d.as), u + k + ' is drawn as a form that exists'); else assert.ok(CSBuild.KINDS[u].includes(k), u + k + ' has its form'); } }
   assert.deepEqual(CS.kindsOn({ kinds: { office: [], housing: ['H', 'H', 'Z'], commercial: ['C'] } }), { office: ['A', 'B', 'D', 'E', 'F'], housing: ['H'], commercial: ['C'] }, 'one of each use stays; an unknown kind is left out');
 });
@@ -31,7 +31,7 @@ test('Station P2: the annealing lowers the energy and what it weighs: shadow, ga
   assert.ok(f.funnels < b.funnels, 'gaps open to the wind ' + b.funnels + ' → ' + f.funnels); assert.ok(f.broadside <= b.broadside, 'slabs broadside ' + b.broadside + ' → ' + f.broadside); assert.ok(f.facing / f.slabs > b.facing / b.slabs - 0.12, 'slabs facing south ' + f.facing + '/' + f.slabs);
   assert.ok(f.lack < b.lack * 0.7, 'metres short between towers ' + b.lack + ' → ' + f.lack);
   assert.ok(f.same < b.same * 0.5, 'neighbours of one kind ' + b.same + ' → ' + f.same);
-  assert.equal(f.kindsUsed, 15); assert.ok(f.office <= b.office && f.office >= 0.7 * b.office, 'office towers ' + b.office + ' → ' + f.office); assert.equal(M.stats.office, f.office);
+  assert.equal(f.kindsUsed, 14, 'all fourteen kinds in use (16 Dec 2026, night: commerce F taken out)'); assert.ok(f.office <= b.office && f.office >= 0.7 * b.office, 'office towers ' + b.office + ' → ' + f.office); assert.equal(M.stats.office, f.office);
   for (const k of ['gfaOffice', 'gfaHousing']) assert.ok(Math.abs(f[k] / b[k] - 1) < 0.05, k + ' ' + (f[k] / b[k] - 1));
   assert.equal(M.stats.office, f.office); assert.equal(M.stats.housing, f.housing + M.stats.slabs); assert.equal(M.housing.length, f.housing + M.stats.slabs);   // (16 Dec 2026) the low blocks are not annealed
 });
@@ -46,8 +46,8 @@ test('every tower stays on its parcel with room round it; every parcel that had 
 test('the same seed gives the same city; another seed another; the kinds given are the kinds in use', () => {
   const again = CS.massing(B, K); assert.deepEqual(again.kinds, M.kinds); assert.deepEqual(again.stats, M.stats); assert.deepEqual(again.anneal.after, a.after);
   const other = CS.massing(B, K, { seed: 8 }); assert.notDeepEqual(other.housing.map(t => [t.x, t.y, t.h]), M.housing.map(t => [t.x, t.y, t.h])); assert.ok(other.anneal.after.E < other.anneal.before.E * 0.6);
-  const few = CS.massing(B, K, { kinds: { office: ['B'], housing: ['A', 'H'], commercial: ['C', 'F'] } });
-  assert.deepEqual([...new Set(Object.values(few.kinds.office))], ['B']); for (const k of Object.values(few.kinds.housing)) assert.ok(k === 'A' || k === 'H'); for (const k of Object.values(few.kinds.commercial)) assert.ok(k === 'C' || k === 'F');
+  const few = CS.massing(B, K, { kinds: { office: ['B'], housing: ['A', 'H'], commercial: ['C', 'H'] } });
+  assert.deepEqual([...new Set(Object.values(few.kinds.office))], ['B']); for (const k of Object.values(few.kinds.housing)) assert.ok(k === 'A' || k === 'H'); for (const k of Object.values(few.kinds.commercial)) assert.ok(k === 'C' || k === 'H');
   assert.equal(few.anneal.after.kindsUsed, 5); assert.ok(few.anneal.after.shaded <= few.anneal.before.shaded);
   assert.equal(Object.keys(M.kinds.office).length, new Set(M.office.map(t => t.cluster)).size); assert.equal(Object.keys(M.kinds.housing).length, new Set(M.housing.filter(t => !t.low).map(t => t.parcel)).size);
 });
@@ -59,7 +59,7 @@ test('housing towers are taken away only where that is allowed; more freedom at 
 
 test('engine/build.js draws each kind with its own form or the one it stands in for; the page has the library and the controls', () => {
   const st = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; for (const u of ['office', 'housing', 'commercial']) for (const k of Object.keys(st[u + 'Kinds'])) assert.ok(CSBuild.KINDS[u].includes(k), u + ' ' + k);
-  assert.ok(M.drawnAs && M.drawnAs.officeF === 'A' && M.drawnAs.housingH === 'B');
+  assert.deepEqual(M.drawnAs || {}, {}, 'since 16 Dec 2026 (night) every kind has its own form: none drawn as another');
   for (const id of ['libBar', 'libTabs', 'libRow', 'libSum', 'anCurve', 'anSteps', 'seedDice']) assert.ok(page.includes(`id="${id}"`), id);
   for (const id of ['wSky', 'wSun', 'wWind', 'wGap', 'wGfa', 'wMix', 'wRelief', 'anRand', 'anCount', 'seed']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
   assert.ok(existsSync(INC + 'cluster-studio/assets/kinds.jpg') && page.includes('assets/kinds.jpg'));
@@ -158,5 +158,18 @@ test('The low blocks’ shadow is read for the panel, not annealed (the result a
   const cs = read('cluster-studio/engine/cluster.js'); assert.ok(!/sunLow|nbL|PT\[a\]\.push/.test(cs), 'not in the energy, no shadow cast on the towers: the annealing goes as before');
   assert.equal(CS.DEFAULTS.mass.anneal.w.sunLow, undefined);
   assert.ok(page.includes("L('参考目标', 'Goals to compare')") && page.includes('const GAP = g =>') && page.includes("L('住宅小楼平均被挡（只读，不进退火）'"), 'the panel');
-  assert.equal(CS.VERSION, '0.7.2');
+});
+
+// 16 Dec 2026, night (engine 0.7.3): the six forms that were drawn as others
+test('The five forms of their own: office F, housing E and H, commerce E and H (commerce F taken out); floor areas measured; nothing outside its parcel', () => {
+  for (const [u, k] of [['office', 'F'], ['housing', 'E'], ['housing', 'H'], ['commercial', 'E'], ['commercial', 'H']]) { assert.ok(!CS.KINDS[u][k].as && CSBuild.KINDS[u].includes(k), u + k + ' has its own form'); assert.ok(CS.DEFAULTS.mass.formArea[u][k] > 0.5 && CS.DEFAULTS.mass.formArea[u][k] < 2, u + k + ' floor area factor'); }
+  const only = CS.massing(B, K, { kinds: { office: ['F'], housing: ['E', 'H'], commercial: ['E', 'H'] }, anneal: { steps: 20000 } }), R = CSBuild.build(CS, B, K, only, { cell: 3, every: 2 }), st = R.stats;
+  assert.ok(st.officeKinds.F > 2 && st.housingKinds.E > 2 && st.housingKinds.H > 2 && st.commercialKinds.E > 0 && st.commercialKinds.H > 0 && !st.commercialKinds.F, JSON.stringify([st.officeKinds, st.housingKinds, st.commercialKinds]));
+  for (const L of Object.keys(R.layers)) { const a = R.layers[L]; for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) assert.fail(L + ' not finite'); }
+  const SP = U.map((u, i) => K.z[i] === 'commercial' ? CS._sd(B, u) : null), L = R.layers.commercialSlab; let out = 0, n = 0;
+  for (let i = 0; i < L.length; i += 3 * 29) { const x = L[i], y = L[i + 1]; let best = -1e9; SP.forEach(S => { if (S && x >= S.x0 - 3 && y >= S.y0 - 3 && x <= S.x0 + S.w * B.G + 3 && y <= S.y0 + S.h * B.G + 3) best = Math.max(best, CS._samp(S, x, y)); }); n++; if (best < 2) out++; }
+  assert.ok(n > 200 && out / n < 0.01, 'the shops stay inside their parcels: ' + out + ' of ' + n);
+  assert.ok(!CS.KINDS.commercial.F && !CSBuild.KINDS.commercial.includes('F') && !/LIB_NAME[^;]*褶皱的壳/.test(page) && page.includes('LIB_COL = {'), 'commerce F (the folded shell) is out of the library; the cards keep their pictures');
+  const src = read('cluster-studio/engine/build.js'); assert.ok(/F: function \(t, k, u, v\)/.test(src) && /kind === 'H'\) \{ var axH/.test(src) && /kind === 'E'\) \{ var lean/.test(src));
+  assert.equal(CS.VERSION, '0.7.3');
 });
