@@ -167,7 +167,8 @@ test('A street that joins the trunk road: a mouth, square to the carriageway, th
   const TE = st2.trunkEdge || []; assert.ok(TE.length >= 1 && TE.length <= st2.trunk.length, 'trunk runs with a footway: ' + TE.length); assert.ok(st2.trunkFootway > 2000, 'footway along the trunk: ' + Math.round(st2.trunkFootway) + ' m');
   assert.ok(TE.every(t => { const run = st2.trunk.find(r => r.pts === t.pts); return run && st2.mouthAt.some(m => m.trunk === run.id); }), 'only the runs that streets join');
   let onBand = 0; for (let c = 0; c < B2.edge.length; c++) if (B2.band[c]) onBand++; assert.ok(onBand > 500, 'the footway’s band beside the trunk: ' + onBand + ' cells');
-  assert.equal(CS.base(CSSite.cutTrunk(snap), F).band.reduce((a, v) => a + v, 0), 0, 'no band without a trunk footway (the loop sites)');
+  { const B0 = CS.base(CSSite.cutTrunk(snap), F); let far = 0, inSite = 0; for (let c = 0; c < B0.band.length; c++) if (B0.band[c]) { if (B0.edge[c] > CS.DEFAULTS.street.footway + 2) far++; if (B0.site[c]) inSite++; }
+    assert.ok(far === 0 && inSite === 0, 'without a trunk footway the band is only a street’s own footway beyond the pieces (15 Dec 2026, late: a dead end at the edge): ' + far + ' far, ' + inSite + ' in the site'); }
   const g = CS.ground(B2, B2.parcels.map(() => 'housing')); assert.ok(g.g_footway && g.g_footway.length > 0, 'CS.base draws the footways, the trunk’s with them');
   assert.ok(!st2.zebraAt.some(z => z.w > 15), 'still no crossing on the trunk');
 });
