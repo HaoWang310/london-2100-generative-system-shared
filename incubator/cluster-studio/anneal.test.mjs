@@ -33,12 +33,12 @@ test('Station P2: the annealing lowers the energy and what it weighs: shadow, ga
   assert.ok(f.same < b.same * 0.5, 'neighbours of one kind ' + b.same + ' → ' + f.same);
   assert.equal(f.kindsUsed, 15); assert.ok(f.office <= b.office && f.office >= 0.7 * b.office, 'office towers ' + b.office + ' → ' + f.office); assert.equal(M.stats.office, f.office);
   for (const k of ['gfaOffice', 'gfaHousing']) assert.ok(Math.abs(f[k] / b[k] - 1) < 0.05, k + ' ' + (f[k] / b[k] - 1));
-  assert.equal(M.stats.office, f.office); assert.equal(M.stats.housing, f.housing); assert.equal(M.housing.length, f.housing);
+  assert.equal(M.stats.office, f.office); assert.equal(M.stats.housing, f.housing + M.stats.slabs); assert.equal(M.housing.length, f.housing + M.stats.slabs);   // (16 Dec 2026) the low blocks are not annealed
 });
 
 test('every tower stays on its parcel with room round it; every parcel that had a tower keeps one; heights are whole floors', () => {
   for (const t of M.office) { assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= t.r * 0.8 + 3.5, 'office room'); const k = t.h / M.params.floorOffice; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 8 && k <= 28); }
-  for (const t of M.housing) { const k = t.h / M.params.floorHousing; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 3 && k <= 22, 'housing floors ' + k); assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= 12, 'housing room'); }
+  for (const t of M.housing) { const k = t.h / M.params.floorHousing; assert.ok(Math.abs(k - Math.round(k)) < 1e-6 && k >= 3 && k <= 22, 'housing floors ' + k); assert.ok(CS._samp(CS._sd(B, U[t.parcel]), t.x, t.y) >= (t.low ? 3.5 : 12), 'housing room'); }
   for (const u of ['housing', 'office']) { const had = new Set(RULE[u].map(t => t.parcel)), has = new Set(M[u].map(t => t.parcel)); assert.deepEqual([...has].sort(), [...had].sort(), u + ': every parcel that had a tower keeps one'); } assert.deepEqual(M.court, RULE.court, 'the courts are the rule\'s');
   for (let i = 0; i < M.housing.length; i++) for (let j = i + 1; j < M.housing.length; j++) { const p = M.housing[i], q = M.housing[j]; if (p.parcel === q.parcel) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 8, 'two towers of a parcel apart'); }
 });
@@ -49,7 +49,7 @@ test('the same seed gives the same city; another seed another; the kinds given a
   const few = CS.massing(B, K, { kinds: { office: ['B'], housing: ['A', 'H'], commercial: ['C', 'F'] } });
   assert.deepEqual([...new Set(Object.values(few.kinds.office))], ['B']); for (const k of Object.values(few.kinds.housing)) assert.ok(k === 'A' || k === 'H'); for (const k of Object.values(few.kinds.commercial)) assert.ok(k === 'C' || k === 'F');
   assert.equal(few.anneal.after.kindsUsed, 5); assert.ok(few.anneal.after.shaded <= few.anneal.before.shaded);
-  assert.equal(Object.keys(M.kinds.office).length, new Set(M.office.map(t => t.cluster)).size); assert.equal(Object.keys(M.kinds.housing).length, new Set(M.housing.map(t => t.parcel)).size);
+  assert.equal(Object.keys(M.kinds.office).length, new Set(M.office.map(t => t.cluster)).size); assert.equal(Object.keys(M.kinds.housing).length, new Set(M.housing.filter(t => !t.low).map(t => t.parcel)).size);
 });
 
 test('housing towers are taken away only where that is allowed; more freedom at the end leaves a higher energy', () => {
@@ -107,9 +107,26 @@ test('Step 3 after its logic check: one office height, real planting towers, sha
   assert.ok(/Math\.atan2\(WY, WX\)/.test(s) && !/Math\.atan2\(WX, WY\)/.test(s), 'the wind’s direction as an angle from east');
   assert.ok(/FMIN = \{ office: 8, housing: 6, commercial: 1 \}/.test(s), 'housing six floors at least');
   const M = CS.massing(B, K), a = M.anneal.after, b0 = M.anneal.before;
-  assert.ok(M.housing.every(t => t.h >= 6 * 3.6 - 1e-6), 'no housing tower under six floors');
-  assert.ok(a.shopsOutSum < 0.7 * b0.shopsOutSum, 'less of the shops cut by their parcels: ' + (b0.shopsOutSum / M.stats.shops).toFixed(3) + ' -> ' + (a.shopsOutSum / M.stats.shops).toFixed(3));
+  assert.ok(M.housing.every(t => t.low ? t.h >= 4 * 3.6 - 1e-6 && t.h <= 6 * 3.6 + 1e-6 : t.h >= 6 * 3.6 - 1e-6), 'no housing tower under six floors; a low block 4–6');
+  assert.ok(a.shopsOutSum < 0.85 * b0.shopsOutSum, 'less of the shops cut by their parcels (16 Dec 2026: 0.85, with the sun weighing 2 they turn south more): ' + (b0.shopsOutSum / M.stats.shops).toFixed(3) + ' -> ' + (a.shopsOutSum / M.stats.shops).toFixed(3));
   assert.ok(M.stats.shops === M.shops.length && M.stats.hShopTop === Math.max(...M.shops.map(t => t.n)) * 4.6, 'the panel’s shops are the masses drawn');
   const by = {}; M.office.forEach(t => (by[t.parcel] = by[t.parcel] || []).push(t.rank)); assert.ok(Object.values(by).every(r => r.slice().sort((x, y) => y - x).every((v, i) => Math.abs(v - [1, 0.74, 0.58][i]) < 1e-9)), 'an office parcel’s towers rank 1, 0.74, 0.58 among those standing');
   assert.ok(M.anneal.drift < 1e-9, 'the energy kept step by step is the energy read again: ' + M.anneal.drift);
+});
+
+// 16 Dec 2026 (engine 0.7.0): housing denser; a low block where no tower fits; sun weighs 2
+test('Housing: candidates every 34 m, 15 m in, ten a parcel; a narrow parcel takes a low block of 4–6 floors; the sun weighs 2 so no more shadow', () => {
+  const D = CS.DEFAULTS.mass; assert.ok(D.housingGrid === 34 && D.housingEdge === 15 && D.housingMax === 10 && D.slabs === true && D.anneal.w.sun === 2);
+  const low = M.housing.filter(t => t.low), hp = U.map((u, i) => i).filter(i => K.z[i] === 'housing'), has = new Set(M.housing.map(t => t.parcel));
+  assert.ok(low.length >= 10 && low.every(t => t.ra >= t.rb && t.rb >= 3.5 && t.rb <= 7 && t.ra <= 46), 'low blocks: ' + low.length);
+  assert.ok(hp.filter(i => !has.has(i)).length <= 3, 'housing parcels with no building: ' + hp.filter(i => !has.has(i)).length);
+  for (const t of low) assert.ok(!M.housing.some(q => !q.low && q.parcel === t.parcel), 'a low block only where no tower fits');
+  const old = CS.massing(B, K, { housingGrid: 40, housingEdge: 17, housingMax: 7, slabs: false, anneal: { w: { sun: 1 } } });
+  assert.ok(M.stats.housing > old.stats.housing + 15, 'more housing buildings: ' + old.stats.housing + ' -> ' + M.stats.housing);
+  const g = m => m.gfa.reduce((s, c) => s + c.housing, 0); assert.ok(g(M) > 1.2 * g(old), 'housing floor area ' + Math.round(g(old)) + ' -> ' + Math.round(g(M)));
+  const per = m => m.anneal.after.shadeHours / m.anneal.after.housing, sun3 = CS.massing(B, K, { anneal: { w: { sun: 3 } } });
+  assert.ok(per(M) < 1.8 * per(old) && per(sun3) < per(M), 'a housing tower in shadow (this zoning; on the page it is no more than before): ' + per(old).toFixed(3) + ' -> ' + per(M).toFixed(3) + ', sun 3: ' + per(sun3).toFixed(3));
+  for (const id of ['hGrid', 'hEdge', 'hMax', 'hSlabs']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
+  assert.ok(/id="wSun" min="0" max="3" step="0.5" value="2"/.test(page));
+  const bs = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; assert.equal(bs.housingKinds.R, new Set(low.map(t => t.parcel)).size, 'one low block a parcel, drawn as R');
 });

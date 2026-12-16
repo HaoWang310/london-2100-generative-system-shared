@@ -34,7 +34,7 @@ test('floors stand on their levels: housing every 3.6 m, commerce every 4.6 m; a
   tops(L.housingRoof.map(v => v - 0.05), 3.6); tops(L.commercialRoof.map(v => v - 0.05), 4.6);   // (15 Dec 2026, late) the storey of CS.DEFAULTS.mass.floorShop (was 4.5 here)
   let top = 0; for (let i = 2; i < L.officeSlab.length; i += 3) if (L.officeSlab[i] > top) top = L.officeSlab[i];
   const hi = Math.max(...M.office.map(t => t.h)); assert.ok(top <= hi + 1 && top > hi - 4.4, 'office top ' + top + ' against ' + hi + ' (15 Dec 2026, late: h is the top above the ground; the deck’s top was added to it, 17 m too high)');
-  assert.ok(M.housing.every(t => t.h >= 6 * 3.6 - 1e-6), 'housing six floors at least, as drawn');
+  assert.ok(M.housing.every(t => t.h >= (t.low ? 4 : 6) * 3.6 - 1e-6), 'housing six floors at least, as drawn (a low block four)');
 });
 
 test('the lowest office terraces and the commerce come up to the structure and stop at its edge', () => {

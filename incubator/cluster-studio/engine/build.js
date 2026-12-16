@@ -122,6 +122,10 @@
     function zOf(k) { return k * FH; }
     function wave(th, ph, m) { return 1.2 + 0.95 * Math.sin(m * th + ph) + 0.38 * Math.sin(2.3 * m * th - 1.7 * ph); }
     order.forEach(function (pid, pi) { var ts = by[pid], kind = form(CS, M, 'housing', pid, kinds[pi % kinds.length]), u = B.parcels[pid], S = CS._sd(B, u), hmax = ts.reduce(function (a, t) { return Math.max(a, t.h); }, 0);
+      if (ts[0].low) { ts.forEach(function (t) { var n = Math.max(4, Math.round(t.h / FH)), c = Math.cos(t.rot), s2 = Math.sin(t.rot), R = t.ra + 6, gr = grid(t.x - R, t.y - R, t.x + R, t.y + R, 1.2 * o.cell);   // (16 Dec 2026) a low slab along a narrow parcel: a rounded box, its top floor set back
+          st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { var q = k >= n - 1 ? 1.2 : 0; for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var X = gr.x0 + i * gr.g, Y = gr.y0 + j * gr.g, x = X - t.x, y = Y - t.y, lx = x * c + y * s2, ly = -x * s2 + y * c,
+              v = Math.min(rrect(lx, ly, t.ra - q, t.rb - q, 2.5), CS._samp(S, X, Y) - 2); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - 0.8; } }, { slab: 1.9, green: 1.2, balcony: false, every: o.every }); });
+        st.housingKinds.R = (st.housingKinds.R || 0) + 1; return; }
       if (kind === 'F') { var ax = axisOf(B, u), c = Math.cos(ax.th), s = Math.sin(ax.th), w = 0, d = 0, ok = false;
         [[84, 32], [66, 28], [52, 24], [42, 21]].some(function (wd) { w = wd[0]; d = wd[1]; ok = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0]].every(function (e) { return CS._samp(S, ax.x + c * e[0] * w / 2 - s * e[1] * d / 2, ax.y + s * e[0] * w / 2 + c * e[1] * d / 2) > 1.5; }); return ok; });
         if (!ok) kind = 'B'; else { var n = Math.max(8, Math.min(16, Math.round(hmax / FH))), hw = w / 2, hd = d / 2, R = Math.hypot(hw, hd) + 6, gr = grid(ax.x - R, ax.y - R, ax.x + R, ax.y + R, 1.25 * o.cell), ph = hash(pid) * 6.283, cuts = [[1, -0.42, 0.062], [-1, 0.4, -0.058]];
@@ -163,7 +167,7 @@
     offices(CS, B, K, M, out, st, o); housing(CS, B, K, M, out, st, o); commerce(CS, B, K, M, out, st, o);
     for (k in out) { layers[k] = new Float32Array(out[k]); st.tris += out[k].length / 9; }
     return { layers: layers, stats: st }; }
-  var API = { build: build, KINDS: { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A'], commercial: ['C', 'I'] }, _sup: sup, _rrect: rrect, _smax: smax, _walls: walls, _stack: stack };
+  var API = { build: build, KINDS: { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A', 'R'], commercial: ['C', 'I'] }, _sup: sup, _rrect: rrect, _smax: smax, _walls: walls, _stack: stack };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.CSBuild = API;
 })(typeof self !== 'undefined' ? self : this);
