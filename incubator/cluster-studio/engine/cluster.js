@@ -39,7 +39,11 @@
     // (12 Dec 2026) the street edge as drawn: the footway between the carriageway and the parcels (as wide as the strip the parcels are cut back by,
     //   road width / 2 + 1.5 m) and the radius the carriageways of two streets are joined by at a junction
     street: { footway: 1.5, corner: 4, lot: 2 },
-    mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60, housingGrid: 34, housingEdge: 15, housingMax: 10, slabs: true, slabMax: 90,   // (16 Dec 2026) housing: candidates on a 34 m grid, 15 m inside the parcel, ten at most (was 40, 17, 7); a low slab where no tower fits
+    mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60,
+            // (16 Dec 2026) the floor area each form is drawn with (engine/build.js), as a share of the massing's estimate of it (a drum's floors), measured on Station P2 and
+            //   four loop sites: the annealing weighs a settlement's floor area with them, as CS.account counts it from the forms drawn. A kind drawn as another takes that one's
+            formArea: { office: { A: 1.77, B: 1.52, D: 1.65, E: 1.70 }, housing: { A: 1.02, B: 1.77, F: 3.08, R: 1.02 }, commercial: { C: 0.98, I: 0.85 } },
+            housingGrid: 34, housingEdge: 15, housingMax: 10, slabs: true, slabMax: 90,   // (16 Dec 2026) housing: candidates on a 34 m grid, 15 m inside the parcel, ten at most (was 40, 17, 7); a low slab where no tower fits
               // (15 Dec 2026) no sky bridge with a clear span (between the two towers' faces) over spanMax
            
             floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true,
@@ -336,15 +340,17 @@
         while (st.length) { var q0 = st.pop(); a0 += U[q0].a; B.near[q0].forEach(function (b0) { if (!seen[b0] && z[b0] === 'public') { seen[b0] = 1; st.push(b0); } }); } if (a0 > mx) mx = a0; } return mx; }
     var S = Z.station, W8 = Z.near.within, near = !!S && U.some(function (u) { return Math.hypot(u.x - S.x, u.y - S.y) <= W8; });
     function within(z, use) { var a0 = 0, b0 = 0; U.forEach(function (u, k) { if (z[k] !== use) return; b0 += u.a; if (Math.hypot(u.x - S.x, u.y - S.y) <= W8) a0 += u.a; }); return b0 ? a0 / b0 : 0; }
-    var R = zoneOnce(B, Zin, 0, false), mp = false, qu = false, e = 1e-9;
-    if (Z.mainPark > 0) { var R2 = zoneOnce(B, Zin, Z.mainPark, false); if (biggest(R2.z) > biggest(R.z) + e) { R = R2; mp = true; } }
+    // (16 Dec 2026) why: for each rule tried, what it was measured by, for the panel to say whether it is used and why not
+    var R = zoneOnce(B, Zin, 0, false), mp = false, qu = false, e = 1e-9, why = { mainPark: { tried: Z.mainPark > 0 }, quarter: { tried: !!(near && Z.quarter), station: !!S, near: near }, local: { tried: !!(Z.local && Z.local.to > 0) } };
+    if (Z.mainPark > 0) { var R2 = zoneOnce(B, Zin, Z.mainPark, false), bA = biggest(R.z), bB = biggest(R2.z); why.mainPark.before = bA; why.mainPark.after = bB; if (bB > bA + e) { R = R2; mp = true; } }
     if (near && Z.quarter) { var R3 = zoneOnce(B, Zin, mp ? Z.mainPark : 0, true), o0 = within(R.z, 'office'), c0 = within(R.z, 'commercial'), o1 = within(R3.z, 'office'), c1 = within(R3.z, 'commercial');
+      why.quarter.office = [o0, o1]; why.quarter.shops = [c0, c1]; why.quarter.park = mp ? biggest(R3.z) / Math.max(1, biggest(R.z)) : null;
       if (o1 >= o0 - e && c1 >= c0 - e && o1 + c1 > o0 + c0 + e && (!mp || biggest(R3.z) >= 0.9 * biggest(R.z))) { R = R3; qu = true; } }
     // (14 Dec 2026) the local parks: kept where at least local.gain (5 points) more of the housing has a park of 2 ha within 400 m, no more of it is left without any park in reach
     //   after step 2, the main park keeps nine tenths and, where the station quarter is used, the offices and shops within near.within of the station are no fewer
-    var lp = false; if (Z.local && Z.local.to > 0) { var R4 = zoneOnce(B, Zin, mp ? Z.mainPark : 0, qu, true);
+    var lp = false; if (Z.local && Z.local.to > 0) { var R4 = zoneOnce(B, Zin, mp ? Z.mainPark : 0, qu, true); why.local.moved = R4.localMoved; why.local.share = [localShare(B, R.z), localShare(B, R4.z)]; why.local.gain = Z.local.gain;
       if (R4.localMoved > 0 && localShare(B, R4.z) >= localShare(B, R.z) + Z.local.gain && biggest(R4.z) >= 0.9 * biggest(R.z) && (!qu || within(R4.z, 'office') + within(R4.z, 'commercial') >= within(R.z, 'office') + within(R.z, 'commercial') - e) && parks(B, R4).park.unmet.parks <= parks(B, R).park.unmet.parks + e) { R = R4; lp = true; } }
-    R.used = { mainPark: mp, quarter: qu, near: near, local: lp }; return R; }
+    why.mainPark.used = mp; why.quarter.used = qu; why.local.used = lp; R.used = { mainPark: mp, quarter: qu, near: near, local: lp }; R.why = why; return R; }
   // the share of the housing with a park of DEF.parks.neigh (2 ha: the London Plan's local park) within DEF.parks.reach (400 m), centre to centre
   function localShare(B, z) { var U = B.parcels, n = U.length, seen = new Uint8Array(n), big = [], s0, hA = 0, ok = 0, R = DEF.parks.reach;
     for (s0 = 0; s0 < n; s0++) { if (seen[s0] || z[s0] !== 'public') continue; var g = [], a0 = 0, st = [s0]; seen[s0] = 1; while (st.length) { var q0 = st.pop(); g.push(q0); a0 += U[q0].a; B.near[q0].forEach(function (b0) { if (!seen[b0] && z[b0] === 'public') { seen[b0] = 1; st.push(b0); } }); } if (a0 >= DEF.parks.neigh) big = big.concat(g); }
@@ -654,7 +660,8 @@
     KEY.forEach(function (K0) { K0.f = feat(K0.ps); K0.fit = {}; on[K0.use].forEach(function (kd) { K0.fit[kd] = 1 - Math.max(0, Math.min(1, FIT[K0.use][kd](K0.f))); }); nKu[K0.use]++;
       var leg = LEGACY[K0.use].filter(function (kd) { return on[K0.use].indexOf(kd) >= 0; }), l = leg.length ? leg : on[K0.use]; K0.kind = l[order[K0.use]++ % l.length]; cnt[K0.use][K0.kind]++; fitSum += K0.fit[K0.kind]; });
     for (i = 0; i < KEY.length; i++) for (j = i + 1; j < KEY.length; j++) if (KEY[i].use === KEY[j].use && Math.hypot(KEY[i].f.x - KEY[j].f.x, KEY[i].f.y - KEY[j].f.y) < 220) { KEY[i].nb.push(j); KEY[j].nb.push(i); if (KEY[i].kind === KEY[j].kind) same++; }
-    function setKind(q, kd) { var K0 = KEY[q], a; for (a = 0; a < K0.nb.length; a++) { var o = KEY[K0.nb[a]].kind; if (o === K0.kind) same--; if (o === kd) same++; } cnt[K0.use][K0.kind]--; cnt[K0.use][kd]++; fitSum += K0.fit[kd] - K0.fit[K0.kind]; K0.kind = kd; }
+    function setKind(q, kd) { var K0 = KEY[q], a, tw2 = gG ? K0.tw : []; for (a = 0; a < tw2.length; a++) if (T[tw2[a]].on) grp(T[tw2[a]], -1);   // a tower's floor area follows its form (formArea)
+      for (a = 0; a < K0.nb.length; a++) { var o = KEY[K0.nb[a]].kind; if (o === K0.kind) same--; if (o === kd) same++; } cnt[K0.use][K0.kind]--; cnt[K0.use][kd]++; fitSum += K0.fit[kd] - K0.fit[K0.kind]; K0.kind = kd; for (a = 0; a < tw2.length; a++) if (T[tw2[a]].on) grp(T[tw2[a]], 1); }
     var nb = T.map(function () { return []; }), pc = {};
     var nbS = T.map(function () { return []; }), RS = 0;
     for (i = 0; i < n0; i++) { pc[T[i].p] = (pc[T[i].p] || 0) + 1; for (j = i + 1; j < n0; j++) { var dij = Math.hypot(T[i].x - T[j].x, T[i].y - T[j].y); if (T[i].p === T[j].p || dij < 240) { nb[i].push(j); nb[j].push(i); } } }
@@ -673,7 +680,8 @@
     function offSouth(t) { var a = Math.abs(Math.atan2(Math.sin(t.rot), Math.cos(t.rot))); if (a > Math.PI / 2) a = Math.PI - a; return Math.max(0, a - 0.262) / 1.309; }
     function broad(t) { return Math.abs(Math.cos(t.rot) * WY - Math.sin(t.rot) * WX); }
     function funnel(p, q) { if (p.use === 'commercial' || q.use === 'commercial') return 0; var vx = q.x - p.x, vy = q.y - p.y, d = Math.hypot(vx, vy) || 1, gap = d - p.r - q.r; if (gap >= 24) return 0; return (1 - Math.max(0, gap) / 24) * Math.abs(vx * WY - vy * WX) / d * Math.min(1, Math.min(p.base + hOf(p), q.base + hOf(q)) / 50); }
-    function gfaOf(t) { return t.use === 'office' ? Math.PI * t.r * t.r * 0.86 * Math.floor((t.f * FO - M.deckTop) / FO) : t.ga * t.f; }
+    function kfOf(t) { var K0 = KEY[t.key], kd = K0 && K0.kind, fa = M.formArea && M.formArea[t.use]; if (!kd || !fa) return 1; var as = (KINDS[t.use][kd] && KINDS[t.use][kd].as) || kd; return fa[as] || 1; }
+    function gfaOf(t) { return (t.use === 'office' ? Math.PI * t.r * t.r * 0.86 * Math.floor((t.f * FO - M.deckTop) / FO) : t.ga * t.f) * kfOf(t); }   // (16 Dec 2026) as drawn: × the form's share (formArea)
     function formOf(t) { var kd = KEY[t.key].kind; return (KINDS[t.use][kd] && KINDS[t.use][kd].as) || kd; }
     function grp(t, s) { var h = hOf(t); gG[t.g] += s * gfaOf(t); gS[t.g] += s * h; gQ[t.g] += s * h * h; gN[t.g] += s; }
     T.forEach(function (t) { grp(t, 1); }); for (k = 0; k < nG; k++) { gT[k] = gG[k]; if (gT[k] > 0 && k < 2 * nC) used++; } used = used || 1;   // scaled by the towers' groups, as before the shops took part
@@ -734,7 +742,7 @@
     T.forEach(function (t) { t.ref.rot = t.rot; if (t.use === 'commercial') t.ref.n = t.f; t.ref.x = t.x; t.ref.y = t.y; t.ref.h = t.f * FL[t.use]; t.ref.off = !t.on; if (t.use === 'office') t.ref.rank = t.rank; });
     return { kinds: kinds, stats: { steps: steps, kept: kept, rand: A.rand, drift: Math.abs(E - after.E), curve: curve, before: before, after: after, on: on } }; }
 
-  function massing(B, Pk, Min) { var M = merge(DEF.mass, Min), U = B.parcels, z = Pk.z, cent = Pk.cent, W = B.W, H = B.H, N = W * H, out = {}, R = rng(M.seed), i, k;
+  function massing(B, Pk, Min, reuse) { var M = merge(DEF.mass, Min), U = B.parcels, z = Pk.z, cent = Pk.cent, W = B.W, H = B.H, N = W * H, out = {}, R = rng(M.seed), i, k;
     var st = { slabs: 0, office: 0, housing: 0, commercial: 0, bridgeOffice: 0, bridgeHousing: 0, walkLinks: 0, hOffice: 0, hHousing: 0, hHousingMin: Infinity, hShop: 0, lowBridge: Infinity, walkA: 0, bridgeLongest: 0, bridgeTooLong: 0 };
     var gfa = cent.map(function () { return { office: 0, housing: 0, commercial: 0 }; }), towersO = [], towersH = [], spans = [];
     function field(x, y) { var m = 0; for (var c = 0; c < cent.length; c++) { var d = Math.hypot(x - cent[c].p[0], y - cent[c].p[1]), v = (cent[c].tower ? 1 : 0.75) * Math.exp(-(d / M.sigma) * (d / M.sigma)); if (v > m) m = v; } return m; }
@@ -791,7 +799,16 @@
       for (q = 0; q < u.cells.length; q += 5) { var cx = B.ox + (u.cells[q] % W + 0.5) * G, cy = B.oy + (((u.cells[q] / W) | 0) + 0.5) * G; cd.push([cx, cy, samp(S, cx, cy)]); }
       while (pb.length < want) { var best = null, bs = 9; cd.forEach(function (p) { var m = p[2]; pb.forEach(function (b) { m = Math.min(m, Math.hypot(p[0] - b[0], p[1] - b[1]) * 0.45); }); if (m > bs) { bs = m; best = p; } }); if (!best) break; pb.push(best); }
       pb.forEach(function (p, i) { var a = Math.max(11, Math.min(46, p[2] * 1.25)); towersC.push({ x: p[0], y: p[1], a: a, b: a * (0.62 + 0.16 * hsh(ui * 3 + i)), rot: hsh(ui * 11 + i) * Math.PI, n: Math.max(3, Math.round(nmax * Math.max(0.5, Math.min(1, a / 34)))), dx: (hsh(ui + i * 5) - 0.5) * 12, dy: (hsh(ui * 2 + i * 7) - 0.5) * 12, ph: hsh(ui * 13 + i) * 6.283, parcel: ui, cluster: Pk.own[ui] }); }); });
-    var AN = M.anneal && M.anneal.steps > 0 ? anneal(B, Pk, M, towersO, towersH.filter(function (t) { return !t.low; }), towersC, field, R) : null;   // the low slabs (under 22 m) stay as the rule puts them
+    // (16 Dec 2026) step 4 (bridges, their span and clear height, the terrace meeting the structure) does not change what the annealing does: given the last
+    //   result (reuse, CS.massing's annealState) for the same parcels, uses and step-3 settings, its towers are set as they were instead of annealed again
+    var TH2 = towersH.filter(function (t) { return !t.low; }), AN = null, AK = null;   // the low slabs (under 22 m) stay as the rule puts them
+    if (M.anneal && M.anneal.steps > 0) { AK = annealKey(B, Pk, M);
+      if (reuse && reuse.key === AK && reuse.O.length === towersO.length && reuse.H.length === TH2.length && reuse.C.length === towersC.length) {
+        var put = function (l, v) { l.forEach(function (t, i) { var q = v[i]; t.x = q[0]; t.y = q[1]; t.h = q[2]; t.rot = q[3]; t.off = !!q[4]; if (q[5] != null) t.rank = q[5]; if (q[6] != null) t.n = q[6]; }); };
+        put(towersO, reuse.O); put(TH2, reuse.H); put(towersC, reuse.C); AN = { kinds: reuse.kinds, stats: reuse.stats, reused: true }; }
+      else AN = anneal(B, Pk, M, towersO, TH2, towersC, field, R); }
+    var snap = function (l) { return l.map(function (t) { return [t.x, t.y, t.h, t.rot, t.off ? 1 : 0, t.rank == null ? null : t.rank, t.n == null ? null : t.n]; }); };
+    var annealState = AN ? { key: AK, O: snap(towersO), H: snap(TH2), C: snap(towersC), kinds: AN.kinds, stats: AN.stats } : null;
     if (AN) { towersH = towersH.filter(function (t) { return !t.off; }); towersO = towersO.filter(function (t) { return !t.off; }); towersC = towersC.filter(function (t) { return !t.off; }); }
     st.shops = towersC.length; st.hShopTop = towersC.reduce(function (m, t) { return Math.max(m, t.n * M.floorShop); }, 0);   // (15 Dec 2026, late) the shops' masses as drawn (engine/build.js), for the panel: st.commercial and st.hShop are the plan's slabs
     towersO.forEach(function (t) { var c = cent[t.cluster].p; drum(out, 'office', t.x, t.y, t.r, t.r * 0.86, t.rot, M.deckTop - 0.1, t.h, 0.93, c[0] - t.x, c[1] - t.y, 5);
@@ -831,16 +848,21 @@
     var hasO = {}, hasH = {}, court = []; towersO.forEach(function (t) { hasO[t.parcel] = 1; }); towersH.forEach(function (t) { hasH[t.parcel] = 1; });
     U.forEach(function (u, ui) { var zz = z[ui]; if ((zz === 'office' && !hasO[ui]) || (zz === 'housing' && !hasH[ui]) || (zz === 'commercial' && (u.a < 700 || sdOf(B, u).max < 9))) court.push(ui); });
     st.court = court.length; st.courtA = court.reduce(function (a, k) { return a + U[k].a; }, 0);
-    return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, court: court, shops: towersC, params: M, kinds: AN ? AN.kinds : null, anneal: AN ? AN.stats : null }; }
+    return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, court: court, shops: towersC, params: M, kinds: AN ? AN.kinds : null, anneal: AN ? AN.stats : null, annealState: annealState, reused: !!(AN && AN.reused) }; }
+  // what the annealing depends on: the parcels, their uses and settlements, and every step-3 setting (not step 4's)
+  function annealKey(B, Pk, M) { var m = {}, k; for (k in M) if (['bridges', 'meet', 'clear', 'spanMax', 'apron', 'officeSpan', 'housingSpan'].indexOf(k) < 0) m[k] = M[k];
+    var a = 0; B.parcels.forEach(function (u) { a += u.a * (1 + u.x * 1e-4); }); return JSON.stringify([B.parcels.length, Math.round(a), Pk.z.join(''), Pk.own, Pk.cent.map(function (c) { return [Math.round(c.p[0]), Math.round(c.p[1])]; }), m]); }
 
   // ---- step 5: the clusters ----------------------------------------------------------------------------------
-  function account(B, Pk, Ms, Ain) { var A = merge(DEF.account, Ain), U = B.parcels, rows = Pk.cent.map(function (c, ci) { return { id: ci, tower: !!c.tower, p: c.p, land: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }, a: 0 }; });
+  // (16 Dec 2026) drawn: the floor area of the forms as engine/build.js draws them, by settlement (CSBuild.build(…).stats.gfa); without it, the massing's estimate
+  function account(B, Pk, Ms, Ain, drawn) { var A = merge(DEF.account, Ain), by = drawn && drawn.length === Pk.cent.length ? 'drawn' : 'massing', U = B.parcels, rows = Pk.cent.map(function (c, ci) { return { id: ci, tower: !!c.tower, p: c.p, land: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }, a: 0 }; });
     U.forEach(function (u, k) { var r = rows[Pk.own[k]]; r.land[Pk.z[k]] += u.a; r.a += u.a; });
-    rows.forEach(function (r, ci) { var g = Ms.gfa[ci]; r.gfa = g; r.residents = Math.round(g.housing / A.m2Resident); r.jobs = Math.round(g.office / A.m2JobOffice + g.commercial / A.m2JobShop); r.farm = r.a ? (r.land.farm + r.land.agripark) / r.a : 0; r.parkPer = r.residents ? r.land.public / r.residents : 0; });
+    rows.forEach(function (r, ci) { var g = by === 'drawn' ? drawn[ci] : Ms.gfa[ci]; r.gfa = g; r.gfaMassing = Ms.gfa[ci]; r.residents = Math.round(g.housing / A.m2Resident); r.jobs = Math.round(g.office / A.m2JobOffice + g.commercial / A.m2JobShop); r.farm = r.a ? (r.land.farm + r.land.agripark) / r.a : 0; r.parkPer = r.residents ? r.land.public / r.residents : 0; });
     var T = { residents: 0, jobs: 0, office: 0, housing: 0, commercial: 0 }; rows.forEach(function (r) { T.residents += r.residents; T.jobs += r.jobs; T.office += r.gfa.office; T.housing += r.gfa.housing; T.commercial += r.gfa.commercial; });
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
+    T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.1', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

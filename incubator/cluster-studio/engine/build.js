@@ -31,11 +31,11 @@
   /* One building, or one group of buildings that melt together. fill(k, F, G) writes floor k's slab outline into F and its glass
      outline into G, and may return { garden: true } for a floor that stands back as a sky garden. */
   function stack(CS, out, use, gr, n, zOf, fill, o) { var N = gr.w * gr.h, buf = [0, 1, 2].map(function () { return { F: new Float32Array(N), G: new Float32Array(N), info: null, any: false }; }), T = new Float32Array(N), i;
-    var slab = out[use + 'Slab'] || (out[use + 'Slab'] = []), glass = out[use + 'Glass'] || (out[use + 'Glass'] = []), roof = out[use + 'Roof'] || (out[use + 'Roof'] = []), every = o.every || 1, area = 0;
+    var slab = out[use + 'Slab'] || (out[use + 'Slab'] = []), glass = out[use + 'Glass'] || (out[use + 'Glass'] = []), roof = out[use + 'Roof'] || (out[use + 'Roof'] = []), every = o.every || 1, area = 0; stack.floor = 0;
     function make(k, b) { b.info = fill(k, b.F, b.G) || {}; b.any = false; for (var q = 0; q < N; q++) if (b.F[q] >= 0) { b.any = true; break; } return b; }
     var prev = null, cur = make(0, buf[0]), nxt, spare = [buf[1], buf[2]];
     for (var k = 0; k < n; k++) { nxt = k + 1 < n ? make(k + 1, spare.pop()) : null; var z0 = zOf(k), z1 = zOf(k + 1), st = Math.min(o.slab, (z1 - z0) * 0.64);
-      if (cur.any) {
+      if (cur.any) { var fc = 0; for (i = 0; i < N; i++) if (cur.F[i] >= 0) fc++; stack.floor += fc * gr.g * gr.g;   // (16 Dec 2026) the floor as drawn, for the accounts (CS.account)
         if (k % every === 0) { var kt = Math.min(n, k + every), zt = zOf(kt), sb = st * (kt - k); walls(cur.info.garden ? roof : glass, cur.G, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, z0, zt - sb); walls(slab, cur.F, gr.w, gr.h, gr.x0, gr.y0, gr.g, 0, zt - sb, zt); }
         for (i = 0; i < N; i++) T[i] = nxt && nxt.any ? Math.min(cur.F[i], -nxt.G[i] - 0.1) : cur.F[i];     // the top of the slab, where the glass of the next floor does not stand on it
         area += CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z1, z1, use + 'Slab', null, gr.g);
@@ -43,6 +43,7 @@
           CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z1 + 0.05, z1 + 0.05, use + 'Roof', null, gr.g); }
         if (k > 0 && o.under) { for (i = 0; i < N; i++) T[i] = prev && prev.any ? Math.min(cur.F[i], -prev.F[i] - 0.3) : cur.F[i]; CS._raise(out, T, gr.w, gr.h, gr.x0, gr.y0, z0, z0, use + 'Slab', null, gr.g); } }   // its underside where it reaches past the floor below (a bridge)
       if (prev) spare.push(prev); prev = cur; cur = nxt; }
+    if (REC && CUR) REC.push({ use: CUR.use, cluster: CUR.cluster, parcel: CUR.parcel, kind: CUR.kind, floor: stack.floor });
     return area; }
   function grid(x0, y0, x1, y1, g) { return { x0: x0, y0: y0, g: g, w: Math.ceil((x1 - x0) / g) + 2, h: Math.ceil((y1 - y0) / g) + 2 }; }
 
@@ -99,7 +100,7 @@
       M.bridges.forEach(function (b, bi) { if (b.use !== 'office') return; var A = null, Bt = null; tw.forEach(function (t) { if (Math.hypot(t.x - b.a[0], t.y - b.a[1]) < t.r + 3) A = t; if (Math.hypot(t.x - b.b[0], t.y - b.b[1]) < t.r + 3) Bt = t; });
         if (A && Bt && A !== Bt) links.push({ n: Math.max(1, Math.min(4, Math.round((b.span == null ? 60 : b.span) / 15))), k: 2 + Math.round((b.z - 7.2) / FO), P: bez([A.x, A.y], [Bt.x, Bt.y], hash(bi) > 0.5 ? 0.16 : -0.16, 12), a: A, b: Bt }); });
       var nmax = tw.reduce(function (a, t) { return Math.max(a, t.n); }, 0), W4 = [2.0, 4.4, 4.4, 2.4], f = TOWER[kind], ap = M.params.meet ? M.params.apron : 0;
-      st.officeA += stack(CS, out, 'office', gr, nmax, zOf, function (k, F, Gl) { var soft = k < TER ? 7 : 4.5;
+      CUR = { use: 'office', cluster: c, kind: kind }; st.officeA += stack(CS, out, 'office', gr, nmax, zOf, function (k, F, Gl) { var soft = k < TER ? 7 : 4.5;
         var i0 = 0, i1 = gr.w, j0 = 0, j1 = gr.h; F.fill(-1e3); Gl.fill(-1e3);
         if (k >= TER) { var bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; tw.forEach(function (t) { if (k < t.n) { bx0 = Math.min(bx0, t.x - t.r * 1.6); by0 = Math.min(by0, t.y - t.r * 1.6); bx1 = Math.max(bx1, t.x + t.r * 1.6); by1 = Math.max(by1, t.y + t.r * 1.6); } });
           i0 = Math.max(0, Math.floor((bx0 - gr.x0) / gr.g) - 2); i1 = Math.min(gr.w, Math.ceil((bx1 - gr.x0) / gr.g) + 3); j0 = Math.max(0, Math.floor((by0 - gr.y0) / gr.g) - 2); j1 = Math.min(gr.h, Math.ceil((by1 - gr.y0) / gr.g) + 3); }   // towers joined by a bridge are both inside this box
@@ -123,18 +124,18 @@
     function wave(th, ph, m) { return 1.2 + 0.95 * Math.sin(m * th + ph) + 0.38 * Math.sin(2.3 * m * th - 1.7 * ph); }
     order.forEach(function (pid, pi) { var ts = by[pid], kind = form(CS, M, 'housing', pid, kinds[pi % kinds.length]), u = B.parcels[pid], S = CS._sd(B, u), hmax = ts.reduce(function (a, t) { return Math.max(a, t.h); }, 0);
       if (ts[0].low) { ts.forEach(function (t) { var n = Math.max(4, Math.round(t.h / FH)), c = Math.cos(t.rot), s2 = Math.sin(t.rot), R = t.ra + 6, gr = grid(t.x - R, t.y - R, t.x + R, t.y + R, 1.2 * o.cell);   // (16 Dec 2026) a low slab along a narrow parcel: a rounded box, its top floor set back
-          st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { var q = k >= n - 1 ? 1.2 : 0; for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var X = gr.x0 + i * gr.g, Y = gr.y0 + j * gr.g, x = X - t.x, y = Y - t.y, lx = x * c + y * s2, ly = -x * s2 + y * c,
+          CUR = { use: 'housing', cluster: K.own[pid], parcel: pid, kind: 'R' }; st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { var q = k >= n - 1 ? 1.2 : 0; for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var X = gr.x0 + i * gr.g, Y = gr.y0 + j * gr.g, x = X - t.x, y = Y - t.y, lx = x * c + y * s2, ly = -x * s2 + y * c,
               v = Math.min(rrect(lx, ly, t.ra - q, t.rb - q, 2.5), CS._samp(S, X, Y) - 2); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - 0.8; } }, { slab: 1.9, green: 1.2, balcony: false, every: o.every }); });
         st.housingKinds.R = (st.housingKinds.R || 0) + 1; return; }
       if (kind === 'F') { var ax = axisOf(B, u), c = Math.cos(ax.th), s = Math.sin(ax.th), w = 0, d = 0, ok = false;
         [[84, 32], [66, 28], [52, 24], [42, 21]].some(function (wd) { w = wd[0]; d = wd[1]; ok = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0]].every(function (e) { return CS._samp(S, ax.x + c * e[0] * w / 2 - s * e[1] * d / 2, ax.y + s * e[0] * w / 2 + c * e[1] * d / 2) > 1.5; }); return ok; });
         if (!ok) kind = 'B'; else { var n = Math.max(8, Math.min(16, Math.round(hmax / FH))), hw = w / 2, hd = d / 2, R = Math.hypot(hw, hd) + 6, gr = grid(ax.x - R, ax.y - R, ax.x + R, ax.y + R, 1.25 * o.cell), ph = hash(pid) * 6.283, cuts = [[1, -0.42, 0.062], [-1, 0.4, -0.058]];
-          st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - ax.x, y = gr.y0 + j * gr.g - ax.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, hw, hd, hd * 0.72), th = Math.atan2(ly / hd, lx / hw), nt = 1e3;
+          CUR = { use: 'housing', cluster: K.own[pid], parcel: pid, kind: 'F' }; st.housingA += stack(CS, out, 'housing', gr, n, zOf, function (k, F, Gl) { for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - ax.x, y = gr.y0 + j * gr.g - ax.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, hw, hd, hd * 0.72), th = Math.atan2(ly / hd, lx / hw), nt = 1e3;
               for (var q = 0; q < 2; q++) { var uu = cuts[q][1] + cuts[q][2] * k; if (Math.abs(uu) < 0.5) nt = Math.min(nt, -sup(lx - uu * w, ly - cuts[q][0] * d * 0.42, w * 0.115, d * 0.36, 2.3)); }        // the valley: it moves sideways floor by floor, so it climbs the face on a slant
               F[j * gr.w + i] = Math.min(b + 0.6 + 0.6 * wave(th, ph + k * 0.5, 4), nt); Gl[j * gr.w + i] = Math.min(b - 1.6, nt - 2.2); } }, { slab: 1.9, green: 1.2, balcony: true, every: o.every });
           st.housingKinds.F = (st.housingKinds.F || 0) + 1; return; } }
       ts.forEach(function (t, ti) { var n = Math.max(6, Math.round(t.h / FH)), c = Math.cos(t.rot), s = Math.sin(t.rot), R = 26, gr = grid(t.x - R, t.y - R, t.x + R, t.y + R, 1.2 * o.cell), ph = hash(pid * 7 + ti) * 6.283, sc = Math.max(0.8, Math.min(1.15, t.ra / 11)), gb = hash(pid + ti * 3) * 6.283;
-        st.housingA += stack(CS, out, 'housing', gr, n, zOf, kind === 'A' ? function (k, F, Gl) { var top = k >= n - 3 ? 2 : 0;                                                                              // a point block with two wings; the top three floors stand back
+        CUR = { use: 'housing', cluster: K.own[pid], parcel: pid, kind: kind }; st.housingA += stack(CS, out, 'housing', gr, n, zOf, kind === 'A' ? function (k, F, Gl) { var top = k >= n - 3 ? 2 : 0;                                                                              // a point block with two wings; the top three floors stand back
           for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = (x * c + y * s) / sc, ly = (-x * s + y * c) / sc, v = Math.max(rrect(lx, ly, 11, 6.5, 2), rrect(lx + 5, ly, 4.5, 10, 2), rrect(lx - 5, ly, 4.5, 10, 2)) * sc - top; F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - 0.7; } }
         : function (k, F, Gl) { var top = k >= n - 2, q = top ? 0.8 : 1, gard = k % 4 === 2 && !top && k > 1;                                                                                                  // a slab whose balconies wave; the wave drifts upward; here and there a balcony swells into a garden
           for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g - t.x, y = gr.y0 + j * gr.g - t.y, lx = x * c + y * s, ly = -x * s + y * c, b = rrect(lx, ly, 15 * q * sc, 10 * q * sc, 6.4 * q), th = Math.atan2(ly / 10, lx / 15), dth = Math.atan2(Math.sin(th - gb - k), Math.cos(th - gb - k));
@@ -151,7 +152,7 @@
       pb = pb.map(function (p, i) { if (p[3]) return { x: p[3].x, y: p[3].y, a: p[3].a, b: p[3].b, rot: p[3].rot, n: p[3].n, dx: p[3].dx, dy: p[3].dy, ph: p[3].ph }; var a = Math.max(11, Math.min(46, p[2] * 1.25)), n = Math.max(3, Math.round(nmax * Math.max(0.5, Math.min(1, a / 34)))); return { x: p[0], y: p[1], a: a, b: a * (0.62 + 0.16 * hash(ui * 3 + i)), rot: hash(ui * 11 + i) * PI, n: n, dx: (hash(ui + i * 5) - 0.5) * 12, dy: (hash(ui * 2 + i * 7) - 0.5) * 12, ph: hash(ui * 13 + i) * 6.283 }; });
       var links = []; for (var i = 0; i < pb.length; i++) for (var j = i + 1; j < pb.length; j++) if (Math.hypot(pb[i].x - pb[j].x, pb[i].y - pb[j].y) < 110) links.push({ P: bez([pb[i].x, pb[i].y], [pb[j].x, pb[j].y], hash(ui + i * 3 + j) > 0.5 ? 0.22 : -0.22, 10), k: 1 + Math.floor(hash(ui * 5 + i + j) * Math.max(1, Math.min(pb[i].n, pb[j].n) - 2)) });
       var gr = grid(S.x0, S.y0, S.x0 + S.w * G, S.y0 + S.h * G, 1.6 * o.cell), nn = pb.reduce(function (a, p) { return Math.max(a, p.n); }, 0), lobed = kind === 'I';
-      st.commercialA += stack(CS, out, 'commercial', gr, nn, function (k) { return k * FC; }, function (k, F, Gl) { var soft = k < 2 ? 5 : 3;
+      CUR = { use: 'commercial', cluster: K.own[ui], parcel: ui, kind: kind }; st.commercialA += stack(CS, out, 'commercial', gr, nn, function (k) { return k * FC; }, function (k, F, Gl) { var soft = k < 2 ? 5 : 3;
         for (var j = 0; j < gr.h; j++) for (var i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, v = -1e3, hole = 1e3;
           for (var a = 0; a < pb.length; a++) { var p = pb[a]; if (k >= p.n) continue; var t = p.n > 1 ? k / (p.n - 1) : 0, sc = lobed ? 1 - 0.62 * Math.pow(t, 1.25) : 0.8 + 0.28 * Math.pow(Math.sin(PI * Math.min(1, t * 1.05 + 0.12)), 0.8) - 0.4 * t * t * t;
             var ro = p.rot + 0.22 * t, c = Math.cos(ro), s = Math.sin(ro), ux = x - p.x - p.dx * t, uy = y - p.y - p.dy * t, lx = ux * c + uy * s, ly = -ux * s + uy * c, f = sup(lx, ly, p.a * sc, p.b * sc, 2.3);
@@ -163,8 +164,11 @@
           v = Math.min(v, hole, CS._samp(S, x, y) - 4, gi < 0 ? -1 : bil(B, edges(CS, B).deck, x, y) - 1); F[j * gr.w + i] = v; Gl[j * gr.w + i] = v - (lobed ? 1.0 : 0.8); } }, { slab: 2.7, green: 2.0, every: 1 });
       st.commercialKinds[kind] = (st.commercialKinds[kind] || 0) + 1; }); }
 
-  function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1 }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0 }, layers = {}, k;
-    offices(CS, B, K, M, out, st, o); housing(CS, B, K, M, out, st, o); commerce(CS, B, K, M, out, st, o);
+  // (16 Dec 2026) the floor area of what is drawn, every floor, by settlement (st.gfa, as CS.massing's gfa) and building (st.forms): CS.account takes it
+  var REC = null, CUR = null;
+  function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1 }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0, forms: [] }, layers = {}, k;
+    REC = st.forms; CUR = null; offices(CS, B, K, M, out, st, o); housing(CS, B, K, M, out, st, o); commerce(CS, B, K, M, out, st, o); REC = null; CUR = null;
+    st.gfa = K.cent.map(function () { return { office: 0, housing: 0, commercial: 0 }; }); st.forms.forEach(function (r) { if (st.gfa[r.cluster]) st.gfa[r.cluster][r.use] += r.floor; });
     for (k in out) { layers[k] = new Float32Array(out[k]); st.tris += out[k].length / 9; }
     return { layers: layers, stats: st }; }
   var API = { build: build, KINDS: { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A', 'R'], commercial: ['C', 'I'] }, _sup: sup, _rrect: rrect, _smax: smax, _walls: walls, _stack: stack };

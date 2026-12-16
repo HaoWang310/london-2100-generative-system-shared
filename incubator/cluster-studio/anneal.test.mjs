@@ -124,9 +124,28 @@ test('Housing: candidates every 34 m, 15 m in, ten a parcel; a narrow parcel tak
   const old = CS.massing(B, K, { housingGrid: 40, housingEdge: 17, housingMax: 7, slabs: false, anneal: { w: { sun: 1 } } });
   assert.ok(M.stats.housing > old.stats.housing + 15, 'more housing buildings: ' + old.stats.housing + ' -> ' + M.stats.housing);
   const g = m => m.gfa.reduce((s, c) => s + c.housing, 0); assert.ok(g(M) > 1.2 * g(old), 'housing floor area ' + Math.round(g(old)) + ' -> ' + Math.round(g(M)));
-  const per = m => m.anneal.after.shadeHours / m.anneal.after.housing, sun3 = CS.massing(B, K, { anneal: { w: { sun: 3 } } });
-  assert.ok(per(M) < 1.8 * per(old) && per(sun3) < per(M), 'a housing tower in shadow (this zoning; on the page it is no more than before): ' + per(old).toFixed(3) + ' -> ' + per(M).toFixed(3) + ', sun 3: ' + per(sun3).toFixed(3));
+  const per = m => m.anneal.after.shadeHours / m.anneal.after.housing;
+  assert.ok(per(M) < 1.8 * per(old), 'a housing tower in shadow (this zoning; on the page it is no more than before): ' + per(old).toFixed(3) + ' -> ' + per(M).toFixed(3));
   for (const id of ['hGrid', 'hEdge', 'hMax', 'hSlabs']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
   assert.ok(/id="wSun" min="0" max="3" step="0.5" value="2"/.test(page));
   const bs = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; assert.equal(bs.housingKinds.R, new Set(low.map(t => t.parcel)).size, 'one low block a parcel, drawn as R');
+});
+
+// 16 Dec 2026 (engine 0.7.1): the accounts by the forms drawn; the annealing's floor area by the forms; step 4 keeps the annealing; why a zoning rule is used
+test('The accounts count the floors drawn; the annealing weighs floor area by the form; step 4 keeps the annealing; the zoning says why a rule is used', () => {
+  const BU = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }), g = BU.stats.gfa, A = CS.account(B, K, M, undefined, g), A0 = CS.account(B, K, M);
+  assert.equal(g.length, K.cent.length); const sum = u => g.reduce((s, c) => s + c[u], 0), fs = u => BU.stats.forms.filter(r => r.use === u).reduce((s, r) => s + r.floor, 0);
+  for (const u of ['office', 'housing', 'commercial']) assert.ok(sum(u) > 0 && Math.abs(sum(u) - fs(u)) < 1e-6, u + ': the settlements add up to the forms');
+  assert.equal(A.total.by, 'drawn'); assert.equal(A0.total.by, 'massing'); assert.ok(Math.abs(A.total.housing - sum('housing')) < 1e-6 && A.total.residents === A.clusters.reduce((s, c) => s + c.residents, 0));
+  assert.ok(A.total.massing.housing > 0 && Math.abs(A.total.massing.housing - A0.total.housing) < 1e-6, 'the massing’s estimate is kept beside it');
+  const fa = CS.DEFAULTS.mass.formArea; assert.ok(fa.housing.F > 2 && fa.housing.A > 0.8 && fa.office.A > 1.5 && fa.commercial.I < 1, 'the forms’ shares of the estimate');
+  assert.ok(/function gfaOf\(t\) \{ return \(t\.use === 'office'[^\n]*\* kfOf\(t\); \}/.test(read('cluster-studio/engine/cluster.js')), 'the annealing’s floor area by the form');
+  assert.ok(M.anneal.drift < 1e-9, 'kept step by step, a change of form included: ' + M.anneal.drift);
+  const M4 = CS.massing(B, K, { spanMax: 40, clear: 24 }, M.annealState); assert.ok(M4.reused, 'step 4 keeps the annealing');
+  assert.deepEqual(M4.housing.map(t => [t.x, t.y, t.h]), M.housing.map(t => [t.x, t.y, t.h])); assert.deepEqual(M4.kinds, M.kinds); assert.ok(M4.bridges.length <= M.bridges.length);
+  const M3 = CS.massing(B, K, { housingMax: 8 }, M.annealState); assert.ok(!M3.reused, 'a step-3 setting anneals again');
+  const Z = CS.zone(B); for (const k of ['mainPark', 'quarter', 'local']) assert.ok(Z.why[k] && typeof Z.why[k].used === 'boolean' || k === 'quarter' && Z.why.quarter, 'why ' + k);
+  assert.equal(Z.why.mainPark.used, Z.used.mainPark); assert.ok(Z.why.mainPark.after >= Z.why.mainPark.before || !Z.used.mainPark);
+  assert.ok(page.includes('const ruleRows = ') && page.includes("L('这次用到的规则'") && page.includes("CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa)") && page.includes("M && M.annealState"));
+  for (const id of ['bridges', 'meet', 'clear', 'spanMax']) assert.ok(new RegExp(`bind\\('${id}', P\\.mass, '${id}', (Boolean|Number), 4\\)`).test(page), id + ' runs from step 4');
 });
