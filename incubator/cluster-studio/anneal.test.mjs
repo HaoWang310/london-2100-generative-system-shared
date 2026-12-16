@@ -73,7 +73,7 @@ test('sun and wind in the annealing: slabs turn, more weight on one gives more o
   assert.ok(sun3.facing / sun3.slabs >= a.after.facing / a.after.slabs - 0.05 && sun3.facing / sun3.slabs > off.facing / off.slabs, 'more weight on the sun: more slabs face south');
   assert.ok(wind3.funnels <= a.after.funnels + 1 && wind3.funnels < off.funnels, 'more weight on the wind: fewer gaps open to it');
   assert.equal(CS.DEFAULTS.mass.anneal.bearing, 225); assert.equal(CS.DEFAULTS.mass.anneal.w.wind, 1);
-  const src = read('cluster-studio/engine/cluster.js'); assert.match(src, /B\.towers \|\| \[\]\)\.filter/, 'the planting towers are among what casts a shadow');
+  const src = read('cluster-studio/engine/cluster.js'); assert.match(src, /PT = T\.map\(function \(t\) \{ return t\.use !== 'housing' \? \[\] : PTW\.filter/, 'the planting towers are among what casts a shadow (15 Dec 2026, late: as Structure Studio has them, B.ptowers)');
 });
 
 test('no sky bridge spans more than spanMax between the towers\' faces; a longer limit joins more; a bridge\'s depth follows its span', () => {
@@ -96,4 +96,20 @@ test('every building takes part: offices turn and may go, shops\' masses move, t
   const src = read('cluster-studio/engine/build.js'); assert.match(src, /if \(M\.shops\) pb = M\.shops\.filter/); assert.match(src, /rot: M\.anneal \? t\.rot : hash/);
   const st = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }).stats; assert.ok(st.commercialA > 0.85 * CSBuild.build(CS, B, K, RULE, { cell: 3, every: 4 }).stats.commercialA, 'the shops drawn keep most of their floors');
   assert.match(read('cluster-studio/engine/cluster.js'), /PF = T\.map/, 'the planting towers count in the gaps and the wind');
+});
+
+// 15 Dec 2026, late (engine 0.6.2): the logic check of step 3
+test('Step 3 after its logic check: one office height, real planting towers, shadows as long as they are, the wind’s angle, ranks, six floors, shops kept in', () => {
+  const s = read('cluster-studio/engine/cluster.js'), b = read('cluster-studio/engine/build.js');
+  assert.ok(/base: 0, ref: t, rot: t\.rot \|\| 0, el: 0\.18/.test(s) && /var top = t\.h;/.test(b), 'an office’s h is its top above the ground, in the annealing and the drawing');
+  assert.ok(/var FO = 4\.32, FH = 3\.6, FC = 4\.6/.test(b) && CS.DEFAULTS.mass.floorOffice === 4.32 && CS.DEFAULTS.mass.floorShop === 4.6, 'one storey height each');
+  assert.ok(B.ptowers.length === 2 && B.ptowers.every((p, i) => Math.abs(p.top - F.towers[i][3]) < 1e-6 && Math.abs(p.r - F.towers[i][2] * (F.towers[i][5] || 1)) < 1e-6 && p.top > 170), 'the planting towers as Structure Studio has them: ' + JSON.stringify(B.ptowers.map(p => [Math.round(p.r * 10) / 10, p.top])));
+  assert.ok(/Math\.atan2\(WY, WX\)/.test(s) && !/Math\.atan2\(WX, WY\)/.test(s), 'the wind’s direction as an angle from east');
+  assert.ok(/FMIN = \{ office: 8, housing: 6, commercial: 1 \}/.test(s), 'housing six floors at least');
+  const M = CS.massing(B, K), a = M.anneal.after, b0 = M.anneal.before;
+  assert.ok(M.housing.every(t => t.h >= 6 * 3.6 - 1e-6), 'no housing tower under six floors');
+  assert.ok(a.shopsOutSum < 0.7 * b0.shopsOutSum, 'less of the shops cut by their parcels: ' + (b0.shopsOutSum / M.stats.shops).toFixed(3) + ' -> ' + (a.shopsOutSum / M.stats.shops).toFixed(3));
+  assert.ok(M.stats.shops === M.shops.length && M.stats.hShopTop === Math.max(...M.shops.map(t => t.n)) * 4.6, 'the panel’s shops are the masses drawn');
+  const by = {}; M.office.forEach(t => (by[t.parcel] = by[t.parcel] || []).push(t.rank)); assert.ok(Object.values(by).every(r => r.slice().sort((x, y) => y - x).every((v, i) => Math.abs(v - [1, 0.74, 0.58][i]) < 1e-9)), 'an office parcel’s towers rank 1, 0.74, 0.58 among those standing');
+  assert.ok(M.anneal.drift < 1e-9, 'the energy kept step by step is the energy read again: ' + M.anneal.drift);
 });

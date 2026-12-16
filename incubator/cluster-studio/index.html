@@ -217,10 +217,10 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=30"></script>
+<script src="engine/cluster.js?v=32"></script>
 <script src="engine/climate.js?v=1"></script>
-<script src="engine/site.js?v=11"></script>
-<script src="engine/build.js?v=7"></script>
+<script src="engine/site.js?v=12"></script>
+<script src="engine/build.js?v=8"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -420,7 +420,7 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
     [L('连续生产性景观', 'Productive landscape'), `${K.park.links} ${L('条', 'links')} · ${ha(s.area.agripark)}`], [L('建成地块 400 m 内有公园', 'Built land within 400 m of a park'), pct(K.park.cover)],
     [L('住宅 400 m 内没有商店 · 没有公园', 'Housing with no shops · no park within 400 m'), `${pct(K.park.unmet.shops)} · ${pct(K.park.unmet.parks)}${K.park.unmet.shops || K.park.unmet.parks ? '<em>' + L('占比已偏到 0.8 个点，再补就超了', 'the shares are 0.8 points out; more would pass that') + '</em>' : ''}`], [L('农业（含生产性景观）', 'Farmland (with the landscape)'), pct(s.farm + s.agripark)]]));
   { const an = M.anneal, b = an && an.before, a = an && an.after, ch = (x, y) => x === y ? `${x}` : `${x} → ${y}`, dp = (x, y) => { const v = x ? (y / x - 1) * 100 : 0; return (v >= 0 ? '+' : '−') + fmt(Math.abs(v), 1) + '%'; };
-    const rows = [[L('办公塔', 'Office towers'), `${an ? ch(b.office, a.office) : st.office} · ${L('最高', 'up to')} ${fmt(st.hOffice)} m`], [L('住宅塔', 'Housing towers'), `${an ? ch(b.housing, a.housing) : st.housing} · ${fmt(st.hHousingMin)}–${fmt(st.hHousing)} m`], [L('商业体量', 'Commercial masses'), `${st.commercial} · ${L('最高', 'up to')} ${fmt(st.hShop)} m`]];
+    const rows = [[L('办公塔', 'Office towers'), `${an ? ch(b.office, a.office) : st.office} · ${L('最高', 'up to')} ${fmt(st.hOffice)} m`], [L('住宅塔', 'Housing towers'), `${an ? ch(b.housing, a.housing) : st.housing} · ${fmt(st.hHousingMin)}–${fmt(st.hHousing)} m`], [L('商业体量', 'Commercial masses'), `${st.shops != null ? st.shops : st.commercial} · ${L('最高', 'up to')} ${fmt(st.shops != null ? st.hShopTop : st.hShop)} m`]];
     if (an) { const as = Object.keys(M.drawnAs || {}).map(k => k.slice(-1) === M.drawnAs[k] ? '' : `${L(LIB_USE.find(u => k.indexOf(u[0]) === 0)[1], LIB_USE.find(u => k.indexOf(u[0]) === 0)[2])} ${k.slice(-1)}→${M.drawnAs[k]}`).filter(Boolean);
       rows.push([L('住宅塔平均被挡（9–15 点）', 'A housing tower in shadow (9 to 15)'), `${fmt(b.shadeHours / b.housing, 2)} → ${fmt(a.shadeHours / a.housing, 2)} h`], [L('板楼朝南 ±20° 以内', 'Slabs within 20° of facing south'), `${b.facing}/${b.slabs} → ${a.facing}/${a.slabs}`], [L('板楼横着迎风', 'Slabs broadside to the wind'), ch(b.broadside, a.broadside)], [L('有角的办公塔用角对着风', 'Offices meeting the wind with a corner'), `${b.cornerOn}/${b.square} → ${a.cornerOn}/${a.square}`], [L('商业体量朝南 ±20° 以内', 'Shops within 20° of facing south'), `${b.shopsSouth}/${b.shopsLong} → ${a.shopsSouth}/${a.shopsLong}`], [L('正对风向的窄缝', 'Gaps open to the wind'), ch(b.funnels, a.funnels)], [L('间距不够的塔', 'Towers too close'), L(`${ch(b.close, a.close)} 对 · 共缺 ${ch(fmt(b.lack), fmt(a.lack))} m`, `${ch(b.close, a.close)} pairs · ${ch(fmt(b.lack), fmt(a.lack))} m short`)], [L('相邻用同一种', 'Neighbours of one kind'), L(`${ch(b.same, a.same)} 对`, `${ch(b.same, a.same)} pairs`)],
         [L('用到的建筑', 'Kinds in use'), L(`${a.kindsUsed} 种`, `${a.kindsUsed}`)], [L('建筑面积（和规则相比）', 'Floor area (against the rule’s)'), `${L('办公', 'office')} ${dp(b.gfaOffice, a.gfaOffice)} · ${L('住宅', 'housing')} ${dp(b.gfaHousing, a.gfaHousing)}`]);

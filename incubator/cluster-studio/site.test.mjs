@@ -59,8 +59,9 @@ test('Station P2: a trunk road runs in the gap between the pieces of the site, d
   assert.ok(T.length >= 2 && T.length <= 6 && total > 1600 && total < 2600, 'the two gaps of this site, about 0.9 km and 1.0 km: ' + T.map(r => Math.round(len(r))));
   assert.ok(T.every(r => r.grade === 'trunk' && r.width >= 12 && r.width <= 40 && len(r) >= 80), 'as wide as the gap: ' + T.map(r => Math.round(r.width)));
   const pip = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
-  let inSite = 0, wet = 0, n = 0; T.forEach(r => r.pts.slice(1, -1).forEach(p => { n++; if (snap.pieces.some(pc => pip(p, pc.outer))) inSite++; if (snap.water.some(w => pip(p, typeof w[0][0] === 'number' ? w : w[0]))) wet++; }));
-  assert.ok(inSite <= n * 0.02 && wet === 0, 'between the pieces, not on them, and not in the water: ' + inSite + ' / ' + n + ', wet ' + wet);
+  const BR = CSSite.trunk(snap).bridged, onBridge = p => BR.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 30);   // (15 Dec 2026, night) over a stream it runs on, as a bridge
+  let inSite = 0, wet = 0, n = 0; T.forEach(r => r.pts.slice(1, -1).forEach(p => { n++; if (snap.pieces.some(pc => pip(p, pc.outer))) inSite++; if (snap.water.some(w => pip(p, typeof w[0][0] === 'number' ? w : w[0])) && !onBridge(p)) wet++; }));
+  assert.ok(inSite <= n * 0.02 && wet === 0, 'between the pieces, not on them, and in the water only on a bridge: ' + inSite + ' / ' + n + ', wet ' + wet);
   assert.ok(st.trunkJoins >= 0, 'one that stops short runs on to it');
   assert.equal(snap.roads.some(r => r.grade === 'trunk'), false, 'the snapshot is not changed');
   const none = CSSite.build(SS, CS, Object.assign({}, snap, { pieces: [snap.pieces[0]] }), F, P, { cell: 3, sub: 1 }).stats; assert.equal(none.trunk.length, 0, 'one piece: no gap, no trunk road');
@@ -166,7 +167,8 @@ test('A street that joins the trunk road: a mouth, square to the carriageway, th
   const TE = st2.trunkEdge || []; assert.ok(TE.length >= 1 && TE.length <= st2.trunk.length, 'trunk runs with a footway: ' + TE.length); assert.ok(st2.trunkFootway > 2000, 'footway along the trunk: ' + Math.round(st2.trunkFootway) + ' m');
   assert.ok(TE.every(t => { const run = st2.trunk.find(r => r.pts === t.pts); return run && st2.mouthAt.some(m => m.trunk === run.id); }), 'only the runs that streets join');
   let onBand = 0; for (let c = 0; c < B2.edge.length; c++) if (B2.band[c]) onBand++; assert.ok(onBand > 500, 'the footway’s band beside the trunk: ' + onBand + ' cells');
-  assert.equal(CS.base(CSSite.cutTrunk(snap), F).band.reduce((a, v) => a + v, 0), 0, 'no band without a trunk footway (the loop sites)');
+  { const B0 = CS.base(CSSite.cutTrunk(snap), F); let far = 0, inSite = 0; for (let c = 0; c < B0.band.length; c++) if (B0.band[c]) { if (B0.edge[c] > CS.DEFAULTS.street.footway + 2) far++; if (B0.site[c]) inSite++; }
+    assert.ok(far === 0 && inSite === 0, 'without a trunk footway the band is only a street’s own footway beyond the pieces (15 Dec 2026, late: a dead end at the edge): ' + far + ' far, ' + inSite + ' in the site'); }
   const g = CS.ground(B2, B2.parcels.map(() => 'housing')); assert.ok(g.g_footway && g.g_footway.length > 0, 'CS.base draws the footways, the trunk’s with them');
   assert.ok(!st2.zebraAt.some(z => z.w > 15), 'still no crossing on the trunk');
 });
@@ -192,4 +194,31 @@ test('The planting factory is inside the structure: its trays only between two l
   const LV = SS.deck.LV, T = R2.layers.tray; assert.ok(T.length > 1000, 'trays drawn');
   let low = 0; for (let i = 2; i < T.length; i += 3) if (T[i] < LV[1] - 0.05) low++; assert.equal(low, 0, 'tray vertices below the first level: ' + low);
   assert.ok(st2.trayHeld > 1000 && st2.trayFree > 0 && st2.trayFree < 0.03 * st2.trayHeld, 'tray stations held by a lower level ' + st2.trayHeld + ', left out ' + st2.trayFree);
+});
+
+// 15 Dec 2026, night (engine 0.6.1): the trunk road runs on over a short stream or a short widening of the gap; two runs that meet are one road
+test('The trunk road does not break at a stream or a short widening of the gap, and has no hook where two runs meet', () => {
+  const T = CSSite.trunk(snap), len = r => r.pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]) : 0, 0);
+  assert.equal(T.length, 2, 'Station P2: two runs (four before: broken at the stream and at the gap by the shops) ' + T.map(r => Math.round(len(r))));
+  assert.ok(T.reduce((a, r) => a + len(r), 0) > 2050, 'total length');
+  assert.ok(T.bridged.length >= 10, 'over the stream on a bridge: ' + T.bridged.length + ' samples');
+  for (const r of T) { const p = r.pts; let mx = 0; for (let i = 2; i < p.length - 2; i++) { const a = [p[i][0] - p[i - 2][0], p[i][1] - p[i - 2][1]], b = [p[i + 2][0] - p[i][0], p[i + 2][1] - p[i][1]];
+      mx = Math.max(mx, Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b)))) * 180 / Math.PI); }
+    assert.ok(mx < 45, r.id + ': no hook or kink (the most it turns over 8 m: ' + mx.toFixed(1) + '°; 101° before)'); }
+  const s = read('cluster-studio/engine/site.js'); assert.ok(/TRUNK_BRIDGE = 120, TRUNK_WIDEN = 70, TRUNK_JOIN = 70, TRUNK_TRIM = 25/.test(s));
+});
+
+// 15 Dec 2026, late: the footway beside a carriageway runs on over the water (a bridge's), and along a street beyond the pieces of the site
+test('The trunk road has its footway on both sides all along, over the streams too; a street that runs out of its piece to the trunk road has its footway on that side', () => {
+  const Z = CS.zone(B2), GZ = CS.ground(B2, Z.z), T = GZ.g_footway, BK = 8, H = new Map();
+  for (let i = 0; i < T.length; i += 9) { const xs = [T[i], T[i + 3], T[i + 6]], ys = [T[i + 1], T[i + 4], T[i + 7]]; for (let a = Math.floor(Math.min(...xs) / BK); a <= Math.floor(Math.max(...xs) / BK); a++) for (let b = Math.floor(Math.min(...ys) / BK); b <= Math.floor(Math.max(...ys) / BK); b++) { const k = a * 100000 + b; if (!H.has(k)) H.set(k, []); H.get(k).push(i); } }
+  const inT = (i, x, y) => { const s = (ax, ay, bx, by) => (bx - ax) * (y - ay) - (by - ay) * (x - ax), a = s(T[i], T[i + 1], T[i + 3], T[i + 4]), b = s(T[i + 3], T[i + 4], T[i + 6], T[i + 7]), c = s(T[i + 6], T[i + 7], T[i], T[i + 1]); return (a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0); };
+  const cov = (x, y) => (H.get(Math.floor(x / BK) * 100000 + Math.floor(y / BK)) || []).some(i => inT(i, x, y));
+  const ce = st2.trunkEdge[0].width / 2, MO = st2.mouthAt; let n = 0, miss = 0, wet = 0;
+  for (const r of st2.trunk) { const p = r.pts; for (const sg of [1, -1]) { let s = 0; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    for (let t = 0; t < l; t += 1) { const sa = s + t; if (MO.some(m => m.trunk === r.id && sa >= m.s0 - 2 && sa <= m.s1 + 2)) continue; const x = a[0] + dx * t / l + nx * sg * (ce + 0.75), y = a[1] + dy * t / l + ny * sg * (ce + 0.75); n++;
+      const c = Math.floor((y - B2.oy) / 2) * B2.W + Math.floor((x - B2.ox) / 2); if (B2.water[c] || B2.waterSD[c] > 0) wet++; if (!cov(x, y)) miss++; } s += l; } } }
+  assert.ok(n > 3000 && wet > 150 && miss === 0, 'the trunk road’s footway, both sides, outside the mouths: ' + miss + ' m missing of ' + n + ' (' + wet + ' m over the water; 200 m missing before)');
+  assert.ok(cov(1570.2, 1170) && cov(1567.8, 1165), 'the street running to the trunk road beside the stream has its footway on the side of the gap');
+  const cl = read('cluster-studio/engine/cluster.js'); assert.ok(/\(!B\.water\[c2\] \|\| e2 < FW \+ G\)/.test(cl) && /0\.04, 0\.04, 'water'/.test(cl), 'over the water beside a carriageway; the water under the footway');
 });

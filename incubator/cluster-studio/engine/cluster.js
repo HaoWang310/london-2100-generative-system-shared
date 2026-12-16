@@ -160,6 +160,7 @@
       if (n * G * G <= 600) return; var id = rooms.length; rooms.push({ cell: ci, a: n * G * G, tower: false }); for (i = 0; i < N; i++) if (tmp[i] && site[i] && room[i] < 0) room[i] = id; });
     var deck = new Uint8Array(N); for (i = 0; i < N; i++) deck[i] = site[i] && room[i] < 0 ? 1 : 0;
     var towers = (F.towers || []).map(function (t) { return [t[0], t[1]]; });
+    var ptowers = (F.towers || []).map(function (t) { return { x: t[0], y: t[1], r: (t[2] || 24) * (t[5] || 1), top: t[3] || 178.5 }; });   // (15 Dec 2026, late) the planting towers as Structure Studio has them: radius × scale, top (24 × 1.03 m, 178.5 m); the annealing took 24 m and 170 m
     towers.forEach(function (t) { var c = g(t), r = 42 / G; for (var y = Math.max(0, Math.floor(c[1] - r)); y <= Math.min(H - 1, c[1] + r); y++) for (var x = Math.max(0, Math.floor(c[0] - r)); x <= Math.min(W - 1, c[0] + r); x++) { var id = room[y * W + x]; if (id >= 0 && Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) <= r) rooms[id].tower = true; } });
     var dWater = edt(water, W, H), dDeck = edt(deck, W, H), dRoad = edt(road, W, H), dMain = edt(mainL, W, H), dThru = edt(thruL, W, H);
     function dTower(x, y) { var d = Infinity; for (var t = 0; t < towers.length; t++) d = Math.min(d, Math.hypot(x - towers[t][0], y - towers[t][1])); return d; }
@@ -212,7 +213,7 @@
         var xa = Math.max(0, Math.floor((Math.min(a[0], b[0]) - m - ox) / G)), xb = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + m - ox) / G)), ya = Math.max(0, Math.floor((Math.min(a[1], b[1]) - m - oy) / G)), yb = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + m - oy) / G));
         for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) { var px = ox + (x + 0.5) * G, py = oy + (y + 0.5) * G, tr = ((px - a[0]) * dx + (py - a[1]) * dy) / L2, t = Math.max(0, Math.min(1, tr)), d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py) - h, c = y * W + x;
           if (behind(px, py)) continue;
-          if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } if (isT && d < DEF.street.footway + G) band[c] = 1; } }
+          if (d < REACH && d < tmpE[c]) { if (tmpE[c] === 1e9) seen.push(c); tmpE[c] = d; } if (d < DEF.street.footway + G && (isT || !site[c])) band[c] = 1; } }   // (15 Dec 2026, late) a street's footway beyond the pieces too: in the gap where it runs to the trunk road, along the site's edge, round a round end (a flat end has none behind it)
       seen.forEach(function (c) { var e0 = edge[c], e1 = tmpE[c], hh = Math.max(KR - Math.abs(e0 - e1), 0) / KR; edge[c] = Math.min(e0, e1) - hh * hh * KR / 4; tmpE[c] = 1e9; }); seen.length = 0; });
     // (15 Dec 2026) the junctions' larger corners (engine/site.js lays them, snap.cornerPolys): carriageway too, so the footway and the parcels go round them
     (snap.cornerPolys || []).forEach(function (Rg) { if (!Rg || Rg.length < 3) return; var b = [Infinity, Infinity, -Infinity, -Infinity]; Rg.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
@@ -222,7 +223,8 @@
           var dx = c2[0] - a[0], dy = c2[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)); dm = Math.min(dm, Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py)); }
         var dd = din ? -dm : dm, cc = y * W + x; if (dd < REACH && dd < edge[cc]) edge[cc] = dd; } });
     var rings = rooms.map(function (r) { return ring(F.cellPolys[r.cell].poly); });   // (14 Dec 2026) each room's own outline, for drawing its parcels' edges exactly
-    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, road: road, deck: deck, room: room, rooms: rooms, rings: rings, label: label, parcels: parcels, near: near, towers: towers, nodes: nodes,
+    var wIx = waterIndex(snap, ox, oy, W, H, water), wSD = wIx.field();   // (15 Dec 2026) the water's edge read exactly (waterIndex, below)
+    return { G: G, ox: ox, oy: oy, W: W, H: H, site: site, water: water, waterIx: wIx, waterSD: wSD, road: road, deck: deck, room: room, rooms: rooms, rings: rings, label: label, parcels: parcels, near: near, towers: towers, ptowers: ptowers, nodes: nodes,
       dWater: dWater, dDeck: dDeck, dRoad: dRoad, siteA: siteA, edge: edge, band: band, attractors: (snap.attractors || []).filter(function (a) { return isFinite(a.x) && isFinite(a.y); }), landA: parcels.reduce(function (s, u) { return s + u.a; }, 0), sd: [] }; }
 
   // signed distance of a parcel in its own window (positive inside), smoothed; pad cells of margin
@@ -248,9 +250,41 @@
     var ins = false, row = Math.floor((y - R.bb[1]) / R.BS), L2 = row >= 0 && row < R.rows.length ? R.rows[row] : [];   // inside: the crossings of a ray to +x, from the edges in this row of the outline
     for (q = 0; q < L2.length; q++) { s = L2[q]; a = P[2 * s + 1]; b = P[2 * ((s + 1) % n) + 1]; if ((a > y) !== (b > y) && x < P[2 * s] + (y - a) * (P[2 * ((s + 1) % n)] - P[2 * s]) / (b - a)) ins = !ins; }
     d = Math.sqrt(d); return ins ? d : -d; }
+  // (15 Dec 2026) the water read exactly. The grid above says which cells are water (for the parcels and every count), but a stream 3-6 m wide on a
+  //   2 m grid has an edge of 2 m steps, and so had the parcels beside it. Here the edge is the water's own outline: at(x, y) is the signed distance to
+  //   it (positive in the water), from the outline's segments within 8 m (a hash of 8 m buckets) and a crossing count for inside; beyond 8 m of any
+  //   outline the grid says which side, as ±8. A stream narrower than WATER_MIN (2 m, by its mean width: twice its area over its perimeter) is widened
+  //   to it, so that it is drawn as one line, not a row of beads. field(): at() at every cell's centre (B.waterSD), for the parcels' edges.
+  var WATER_MIN = 2, WATER_BK = 8, WATER_CAP = 8;
+  function inRing(R, x, y) { var P = R.p, n = R.n, ins = false, row = Math.floor((y - R.bb[1]) / R.BS), L2 = row >= 0 && row < R.rows.length ? R.rows[row] : [], q, s, a, b;
+    for (q = 0; q < L2.length; q++) { s = L2[q]; a = P[2 * s + 1]; b = P[2 * ((s + 1) % n) + 1]; if ((a > y) !== (b > y) && x < P[2 * s] + (y - a) * (P[2 * ((s + 1) % n)] - P[2 * s]) / (b - a)) ins = !ins; } return ins; }
+  function waterIndex(snap, ox, oy, W, H, water) { var BK = WATER_BK, CAP = WATER_CAP, BW = Math.ceil(W * G / BK) + 1, BH = Math.ceil(H * G / BK) + 1, bins = new Array(BW * BH), polys = [];
+    // (16 Dec 2026) the outlines' corners are rounded first (Chaikin, twice: each corner cut a quarter of its sides, at most 3 m): a loop site's water comes in long
+    //   straight pieces with sharp corners. At most 3 m, so the parcels (drawn up to 3 m past their cells) still reach it; the grid (which cells are water) is not changed
+    function chaikin(r) { var o = r; for (var it = 0; it < 2; it++) { var q = []; for (var i = 0; i < o.length; i++) { var a = o[i], b = o[(i + 1) % o.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(0.25, 3 / L); q.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], [b[0] - t * (b[0] - a[0]), b[1] - t * (b[1] - a[1])]); } o = q; } return o; }
+    (snap.water || []).forEach(function (w) { var rr = (typeof w[0][0] === 'number' ? [w] : w).filter(function (r) { return r && r.length > 2; }).map(chaikin); if (!rr.length) return; var A = 0, L = 0;
+      var R = rr.map(function (r, ri) { var a = 0; for (var i = 0; i < r.length; i++) { var p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; L += Math.hypot(q[0] - p[0], q[1] - p[1]); } A += (ri ? -1 : 1) * Math.abs(a) / 2; return ring(r); });
+      polys.push({ R: R, delta: L > 0 ? Math.max(0, (WATER_MIN - 2 * Math.max(A, 0) / L) / 2) : 0 }); });   // the outer ring and its holes: inside is an odd count over them
+    polys.forEach(function (po, pi) { po.R.forEach(function (R, ri) { var P = R.p; for (var s = 0; s < R.n; s++) { var t = (s + 1) % R.n, xa = Math.min(P[2 * s], P[2 * t]), xb = Math.max(P[2 * s], P[2 * t]), ya = Math.min(P[2 * s + 1], P[2 * t + 1]), yb = Math.max(P[2 * s + 1], P[2 * t + 1]);
+      var i0 = Math.max(0, Math.floor((xa - ox) / BK)), i1 = Math.min(BW - 1, Math.floor((xb - ox) / BK)), j0 = Math.max(0, Math.floor((ya - oy) / BK)), j1 = Math.min(BH - 1, Math.floor((yb - oy) / BK));
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) { var b = j * BW + i; (bins[b] || (bins[b] = [])).push(pi, ri, s); } } }); });
+    var dIn = null; function deep(c) { if (!dIn) { var o = new Uint8Array(W * H); for (var k = 0; k < W * H; k++) o[k] = water[k] ? 0 : 1; dIn = edt(o, W, H); } return water[c] && dIn[c] > 6; }
+    var dm = new Float64Array(polys.length).fill(Infinity), seen = [];
+    function at(x, y) { var bi = Math.floor((x - ox) / BK), bj = Math.floor((y - oy) / BK), ci = Math.min(W - 1, Math.max(0, Math.floor((x - ox) / G))), cj = Math.min(H - 1, Math.max(0, Math.floor((y - oy) / G))), c = cj * W + ci, n = 0, q, best;
+      for (var j = Math.max(0, bj - 1); j <= Math.min(BH - 1, bj + 1); j++) for (var i = Math.max(0, bi - 1); i <= Math.min(BW - 1, bi + 1); i++) { var L2 = bins[j * BW + i]; if (!L2) continue;
+        for (q = 0; q < L2.length; q += 3) { var pi = L2[q], R = polys[pi].R[L2[q + 1]], P = R.p, s = L2[q + 2], t = (s + 1) % R.n, ax = P[2 * s], ay = P[2 * s + 1], dx = P[2 * t] - ax, dy = P[2 * t + 1] - ay, l2 = dx * dx + dy * dy || 1e-12, u = ((x - ax) * dx + (y - ay) * dy) / l2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+          var ex = ax + u * dx - x, ey = ay + u * dy - y, e2 = ex * ex + ey * ey; if (dm[pi] === Infinity) seen[n++] = pi; if (e2 < dm[pi]) dm[pi] = e2; } }
+      best = n ? (water[c] && deep(c) ? CAP : -CAP) : (water[c] ? CAP : -CAP);
+      for (q = 0; q < n; q++) { var p2 = seen[q], po = polys[p2], d = Math.min(CAP, Math.sqrt(dm[p2])), ins = false; dm[p2] = Infinity; for (var r = 0; r < po.R.length; r++) if (inRing(po.R[r], x, y)) ins = !ins; var v = (ins ? d : -d) + po.delta; if (v > best) best = v; }
+      return best; }
+    function near(c) { var x = ox + (c % W + 0.5) * G, y = oy + (((c / W) | 0) + 0.5) * G, bi = Math.floor((x - ox) / BK), bj = Math.floor((y - oy) / BK); for (var j = Math.max(0, bj - 1); j <= Math.min(BH - 1, bj + 1); j++) for (var i = Math.max(0, bi - 1); i <= Math.min(BW - 1, bi + 1); i++) if (bins[j * BW + i]) return true; return false; }
+    function field() { var f = new Float32Array(W * H); for (var c = 0; c < W * H; c++) f[c] = near(c) ? at(ox + (c % W + 0.5) * G, oy + (((c / W) | 0) + 0.5) * G) : (water[c] ? CAP : -CAP); return f; }
+    return { at: at, field: field, polys: polys.length }; }
   function exact(B, f, w, h, i0, j0, ids) { if (!B.rings) return f; var FW = DEF.street.footway, KC = DEF.street.lot, N = w * h, o = new Uint8Array(N), no = new Uint8Array(N), all = 1, k, c, r, q;
-    for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; o[k] = B.site[c] && !B.water[c] ? 1 : 0; no[k] = 1 - o[k]; if (!o[k]) all = 0; }
-    var fo = null; if (!all) { var din = edt(no, w, h), dout = edt(o, w, h); fo = new Float32Array(N); for (k = 0; k < N; k++) fo[k] = o[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(fo, w, h, 2); }
+    var WS = B.waterSD, wet = 0; for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; o[k] = B.site[c] && (WS || !B.water[c]) ? 1 : 0; no[k] = 1 - o[k]; if (!o[k]) all = 0; if (WS && WS[c] > -WATER_CAP + 0.5) wet = 1; }
+    var fo = null; if (!all || wet) { var din = edt(no, w, h), dout = edt(o, w, h); fo = new Float32Array(N); for (k = 0; k < N; k++) fo[k] = o[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(fo, w, h, 2);
+      // (15 Dec 2026) the water's edge exactly (B.waterSD), not the grid's: the parcel runs 0.6 m under the water, which is drawn over it, so no ground shows between
+      if (WS) for (k = 0; k < N; k++) { c = (j0 + ((k / w) | 0)) * B.W + i0 + k % w; if (WS[c] > -WATER_CAP + 0.5) fo[k] = Math.min(fo[k], 0.6 - WS[c]); } }
     var x0 = B.ox + (i0 + 0.5) * G, y0 = B.oy + (j0 + 0.5) * G, X1 = x0 + w * G, Y1 = y0 + h * G, M = 8;
     var R = ids.map(function (id) { return B.rings[id]; }).filter(function (R) { return R && R.bb[0] < X1 + M && R.bb[2] > x0 - M && R.bb[1] < Y1 + M && R.bb[3] > y0 - M; });
     var segs = R.map(function (R) { var out = [], P = R.p; for (var s = 0; s < R.n; s++) { var t = (s + 1) % R.n; if (Math.max(P[2 * s], P[2 * t]) < x0 - M || Math.min(P[2 * s], P[2 * t]) > X1 + M || Math.max(P[2 * s + 1], P[2 * t + 1]) < y0 - M || Math.min(P[2 * s + 1], P[2 * t + 1]) > Y1 + M) continue; out.push(s); } return out; });
@@ -536,10 +570,19 @@
   // the site, the water, the structure's deck (a plain slab at its first level: a stand-in for Structure Studio's own model) and the planting towers
   function context(B, Min) { var M = merge(DEF.mass, Min), W = B.W, H = B.H, N = W * H, out = {}, k;
     function whole(mask, zTop, zBot, cap, wall) { var o = new Uint8Array(N), f = new Float32Array(N); for (k = 0; k < N; k++) o[k] = mask[k] ? 0 : 1; var din = edt(o, W, H), dout = edt(mask, W, H); for (k = 0; k < N; k++) f[k] = mask[k] ? din[k] - G / 2 : -(dout[k] - G / 2); blur(f, W, H, 1); raise(out, f, W, H, B.ox + G / 2, B.oy + G / 2, zTop, zBot, cap, wall); }
+    // (15 Dec 2026) the water drawn from its own outline (B.waterIx), on a grid of 1 m in tiles of 128 m where there is water, so its edge is the outline's
+    //   and not the 2 m grid's steps; 'within reach' as below, read between the cells. Deep in the water and far from it the grid answers, as ±8.
+    function water1(dS, dF) { var g = 1, T = 128, n = T / g + 1, f = new Float32Array(n * n), WS = B.waterSD, X0 = B.ox + G / 2, Y0 = B.oy + G / 2, Xm = B.ox + (W - 0.5) * G, Ym = B.oy + (H - 0.5) * G;
+      function bil(a, x, y) { var u = Math.min(W - 1.001, Math.max(0, (x - X0) / G)), v = Math.min(H - 1.001, Math.max(0, (y - Y0) / G)), i = u | 0, j = v | 0, s = u - i, t = v - j, c = j * W + i; return (a[c] * (1 - s) + a[c + 1] * s) * (1 - t) + (a[c + W] * (1 - s) + a[c + W + 1] * s) * t; }
+      for (var ty = Y0; ty < Ym; ty += T) for (var tx = X0; tx < Xm; tx += T) { var any = false, i, j;
+        for (j = Math.floor((ty - Y0) / G) - 4; j <= Math.ceil((ty + T - Y0) / G) + 4 && !any; j++) for (i = Math.floor((tx - X0) / G) - 4; i <= Math.ceil((tx + T - X0) / G) + 4; i++) { if (i < 0 || j < 0 || i >= W || j >= H) continue; if (WS[j * W + i] > -WATER_CAP + 0.5) { any = true; break; } }
+        if (!any) continue;
+        for (j = 0; j < n; j++) for (i = 0; i < n; i++) { var x = tx + i * g, y = ty + j * g, ws = bil(WS, x, y), v = ws > WATER_CAP - 1 || ws < -WATER_CAP + 1 ? ws : B.waterIx.at(x, y); f[j * n + i] = Math.min(v, Math.max(30 - bil(dS, x, y), bil(dF, x, y) - 150)); }
+        raise(out, f, n, n, tx, ty, 0.04, 0.04, 'water', null, g); } }
     // the water: all of it within the site's reach (a lake is a hole in the site, and wide: its middle is water too), and what lies just beyond the edge.
     //   'Within reach' is the site closed by 150 m: not farther than 150 m from the site, and not within 150 m of anywhere that is.
     var dS = edt(B.site, W, H), far = new Uint8Array(N), wat = new Uint8Array(N); for (k = 0; k < N; k++) far[k] = dS[k] > 150 ? 1 : 0; var dF = edt(far, W, H); for (k = 0; k < N; k++) wat[k] = B.water[k] && (dS[k] < 30 || dF[k] > 150) ? 1 : 0;
-    whole(B.site, -0.3, -0.3, 'ground'); whole(wat, 0.05, 0.05, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
+    whole(B.site, -0.3, -0.3, 'ground'); if (B.waterIx) water1(dS, dF); else whole(wat, 0.04, 0.04, 'water'); whole(B.deck, M.deckZ, M.deckZ - 1.2, 'deck', 'deck');
     B.towers.forEach(function (t) { drum(out, 'ptower', t[0], t[1], 22, 22, 0, 0, 178, 0.35, 0, 1, 0); });
     var layers = {}; for (var name in out) layers[name] = new Float32Array(out[name]); return layers; }
   // every parcel, flat, in a layer named after its use: g_farm, g_agripark, g_public, g_housing, g_commercial, g_office
@@ -552,7 +595,7 @@
     //   too small for a parcel, planted. None of them is a parcel or counts in a share.
     if (!B.streetF && B.edge) { var W2 = B.W, H2 = B.H, N2 = W2 * H2, FW = DEF.street.footway, fw = new Float32Array(N2), as = new Float32Array(N2), own = new Int32Array(N2).fill(-1), vm = new Uint8Array(N2), vo = new Uint8Array(N2), c2;
       B.parcels.forEach(function (u) { u.cells.forEach(function (c) { own[c] = u.id; }); });
-      for (c2 = 0; c2 < N2; c2++) { var on = (B.site[c2] || (B.band && B.band[c2])) && !B.water[c2], e2 = B.edge[c2]; fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
+      for (c2 = 0; c2 < N2; c2++) { var e2 = B.edge[c2], on = (B.site[c2] || (B.band && B.band[c2])) && (!B.water[c2] || e2 < FW + G);   /* (15 Dec 2026, late) beside a carriageway the footway runs on over the water, as on a bridge: it was cut wherever a stream ran under or along the road */ fw[c2] = on && e2 < 1e8 ? FW - e2 : -9;   /* the footway as everything out to its outer edge: a band 1.5 m wide is thinner than a cell, its one edge is not; the carriageway covers the rest */ as[c2] = on && e2 < 1e8 ? -e2 : -9;
         vm[c2] = on && B.room[c2] >= 0 && !B.rooms[B.room[c2]].tower && own[c2] < 0 && !B.road[c2] ? 1 : 0; vo[c2] = vm[c2] ? 0 : 1; }
       var vf = new Float32Array(N2), vin = edt(vo, W2, H2), vout = edt(vm, W2, H2); for (c2 = 0; c2 < N2; c2++) vf[c2] = vm[c2] ? vin[c2] - G / 2 : -(vout[c2] - G / 2); blur(vf, W2, H2, 1);
       var vr = {}; for (c2 = 0; c2 < N2; c2++) if (vm[c2]) vr[B.room[c2]] = 1; exact(B, vf, W2, H2, 0, 0, Object.keys(vr).map(Number));
@@ -592,7 +635,7 @@
   var USES3 = ['office', 'housing', 'commercial'], LEGACY = { office: ['D', 'E', 'B', 'A'], housing: ['B', 'F', 'A'], commercial: ['C', 'I'] };
   function kindsOn(M) { var o = {}; USES3.forEach(function (u) { var l = ((M.kinds && M.kinds[u]) || []).filter(function (k, i, a) { return KINDS[u][k] && a.indexOf(k) === i; }); o[u] = l.length ? l : Object.keys(KINDS[u]); }); return o; }
   function anneal(B, Pk, M, TO, TH, TC, field, R) { var A = M.anneal, Wt = A.w, U = B.parcels, z = Pk.z, FO = M.floorOffice, FH = M.floorHousing, on = kindsOn(M), nC = Pk.cent.length, i, j, k;
-    var FC = M.floorShop, HR = { office: [46, 120], housing: [21.6, 75.6], commercial: [4 * FC, 9 * FC] }, FL = { office: FO, housing: FH, commercial: FC }, FMIN = { office: 8, housing: 3, commercial: 1 }, FMAX = { office: 28, housing: 22, commercial: 9 };
+    var FC = M.floorShop, HR = { office: [46, 120], housing: [21.6, 75.6], commercial: [4 * FC, 9 * FC] }, FL = { office: FO, housing: FH, commercial: FC }, FMIN = { office: 8, housing: 6, commercial: 1 }, FMAX = { office: 28, housing: 22, commercial: 9 };
     function feat(ps) { var x = 0, y = 0, a = 0, wat = Infinity, dk = Infinity; ps.forEach(function (p) { var u = U[p]; x += u.x * u.a; y += u.y * u.a; a += u.a; if (u.dW < wat) wat = u.dW; for (var q = 0; q < u.cells.length; q += 3) if (B.dDeck[u.cells[q]] < dk) dk = B.dDeck[u.cells[q]]; });
       var u0 = U[ps[0]], W = B.W, m = u0.cells.length, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, cx, cy; for (k = 0; k < m; k++) { sx += u0.cells[k] % W; sy += (u0.cells[k] / W) | 0; } sx /= m; sy /= m;
       for (k = 0; k < m; k++) { cx = u0.cells[k] % W - sx; cy = ((u0.cells[k] / W) | 0) - sy; sxx += cx * cx; sxy += cx * cy; syy += cy * cy; } var tr = sxx + syy, ds = Math.sqrt(Math.max(0, tr * tr / 4 - (sxx * syy - sxy * sxy)));
@@ -600,7 +643,7 @@
     // the towers and the keys (what carries a kind)
     var T = [], KEY = [], keyAt = {}, cand = {};
     function key(id, use, ps) { if (keyAt[id] == null) { keyAt[id] = KEY.length; KEY.push({ id: id, use: use, ps: ps, tw: [], nb: [], kind: null }); } else if (ps.length && KEY[keyAt[id]].ps.indexOf(ps[0]) < 0) KEY[keyAt[id]].ps.push(ps[0]); return keyAt[id]; }
-    TO.forEach(function (t) { var q = key('o' + t.cluster, 'office', [t.parcel]); KEY[q].tw.push(T.length); T.push({ use: 'office', x: t.x, y: t.y, f: Math.max(FMIN.office, Math.min(FMAX.office, Math.round(t.h / FO))), r: t.r, need: t.r * 0.8 + 4, p: t.parcel, g: t.cluster, rank: t.rank || 1, key: q, on: 1, base: M.deckTop, ref: t, rot: t.rot || 0, el: 0.18 }); });
+    TO.forEach(function (t) { var q = key('o' + t.cluster, 'office', [t.parcel]); KEY[q].tw.push(T.length); T.push({ use: 'office', x: t.x, y: t.y, f: Math.max(FMIN.office, Math.min(FMAX.office, Math.round(t.h / FO))), r: t.r, need: t.r * 0.8 + 4, p: t.parcel, g: t.cluster, rank: t.rank || 1, i0: T.length, key: q, on: 1, base: 0, ref: t, rot: t.rot || 0, el: 0.18 }); });   // (15 Dec 2026, late) h is the top above the ground, as the massing's floor area and the drawing take it (base was the deck's top, counted twice)
     TH.forEach(function (t) { var q = key('h' + t.parcel, 'housing', [t.parcel]); KEY[q].tw.push(T.length); T.push({ use: 'housing', x: t.x, y: t.y, f: Math.max(FMIN.housing, Math.min(FMAX.housing, Math.round(t.h / FH))), r: Math.sqrt(t.ra * t.rb), need: Math.max(17, t.ra + 2), p: t.parcel, g: nC + t.cluster, rank: 1, key: q, on: 1, base: 0, ref: t, ga: Math.PI * t.ra * t.rb, rot: t.rot, el: Math.min(1, Math.max(0, t.ra / t.rb - 1.1) / 0.5) }); });
     U.forEach(function (u, ui) { if (z[ui] === 'commercial' && u.a >= 700 && sdOf(B, u).max >= 9) key('c' + ui, 'commercial', [ui]); });
     // (15 Dec 2026, night) the shops' masses take part as well: their floors, their point, their turn and whether each stands (a parcel keeps one)
@@ -612,14 +655,18 @@
     for (i = 0; i < KEY.length; i++) for (j = i + 1; j < KEY.length; j++) if (KEY[i].use === KEY[j].use && Math.hypot(KEY[i].f.x - KEY[j].f.x, KEY[i].f.y - KEY[j].f.y) < 220) { KEY[i].nb.push(j); KEY[j].nb.push(i); if (KEY[i].kind === KEY[j].kind) same++; }
     function setKind(q, kd) { var K0 = KEY[q], a; for (a = 0; a < K0.nb.length; a++) { var o = KEY[K0.nb[a]].kind; if (o === K0.kind) same--; if (o === kd) same++; } cnt[K0.use][K0.kind]--; cnt[K0.use][kd]++; fitSum += K0.fit[kd] - K0.fit[K0.kind]; K0.kind = kd; }
     var nb = T.map(function () { return []; }), pc = {};
-    for (i = 0; i < n0; i++) { pc[T[i].p] = (pc[T[i].p] || 0) + 1; for (j = i + 1; j < n0; j++) if (T[i].p === T[j].p || Math.hypot(T[i].x - T[j].x, T[i].y - T[j].y) < 240) { nb[i].push(j); nb[j].push(i); } }
+    var nbS = T.map(function () { return []; }), RS = 0;
+    for (i = 0; i < n0; i++) { pc[T[i].p] = (pc[T[i].p] || 0) + 1; for (j = i + 1; j < n0; j++) { var dij = Math.hypot(T[i].x - T[j].x, T[i].y - T[j].y); if (T[i].p === T[j].p || dij < 240) { nb[i].push(j); nb[j].push(i); } } }
     function cands(p) { if (cand[p]) return cand[p]; var S = sdOf(B, U[p]), c = [], a, b; for (b = 0; b < S.h; b += 2) for (a = 0; a < S.w; a += 2) { var r = S.f[b * S.w + a]; if (r >= 8) c.push([S.x0 + a * G, S.y0 + b * G, r]); } return (cand[p] = c); }
     // the settlement's sums: floor area (against the rule's), heights
     var nG = 3 * nC, gG = new Float64Array(nG), gT = new Float64Array(nG), gS = new Float64Array(nG), gQ = new Float64Array(nG), gN = new Float64Array(nG), used = 0;
     function hOf(t) { return t.use === 'fixed' ? 1 : t.f * FL[t.use]; }
     // the sun on 21 March at five times of the day (9:00 to 15:00 solar time): toward the sun (east +x, north +y) and the shadow's length per metre of height
     var SUN = [-3, -1.5, 0, 1.5, 3].map(function (hh) { var L = A.lat * Math.PI / 180, ha = hh * 15 * Math.PI / 180, alt = Math.asin(Math.cos(L) * Math.cos(ha)), az = Math.atan2(-Math.sin(ha), -Math.sin(L) * Math.cos(ha)); return [Math.sin(az), Math.cos(az), 1 / Math.tan(alt)]; });
-    var WX = Math.sin(A.bearing * Math.PI / 180), WY = Math.cos(A.bearing * Math.PI / 180), PF = T.map(function (t) { return (B.towers || []).filter(function (p) { return Math.hypot(p[0] - t.x, p[1] - t.y) < 240; }).map(function (p) { return { use: 'fixed', x: p[0], y: p[1], r: p[2] || 24, f: 1, base: (p[3] || 170) - 1 }; }); }), PT = T.map(function (t) { return t.use !== 'housing' ? [] : (B.towers || []).filter(function (p) { return Math.hypot(p[0] - t.x, p[1] - t.y) < 420; }).map(function (p) { return { x: p[0], y: p[1], r: p[2] || 24, top: p[3] || 170 }; }); });
+    // (15 Dec 2026, late) a shadow is looked for as far as the tallest tower can cast it at 9:00 (was 240 m: the tallest office's, 254 m, was cut)
+    RS = 40 + Math.max(FMAX.office * FO, FMAX.housing * FH) * Math.max.apply(null, SUN.map(function (s) { return s[2]; }));
+    for (i = 0; i < n0; i++) for (j = i + 1; j < n0; j++) if (Math.hypot(T[i].x - T[j].x, T[i].y - T[j].y) < RS + 30) { nbS[i].push(j); nbS[j].push(i); }
+    var WX = Math.sin(A.bearing * Math.PI / 180), WY = Math.cos(A.bearing * Math.PI / 180), PTW = B.ptowers || (B.towers || []).map(function (p) { return { x: p[0], y: p[1], r: 24.7, top: 178.5 }; }), PF = T.map(function (t) { return PTW.filter(function (p) { return Math.hypot(p.x - t.x, p.y - t.y) < 240; }).map(function (p) { return { use: 'fixed', x: p.x, y: p.y, r: p.r, f: 1, base: p.top - 1 }; }); }), PT = T.map(function (t) { return t.use !== 'housing' ? [] : PTW.filter(function (p) { return Math.hypot(p.x - t.x, p.y - t.y) < 420; }).map(function (p) { return { x: p.x, y: p.y, r: p.r, top: p.top }; }); });
     function shade1(t, ox, oy, or, top, sn) { var vx = ox - t.x, vy = oy - t.y, al = vx * sn[0] + vy * sn[1]; if (al <= 0) return false; var lat = Math.abs(vx * sn[1] - vy * sn[0]); return lat < or + 0.5 * t.r && al - or < (top - 0.4 * hOf(t)) * sn[2]; }
     // how a slab stands: its long side off facing south (0 within 15 degrees, 1 end-on), and broadside to the prevailing wind (0 end-on, 1 broadside)
     function offSouth(t) { var a = Math.abs(Math.atan2(Math.sin(t.rot), Math.cos(t.rot))); if (a > Math.PI / 2) a = Math.PI - a; return Math.max(0, a - 0.262) / 1.309; }
@@ -638,24 +685,31 @@
     function needOf(p, q) { if (p.use === 'commercial' || q.use === 'commercial') return 0.85 * (p.r + q.r) + 4; return p.r + q.r + Math.max(12, 0.25 * Math.min(hOf(p), hOf(q))); }   // a low shop beside a tower need only not touch it (the street between keeps them apart)
     function one(p, q) { return p.use === 'commercial' && q.use === 'commercial' && p.p === q.p; }   // a parcel's shop masses are one building, joined by bridges
     function gapOf(p, q) { if (one(p, q)) return 0; var d = Math.hypot(p.x - q.x, p.y - q.y), nd = needOf(p, q); return d < nd ? (nd - d) / nd * ((nd - d) / nd) : 0; }
-    function shOf(a) { var t = T[a], l = nb[a], pt = PT[a], n = 0, b, k2; if (!t.on || t.use !== 'housing') return 0;
+    function shOf(a) { var t = T[a], l = nbS[a], pt = PT[a], n = 0, b, k2; if (!t.on || t.use !== 'housing') return 0;
       for (k2 = 0; k2 < SUN.length; k2++) { var sn = SUN[k2], hit = false; for (b = 0; b < pt.length && !hit; b++) hit = shade1(t, pt[b].x, pt[b].y, pt[b].r, pt[b].top, sn); for (b = 0; b < l.length && !hit; b++) { var o = T[l[b]]; if (o.on) hit = shade1(t, o.x, o.y, o.r, o.base + hOf(o), sn); } if (hit) n++; }
       return n / SUN.length; }
     // a building's orientation: housing slabs face south and stand end-on to the wind; a shop's long side faces south (its terraces and court in the sun);
     //   an office with corners meets the wind with a corner, not a face (less downdraught and buffeting); a round office has no orientation
-    function corner(t) { var a = t.rot - Math.atan2(WX, WY); return (1 + Math.cos(4 * a)) / 2; }
+    function corner(t) { var a = t.rot - Math.atan2(WY, WX); return (1 + Math.cos(4 * a)) / 2; }   // (15 Dec 2026, late) rot and the wind both as angles from east, anticlockwise (it took the compass bearing, right only for 225°)
     function orientE(t) { if (t.use === 'housing') return (Wt.sun * 3 * t.el * offSouth(t) + Wt.wind * 0.5 * t.el * broad(t) * broad(t) * Math.min(1, hOf(t) / 60)) / nH0;
       if (t.use === 'commercial') return Wt.sun * t.el * offSouth(t) / NT; return ROUND[formOf(t)] ? 0 : Wt.wind * corner(t) / NT; }
-    function towerE(t) { return t.on ? (Wt.sky * skyOf(t) + Wt.mix * rangeOf(t)) / NT + orientE(t) : 0; }
+    // (15 Dec 2026, late) a shop's footprint (its outline at about the first floors, a × b, turned) kept inside its parcel: the share of 16 points round it
+    //   that lie within 4 m of the parcel's edge (where engine/build.js cuts it), at a fifth of a gap's weight: more and they no longer turn to the south (P2: cut 24% -> 11%, facing south 24 -> 17 of 46)
+    function outOf(t) { if (t.use !== 'commercial') return 0; var S = sdOf(B, U[t.p]), c = Math.cos(t.rot), s2 = Math.sin(t.rot), a = t.ref.a, b = t.ref.b, o = 0; for (var q = 0; q < 16; q++) { var th = q * Math.PI / 8, lx = a * Math.cos(th), ly = b * Math.sin(th), v = samp(S, t.x + lx * c - ly * s2, t.y + lx * s2 + ly * c) - 4; if (v < 0) o += Math.min(1, -v / 6); } return o / 16; }
+    function towerE(t) { return t.on ? (Wt.sky * skyOf(t) + Wt.mix * rangeOf(t) + Wt.gap * 2 * outOf(t)) / NT + orientE(t) : 0; }
     function fixedE(a) { var t = T[a], pt = PF[a], g = 0, w = 0, b; if (!t.on) return 0; for (b = 0; b < pt.length; b++) { var o = pt[b]; g += gapOf(t, o); w += funnel(t, o); } return (Wt.gap * 10 * g + Wt.wind * 4 * w) / NT; }
-    function local(a) { var t = T[a], l = nb[a], e = towerE(t) + fixedE(a), g = 0, w = 0, s = shOf(a), b; for (b = 0; b < l.length; b++) { if (t.on && T[l[b]].on) { g += gapOf(t, T[l[b]]); w += funnel(t, T[l[b]]); } s += shOf(l[b]); } return e + (Wt.gap * 10 * g + Wt.wind * 4 * w) / NT + Wt.sun * s / nH0; }
+    function local(a) { var t = T[a], l = nb[a], ls = nbS[a], e = towerE(t) + fixedE(a), g = 0, w = 0, s = shOf(a), b; for (b = 0; b < l.length; b++) if (t.on && T[l[b]].on) { g += gapOf(t, T[l[b]]); w += funnel(t, T[l[b]]); } for (b = 0; b < ls.length; b++) s += shOf(ls[b]); return e + (Wt.gap * 10 * g + Wt.wind * 4 * w) / NT + Wt.sun * s / nH0; }
+    // (15 Dec 2026, late) an office parcel's towers rank 1 / 0.74 / 0.58 by their order, among those still standing: when one goes the next moves up
+    function reRank(p) { var l = []; for (var a2 = 0; a2 < n0; a2++) if (T[a2].use === 'office' && T[a2].p === p && T[a2].on) l.push(T[a2]); l.sort(function (x, y) { return x.i0 - y.i0; }); l.forEach(function (t2, r2) { t2.rank = [1, 0.74, 0.58][Math.min(2, r2)]; }); }
+    function parE(p, skip) { var e = 0; for (var a2 = 0; a2 < n0; a2++) if (a2 !== skip && T[a2].use === 'office' && T[a2].p === p) e += towerE(T[a2]); return e; }
     function keyE(q) { var l = KEY[q].tw, e = 0, a; for (a = 0; a < l.length; a++) e += towerE(T[l[a]]); return e; }
     function fullE() { var e = globalE(), a, b; for (a = 0; a < n0; a++) { var t = T[a]; e += towerE(t) + fixedE(a) + Wt.sun * shOf(a) / nH0; if (t.on) for (b = 0; b < nb[a].length; b++) if (nb[a][b] > a && T[nb[a][b]].on) e += (Wt.gap * 10 * gapOf(t, T[nb[a][b]]) + Wt.wind * 4 * funnel(t, T[nb[a][b]])) / NT; } return e; }
     function clearAt(a, x, y) { var t = T[a], l = nb[a], b; for (b = 0; b < l.length; b++) { var o = T[l[b]]; if (o.on && Math.hypot(x - o.x, y - o.y) < t.r + o.r + 4) return false; } return true; }
-    function read() { var s = { commercial: 0, gfaShop: 0, cornerOn: 0, square: 0, shopsSouth: 0, shopsLong: 0, nearPlant: 0, shaded: 0, shadeHours: 0, slabs: 0, facing: 0, broadside: 0, funnels: 0, close: 0, lack: 0, same: same, office: 0, housing: 0, top: 0, gfaOffice: 0, gfaHousing: 0, kinds: { office: {}, housing: {}, commercial: {} }, kindsUsed: 0 }, a, b;
-      for (a = 0; a < n0; a++) { var t = T[a]; if (!t.on) continue; s[t.use]++; if (t.base + hOf(t) > s.top) s.top = t.base + hOf(t); s[t.use === 'office' ? 'gfaOffice' : t.use === 'housing' ? 'gfaHousing' : 'gfaShop'] += gfaOf(t); if (t.use === 'office' && !ROUND[formOf(t)]) { s.square++; if (corner(t) < 0.25) s.cornerOn++; } if (t.use === 'commercial' && t.el > 0) { s.shopsLong++; if (offSouth(t) < 0.07) s.shopsSouth++; } for (b = 0; b < PF[a].length; b++) if (gapOf(t, PF[a][b]) > 0) s.nearPlant++; var sf = shOf(a); if (t.use === 'housing') { s.shadeHours += sf * 6; if (t.el > 0) { s.slabs++; if (offSouth(t) < 0.07) s.facing++; if (broad(t) > 0.8) s.broadside++; } } if (sf > 0.3) s.shaded++;
+    function read() { var s = { shopsOut: 0, shopsOutSum: 0, commercial: 0, gfaShop: 0, cornerOn: 0, square: 0, shopsSouth: 0, shopsLong: 0, nearPlant: 0, shaded: 0, shadeHours: 0, slabs: 0, facing: 0, broadside: 0, funnels: 0, close: 0, lack: 0, same: same, office: 0, housing: 0, top: 0, gfaOffice: 0, gfaHousing: 0, kinds: { office: {}, housing: {}, commercial: {} }, kindsUsed: 0 }, a, b;
+      for (a = 0; a < n0; a++) { var t = T[a]; if (!t.on) continue; s[t.use]++; if (t.base + hOf(t) > s.top) s.top = t.base + hOf(t); s[t.use === 'office' ? 'gfaOffice' : t.use === 'housing' ? 'gfaHousing' : 'gfaShop'] += gfaOf(t); if (t.use === 'office' && !ROUND[formOf(t)]) { s.square++; if (corner(t) < 0.25) s.cornerOn++; } if (t.use === 'commercial') { var oo = outOf(t); if (oo > 0.05) s.shopsOut++; s.shopsOutSum += oo; } if (t.use === 'commercial' && t.el > 0) { s.shopsLong++; if (offSouth(t) < 0.07) s.shopsSouth++; } for (b = 0; b < PF[a].length; b++) if (gapOf(t, PF[a][b]) > 0) s.nearPlant++; var sf = shOf(a); if (t.use === 'housing') { s.shadeHours += sf * 6; if (t.el > 0) { s.slabs++; if (offSouth(t) < 0.07) s.facing++; if (broad(t) > 0.8) s.broadside++; } } if (sf > 0.3) s.shaded++;
         for (b = 0; b < nb[a].length; b++) { var o = T[nb[a][b]]; if (nb[a][b] > a && o.on && !one(t, o)) { var d = Math.hypot(t.x - o.x, t.y - o.y), nd = needOf(t, o); if (d < nd) { s.close++; s.lack += nd - d; } if (funnel(t, o) > 0.25) s.funnels++; } } }
       KEY.forEach(function (K0) { var m = s.kinds[K0.use]; if (!m[K0.kind]) { m[K0.kind] = 0; s.kindsUsed++; } m[K0.kind]++; }); s.E = fullE(); return s; }
+    var seenP = {}; T.forEach(function (t) { if (t.use === 'office' && !seenP[t.p]) { seenP[t.p] = 1; reRank(t.p); } });   // a tower the rule left out (too little room) does not leave a gap in the ranks
     var before = read(), E = before.E, steps = Math.max(0, Math.round(A.steps)), T0 = 0.05, T1 = T0 * Math.pow(10, -3 + 2.5 * Math.max(0, Math.min(1, A.rand))), curve = [[0, E]], every = Math.max(1, Math.round(steps / 150)), kept = 0;
     function take(e0, e1, Tm) { return e1 <= e0 || R() < Math.exp(-(e1 - e0) / Tm); }
     if (n0 || KEY.length) for (var it = 0; it < steps; it++) { var Tm = T0 * Math.pow(T1 / T0, it / steps), mv = R(), a, t, e0, e1, q; if (it && it % every === 0) curve.push([it, E]);
@@ -670,13 +724,13 @@
       else if (mv < 0.96) { q = (R() * KEY.length) | 0; var q2 = (R() * KEY.length) | 0, ka = KEY[q].kind, kb = KEY[q2].kind; if (KEY[q].use !== KEY[q2].use || ka === kb) continue;
         e0 = keyE(q) + keyE(q2) + globalE(); setKind(q, kb); setKind(q2, ka); e1 = keyE(q) + keyE(q2) + globalE(); if (take(e0, e1, Tm)) { E += e1 - e0; kept++; } else { setKind(q, ka); setKind(q2, kb); } }
       else { if (!A.count) continue; a = (R() * n0) | 0; t = T[a]; if (t.use === 'commercial') continue; if (t.on ? pc[t.p] < 2 : !clearAt(a, t.x, t.y)) continue;   // a parcel keeps one; the shops of a parcel keep their number (one for every 2,600 m²)
-        e0 = local(a) + globalE(); if (t.on) { grp(t, -1); t.on = 0; pc[t.p]--; } else { t.on = 1; pc[t.p]++; grp(t, 1); } e1 = local(a) + globalE();
-        if (take(e0, e1, Tm)) { E += e1 - e0; kept++; } else if (t.on) { grp(t, -1); t.on = 0; pc[t.p]--; } else { t.on = 1; pc[t.p]++; grp(t, 1); } }
+        var isO = t.use === 'office'; e0 = local(a) + globalE() + (isO ? parE(t.p, a) : 0); if (t.on) { grp(t, -1); t.on = 0; pc[t.p]--; } else { t.on = 1; pc[t.p]++; grp(t, 1); } if (isO) reRank(t.p); e1 = local(a) + globalE() + (isO ? parE(t.p, a) : 0);
+        if (take(e0, e1, Tm)) { E += e1 - e0; kept++; } else { if (t.on) { grp(t, -1); t.on = 0; pc[t.p]--; } else { t.on = 1; pc[t.p]++; grp(t, 1); } if (isO) reRank(t.p); } }
       }
     if (steps) curve.push([steps, E]);
     var after = read(), kinds = { office: {}, housing: {}, commercial: {} };
     KEY.forEach(function (K0) { kinds[K0.use][K0.id.slice(1)] = K0.kind; });
-    T.forEach(function (t) { t.ref.rot = t.rot; if (t.use === 'commercial') t.ref.n = t.f; t.ref.x = t.x; t.ref.y = t.y; t.ref.h = t.f * FL[t.use]; t.ref.off = !t.on; });
+    T.forEach(function (t) { t.ref.rot = t.rot; if (t.use === 'commercial') t.ref.n = t.f; t.ref.x = t.x; t.ref.y = t.y; t.ref.h = t.f * FL[t.use]; t.ref.off = !t.on; if (t.use === 'office') t.ref.rank = t.rank; });
     return { kinds: kinds, stats: { steps: steps, kept: kept, rand: A.rand, drift: Math.abs(E - after.E), curve: curve, before: before, after: after, on: on } }; }
 
   function massing(B, Pk, Min) { var M = merge(DEF.mass, Min), U = B.parcels, z = Pk.z, cent = Pk.cent, W = B.W, H = B.H, N = W * H, out = {}, R = rng(M.seed), i, k;
@@ -716,7 +770,7 @@
       cand.forEach(function (c) { var nth = yhi - ylo < 1 ? 0.5 : (c[1] - ylo) / (yhi - ylo), h = (21.6 + 36 * field(c[0], c[1])) * (0.72 + 0.5 * nth) * (0.88 + 0.24 * R()), q = R(), kind = q < 0.4 ? 0 : q < 0.75 ? 1 : 2;
         var ra = [9 + 2 * R(), 12 + 3 * R(), 9.5 + 2 * R()][kind], rb = ra * [0.85 + 0.15 * R(), 0.6 + 0.2 * R(), 1][kind], len = kind === 2 ? 9 + 6 * R() : 0, rot = (R() - 0.5) * 1.2, room = samp(S, c[0], c[1]);
         if (room < ra + len + 2) { ra = Math.min(10, room - 2); rb = ra * 0.9; len = 0; kind = 0; } if (ra < 6) return;
-        h = Math.max(3, Math.round(h * [1.2, 0.8, 0.95][kind] / M.floorHousing)) * M.floorHousing;
+        h = Math.max(6, Math.round(h * [1.2, 0.8, 0.95][kind] / M.floorHousing)) * M.floorHousing;   // (15 Dec 2026, late) six floors at least, as engine/build.js draws them (it was 3 here)
         towersH.push({ x: c[0], y: c[1], h: h, ra: ra + len, rb: rb, rot: rot, parcel: ui, cluster: Pk.own[ui] }); }); });
     // (15 Dec 2026) the towers above are where the rule puts them; the annealing moves them, sets their floors and gives every settlement and parcel its kind,
     //   then they are raised. With no steps the rule's towers stand as they are and engine/build.js takes its kinds in turn, as before.
@@ -729,6 +783,7 @@
       pb.forEach(function (p, i) { var a = Math.max(11, Math.min(46, p[2] * 1.25)); towersC.push({ x: p[0], y: p[1], a: a, b: a * (0.62 + 0.16 * hsh(ui * 3 + i)), rot: hsh(ui * 11 + i) * Math.PI, n: Math.max(3, Math.round(nmax * Math.max(0.5, Math.min(1, a / 34)))), dx: (hsh(ui + i * 5) - 0.5) * 12, dy: (hsh(ui * 2 + i * 7) - 0.5) * 12, ph: hsh(ui * 13 + i) * 6.283, parcel: ui, cluster: Pk.own[ui] }); }); });
     var AN = M.anneal && M.anneal.steps > 0 ? anneal(B, Pk, M, towersO, towersH, towersC, field, R) : null;
     if (AN) { towersH = towersH.filter(function (t) { return !t.off; }); towersO = towersO.filter(function (t) { return !t.off; }); towersC = towersC.filter(function (t) { return !t.off; }); }
+    st.shops = towersC.length; st.hShopTop = towersC.reduce(function (m, t) { return Math.max(m, t.n * M.floorShop); }, 0);   // (15 Dec 2026, late) the shops' masses as drawn (engine/build.js), for the panel: st.commercial and st.hShop are the plan's slabs
     towersO.forEach(function (t) { var c = cent[t.cluster].p; drum(out, 'office', t.x, t.y, t.r, t.r * 0.86, t.rot, M.deckTop - 0.1, t.h, 0.93, c[0] - t.x, c[1] - t.y, 5);
       st.office++; if (t.h > st.hOffice) st.hOffice = t.h; gfa[t.cluster].office += Math.PI * t.r * t.r * 0.86 * Math.floor((t.h - M.deckTop) / M.floorOffice); });
     towersH.forEach(function (t) { drum(out, 'housing', t.x, t.y, t.ra, t.rb, t.rot, 0, t.h, 0.97, 0.3, -1, 5);
@@ -775,6 +830,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.6.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.6.2', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);

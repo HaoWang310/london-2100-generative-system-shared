@@ -13,7 +13,7 @@
    Commerce (by parcel): C pebbles with courts · I mounds with lobed floors.                                                              */
 (function (root) {
   'use strict';
-  var FO = 3.9, FH = 3.6, FC = 4.5, TER = 5, PI = Math.PI;
+  var FO = 4.32, FH = 3.6, FC = 4.6, TER = 5, PI = Math.PI;   // (15 Dec 2026, late) the storey heights of CS.DEFAULTS.mass (floorOffice, floorHousing, floorShop); they were 3.9 and 4.5 here
   function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function sup(u, v, a, b, e) { var r = Math.hypot(u, v); if (r < 1e-6) return Math.min(a, b); var c = Math.abs(u / r), s = Math.abs(v / r); return 1 / Math.pow(Math.pow(c / a, e) + Math.pow(s / b, e), 1 / e) - r; }
   function rrect(u, v, hw, hd, r) { r = Math.min(r, hw, hd); var qx = Math.abs(u) - hw + r, qy = Math.abs(v) - hd + r; return -(Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r); }
@@ -85,7 +85,7 @@
   function offices(CS, B, K, M, out, st, o) { var G = B.G, by = {}, order = [], kinds = ['D', 'E', 'B', 'A'];
     M.office.forEach(function (t) { if (!by[t.cluster]) { by[t.cluster] = []; order.push(t.cluster); } by[t.cluster].push(t); });
     function zOf(k) { return k < 2 ? k * 3.6 : 7.2 + (k - 2) * FO; }
-    order.forEach(function (c, ci) { var tw = by[c].map(function (t, i) { var top = M.params.deckTop + t.h; return { x: t.x, y: t.y, r: t.r, n: Math.max(8, 2 + Math.round((top - 7.2) / FO)), rot: M.anneal ? t.rot : hash(ci * 17 + i) * 6.283, twist: (hash(ci * 5 + i) > 0.5 ? 1 : -1) * 1.75, parcel: t.parcel }; }), kind = form(CS, M, 'office', c, kinds[ci % kinds.length]);
+    order.forEach(function (c, ci) { var tw = by[c].map(function (t, i) { var top = t.h;   /* (15 Dec 2026, late) t.h is the top above the ground (the deck's top was added again: offices drawn 17 m taller than planned) */ return { x: t.x, y: t.y, r: t.r, n: Math.max(8, 2 + Math.round((top - 7.2) / FO)), rot: M.anneal ? t.rot : hash(ci * 17 + i) * 6.283, twist: (hash(ci * 5 + i) > 0.5 ? 1 : -1) * 1.75, parcel: t.parcel }; }), kind = form(CS, M, 'office', c, kinds[ci % kinds.length]);
       var ps = []; tw.forEach(function (t) { if (ps.indexOf(t.parcel) < 0) ps.push(t.parcel); }); var S = ps.map(function (p) { return CS._sd(B, B.parcels[p]); });
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(function (s) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x0 + s.w * G); y1 = Math.max(y1, s.y0 + s.h * G); });
       tw.forEach(function (t) { x0 = Math.min(x0, t.x - t.r * 2.2); y0 = Math.min(y0, t.y - t.r * 2.2); x1 = Math.max(x1, t.x + t.r * 2.2); y1 = Math.max(y1, t.y + t.r * 2.2); });

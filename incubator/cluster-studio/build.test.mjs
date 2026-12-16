@@ -29,11 +29,12 @@ test('the massing keeps its counts: one form per settlement of offices, per parc
   for (const k of Object.keys(st.officeKinds)) assert.ok(CSBuild.KINDS.office.includes(k)); for (const k of Object.keys(st.housingKinds)) assert.ok(CSBuild.KINDS.housing.includes(k));
 });
 
-test('floors stand on their levels: housing every 3.6 m, commerce every 4.5 m; no office is higher than its massing', () => {
+test('floors stand on their levels: housing every 3.6 m, commerce every 4.6 m; an office as high as its massing', () => {
   const tops = (a, f) => { for (let i = 2; i < a.length; i += 3) { const k = a[i] / f; assert.ok(Math.abs(k - Math.round(k)) < 0.2 || Math.abs(a[i] / f - Math.round(a[i] / f) + 0.05 / f) < 0.2, 'z ' + a[i]); } };
-  tops(L.housingRoof.map(v => v - 0.05), 3.6); tops(L.commercialRoof.map(v => v - 0.05), 4.5);
+  tops(L.housingRoof.map(v => v - 0.05), 3.6); tops(L.commercialRoof.map(v => v - 0.05), 4.6);   // (15 Dec 2026, late) the storey of CS.DEFAULTS.mass.floorShop (was 4.5 here)
   let top = 0; for (let i = 2; i < L.officeSlab.length; i += 3) if (L.officeSlab[i] > top) top = L.officeSlab[i];
-  const hi = Math.max(...M.office.map(t => M.params.deckTop + t.h)); assert.ok(top <= hi + 3.9 && top > hi - 8, 'office top ' + top + ' against ' + hi);
+  const hi = Math.max(...M.office.map(t => t.h)); assert.ok(top <= hi + 1 && top > hi - 4.4, 'office top ' + top + ' against ' + hi + ' (15 Dec 2026, late: h is the top above the ground; the deck’s top was added to it, 17 m too high)');
+  assert.ok(M.housing.every(t => t.h >= 6 * 3.6 - 1e-6), 'housing six floors at least, as drawn');
 });
 
 test('the lowest office terraces and the commerce come up to the structure and stop at its edge', () => {
