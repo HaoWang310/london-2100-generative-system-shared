@@ -422,8 +422,9 @@ test('Step 2 has its goals and three controls: the linking distance, the most of
 });
 
 // 15 Dec 2026, night (engine 0.6.1): the water and the parcels beside it drawn from the water's own outline, not the 2 m grid
-test('The water’s edge is its outline: the exact distance is 0 on it, the water drawn on 1 m along it, a stream under 2 m drawn 2 m wide; the parcels stop at it', () => {
-  const { snap, B } = run('station-p2'), W = snap.water.map(w => typeof w[0][0] === 'number' ? w : w[0]);
+test('The water’s edge is its outline (smoothed): the exact distance is 0 on it, the water drawn on 1 m along it, a stream under 2 m drawn 2 m wide; the parcels stop at it', () => {
+  const chaikin = r => { let o = r; for (let it = 0; it < 2; it++) { const q = []; for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length], t = Math.min(0.25, 3 / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1)); q.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], [b[0] - t * (b[0] - a[0]), b[1] - t * (b[1] - a[1])]); } o = q; } return o; };   // (16 Dec 2026) the outline as smoothed
+  const { snap, B } = run('station-p2'), W = snap.water.map(w => chaikin(typeof w[0][0] === 'number' ? w : w[0]));
   const pip = (r, p) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
   const meanW = r => { let a = 0, p = 0; for (let k = 0; k < r.length; k++) { const A = r[k], Bb = r[(k + 1) % r.length]; a += A[0] * Bb[1] - Bb[0] * A[1]; p += Math.hypot(Bb[0] - A[0], Bb[1] - A[1]); } return Math.abs(a) / p; };
   const inG = (x, y) => x > B.ox + 20 && y > B.oy + 20 && x < B.ox + B.W * 2 - 20 && y < B.oy + B.H * 2 - 20; let n = 0, worst = 0, thin = 0;
