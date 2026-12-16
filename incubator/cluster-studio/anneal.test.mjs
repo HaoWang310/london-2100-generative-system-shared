@@ -24,7 +24,7 @@ test('with no steps the rule\'s towers stand as they were and the kinds go in tu
 });
 
 test('Station P2: the annealing lowers the energy and what it weighs: shadow, gaps, like beside like; the floor area stays', () => {
-  const b = a.before, f = a.after; assert.equal(a.steps, 30000); assert.ok(a.kept > 1000 && a.kept < a.steps);
+  const b = a.before, f = a.after; assert.equal(a.steps, 100000); assert.ok(a.kept > 1000 && a.kept < a.steps);
   assert.ok(a.drift < 1e-9, 'the energy kept step by step is the energy counted whole: ' + a.drift);
   assert.ok(f.E < b.E * 0.6, 'energy ' + b.E + ' → ' + f.E); assert.ok(a.curve.length > 100 && a.curve[0][1] === b.E);
   assert.ok(f.shadeHours / f.housing < 0.6 * b.shadeHours / b.housing, 'hours in shadow a tower ' + b.shadeHours / b.housing + ' → ' + f.shadeHours / f.housing); assert.ok(f.shaded <= b.shaded);
@@ -148,4 +148,15 @@ test('The accounts count the floors drawn; the annealing weighs floor area by th
   assert.equal(Z.why.mainPark.used, Z.used.mainPark); assert.ok(Z.why.mainPark.after >= Z.why.mainPark.before || !Z.used.mainPark);
   assert.ok(page.includes('const ruleRows = ') && page.includes("L('这次用到的规则'") && page.includes("CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa)") && page.includes("M && M.annealState"));
   for (const id of ['bridges', 'meet', 'clear', 'spanMax']) assert.ok(new RegExp(`bind\\('${id}', P\\.mass, '${id}', (Boolean|Number), 4\\)`).test(page), id + ' runs from step 4');
+});
+
+// 16 Dec 2026, evening (engine 0.7.2): the low blocks' sun, read only; step 2's goals for comparing
+test('The low blocks’ shadow is read for the panel, not annealed (the result as before); step 2’s goals are labelled for comparing', () => {
+  const lows = M.housing.filter(t => t.low); assert.ok(lows.length > 10 && a.after.lows === lows.length && a.before.lows === lows.length, 'the low blocks are read: ' + lows.length);
+  assert.ok(a.before.lowShadeHours > 0 && a.after.lowShadeHours > 0 && a.after.lowShadeHours <= 6 * lows.length, 'hours in shadow (9 to 15): ' + (a.before.lowShadeHours / lows.length).toFixed(2) + ' -> ' + (a.after.lowShadeHours / lows.length).toFixed(2));
+  assert.ok(lows.every((t, i) => { const r = RULE.housing.filter(q => q.low)[i]; return r && t.x === r.x && t.y === r.y && t.h === r.h; }), 'the low blocks are not moved');
+  const cs = read('cluster-studio/engine/cluster.js'); assert.ok(!/sunLow|nbL|PT\[a\]\.push/.test(cs), 'not in the energy, no shadow cast on the towers: the annealing goes as before');
+  assert.equal(CS.DEFAULTS.mass.anneal.w.sunLow, undefined);
+  assert.ok(page.includes("L('参考目标', 'Goals to compare')") && page.includes('const GAP = g =>') && page.includes("L('住宅小楼平均被挡（只读，不进退火）'"), 'the panel');
+  assert.equal(CS.VERSION, '0.7.2');
 });

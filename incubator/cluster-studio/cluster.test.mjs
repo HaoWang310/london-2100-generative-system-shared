@@ -243,7 +243,7 @@ test('The loop: its 17 stations as Loop City step 1 has them; a site takes the s
   const { stationsOf } = await import(new URL('../../tools/loop-stations.mjs', import.meta.url)), ST = JSON.parse(read('cluster-studio/assets/loop-stations.json')).stations;
   assert.deepEqual(ST, stationsOf(read('loop-city-mould-growth/index.html')), 'assets/loop-stations.json is what tools/loop-stations.mjs reads from Loop City step 1 (run it again when the stations change)');
   assert.equal(ST.length, 17); assert.deepEqual(['primary', 'airport', 'secondary'].map(k => ST.filter(s => s.kind === k).length), [6, 3, 8]);
-  const L = CS.DEFAULTS.loop; assert.deepEqual(L.share.primary, CS.DEFAULTS.zone.share, 'a primary station keeps the defaults');
+  const L = CS.DEFAULTS.loop; assert.deepEqual(L.share.primary, { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 }, 'a primary station: 25 / 16 / 7 / 7 since 16 Dec 2026 (counted by the floors drawn; was the defaults, 22 / 14 / 10 / 9)'); assert.deepEqual(CS.DEFAULTS.zone.share, { housing: 0.22, public: 0.14, office: 0.10, commercial: 0.09 }, 'a site off the loop keeps the defaults');
   { const r = run('station-p2'), pl = CS.loopPlace(r.snap, ST, r.B.landA); assert.ok(pl.station === 'P2' && pl.kind === 'primary' && pl.onLoop && pl.dist < 1000, 'the built-in Station P2 is at P2: ' + pl.dist); }
   for (const site of ['london/croydon', 'london/kentish-town']) { const r = run(site), pl = CS.loopPlace(r.snap, ST, r.B.landA); assert.ok(!pl.onLoop && pl.share === null && pl.dist > 10000, site + ' is not on the loop: ' + Math.round(pl.dist)); }
   assert.ok(CS.loopPlace({ loop: { station: 'S2', station_E: 1, station_N: 1 } }, ST, 5e4).small, 'under 10 ha: the defaults');
