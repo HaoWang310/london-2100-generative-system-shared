@@ -39,13 +39,14 @@
     // (12 Dec 2026) the street edge as drawn: the footway between the carriageway and the parcels (as wide as the strip the parcels are cut back by,
     //   road width / 2 + 1.5 m) and the radius the carriageways of two streets are joined by at a junction
     street: { footway: 1.5, corner: 4, lot: 2 },
-    mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60,   // (15 Dec 2026) no sky bridge with a clear span (between the two towers' faces) over spanMax
+    mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60, housingGrid: 34, housingEdge: 15, housingMax: 10, slabs: true, slabMax: 90,   // (16 Dec 2026) housing: candidates on a 34 m grid, 15 m inside the parcel, ten at most (was 40, 17, 7); a low slab where no tower fits
+              // (15 Dec 2026) no sky bridge with a clear span (between the two towers' faces) over spanMax
            
             floorOffice: 4.32, floorHousing: 3.6, floorShop: 4.6, bridges: true, meet: true,
             // (15 Dec 2026) the library: the kinds in use; the annealing: its steps (0: the rule's towers as they are, kinds in turn), how much freedom is left at
             //   the end (rand 0–1), whether housing towers may be taken away or put back (count), and the weights of the energy's six terms
             kinds: { office: ['A', 'B', 'D', 'E', 'F'], housing: ['A', 'B', 'E', 'F', 'H'], commercial: ['C', 'E', 'F', 'H', 'I'] },
-            anneal: { steps: 30000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 1, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
+            anneal: { steps: 30000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 2, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
     account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
     // (12 Dec 2026) the loop: a site within `reach` of one of Loop City's stations takes the shares of that station's kind; a site further away, or with
     //   less than `minLand` of parcels, keeps the defaults above. The primary stations keep the defaults (Station P2 is one).
@@ -734,7 +735,7 @@
     return { kinds: kinds, stats: { steps: steps, kept: kept, rand: A.rand, drift: Math.abs(E - after.E), curve: curve, before: before, after: after, on: on } }; }
 
   function massing(B, Pk, Min) { var M = merge(DEF.mass, Min), U = B.parcels, z = Pk.z, cent = Pk.cent, W = B.W, H = B.H, N = W * H, out = {}, R = rng(M.seed), i, k;
-    var st = { office: 0, housing: 0, commercial: 0, bridgeOffice: 0, bridgeHousing: 0, walkLinks: 0, hOffice: 0, hHousing: 0, hHousingMin: Infinity, hShop: 0, lowBridge: Infinity, walkA: 0, bridgeLongest: 0, bridgeTooLong: 0 };
+    var st = { slabs: 0, office: 0, housing: 0, commercial: 0, bridgeOffice: 0, bridgeHousing: 0, walkLinks: 0, hOffice: 0, hHousing: 0, hHousingMin: Infinity, hShop: 0, lowBridge: Infinity, walkA: 0, bridgeLongest: 0, bridgeTooLong: 0 };
     var gfa = cent.map(function () { return { office: 0, housing: 0, commercial: 0 }; }), towersO = [], towersH = [], spans = [];
     function field(x, y) { var m = 0; for (var c = 0; c < cent.length; c++) { var d = Math.hypot(x - cent[c].p[0], y - cent[c].p[1]), v = (cent[c].tower ? 1 : 0.75) * Math.exp(-(d / M.sigma) * (d / M.sigma)); if (v > m) m = v; } return m; }
     function gi(x, y) { var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G); return ix < 0 || iy < 0 || ix >= W || iy >= H ? -1 : iy * W + ix; }
@@ -763,9 +764,18 @@
         var h = (46 + 74 * field(p[0], p[1])) * [1, 0.74, 0.58][t];
         towersO.push({ x: p[0], y: p[1], h: h, r: rr, parcel: ui, cluster: Pk.own[ui], rank: [1, 0.74, 0.58][t], rot: th + t * 0.44 }); }); });
     // housing: oval drums of three kinds in a garden, lower to the south
-    U.forEach(function (u, ui) { if (z[ui] !== 'housing') return; var S = sdOf(B, u), cand = [], sp = 40, row = 0;
-      for (var y = S.y0; y < S.y0 + S.h * G; y += sp * 0.87, row++) for (var x = S.x0 + (row % 2 ? sp / 2 : 0); x < S.x0 + S.w * G; x += sp) if (samp(S, x, y) >= 17) cand.push([x, y]);
-      if (!cand.length && S.max >= 13) cand.push([S.ax, S.ay]); if (!cand.length) return; cand = cand.slice(0, 7);
+    U.forEach(function (u, ui) { if (z[ui] !== 'housing') return; var S = sdOf(B, u), cand = [], sp = M.housingGrid, row = 0;
+      for (var y = S.y0; y < S.y0 + S.h * G; y += sp * 0.87, row++) for (var x = S.x0 + (row % 2 ? sp / 2 : 0); x < S.x0 + S.w * G; x += sp) if (samp(S, x, y) >= M.housingEdge) cand.push([x, y]);
+      if (!cand.length && S.max >= 13) cand.push([S.ax, S.ay]);
+      // (16 Dec 2026) a parcel too narrow for a tower (under 26 m) takes a low slab along its length, 4–6 floors (it was left a courtyard): its axis the
+      //   parcel's own, as long as it stays 1.5 m more than its half-width inside the parcel, at most M.slabMax long; a short parcel takes a small block as long as it is wide
+      if (!cand.length) { if (!M.slabs || S.max < 5) return; var mx = 0, my = 0, sxx = 0, sxy = 0, syy = 0, m = u.cells.length, k2; for (k2 = 0; k2 < m; k2++) { mx += u.cells[k2] % B.W; my += (u.cells[k2] / B.W) | 0; } mx /= m; my /= m;
+        for (k2 = 0; k2 < m; k2++) { var ddx = u.cells[k2] % B.W - mx, ddy = ((u.cells[k2] / B.W) | 0) - my; sxx += ddx * ddx; sxy += ddx * ddy; syy += ddy * ddy; }
+        var th2 = 0.5 * Math.atan2(2 * sxy, sxx - syy), cx2 = Math.cos(th2), sy2 = Math.sin(th2), rb2 = Math.min(S.max * 0.7, 7), a0 = 0, a1 = 0;
+        while (a1 < M.slabMax && samp(S, S.ax + cx2 * (a1 + 2), S.ay + sy2 * (a1 + 2)) >= rb2 + 1.5) a1 += 2; while (a1 - a0 < M.slabMax && samp(S, S.ax - cx2 * (-a0 + 2), S.ay - sy2 * (-a0 + 2)) >= rb2 + 1.5) a0 -= 2;
+        var len2 = Math.max(a1 - a0, 2 * rb2); if (rb2 < 3.5) return; var mid = (a0 + a1) / 2, h2 = (4 + Math.round(2 * field(S.ax, S.ay))) * M.floorHousing;
+        towersH.push({ x: S.ax + cx2 * mid, y: S.ay + sy2 * mid, h: h2, ra: len2 / 2, rb: rb2, rot: th2, parcel: ui, cluster: Pk.own[ui], low: true }); return; }
+      cand = cand.slice(0, M.housingMax);
       var ylo = Infinity, yhi = -Infinity; cand.forEach(function (c) { if (c[1] < ylo) ylo = c[1]; if (c[1] > yhi) yhi = c[1]; });
       cand.forEach(function (c) { var nth = yhi - ylo < 1 ? 0.5 : (c[1] - ylo) / (yhi - ylo), h = (21.6 + 36 * field(c[0], c[1])) * (0.72 + 0.5 * nth) * (0.88 + 0.24 * R()), q = R(), kind = q < 0.4 ? 0 : q < 0.75 ? 1 : 2;
         var ra = [9 + 2 * R(), 12 + 3 * R(), 9.5 + 2 * R()][kind], rb = ra * [0.85 + 0.15 * R(), 0.6 + 0.2 * R(), 1][kind], len = kind === 2 ? 9 + 6 * R() : 0, rot = (R() - 0.5) * 1.2, room = samp(S, c[0], c[1]);
@@ -781,18 +791,19 @@
       for (q = 0; q < u.cells.length; q += 5) { var cx = B.ox + (u.cells[q] % W + 0.5) * G, cy = B.oy + (((u.cells[q] / W) | 0) + 0.5) * G; cd.push([cx, cy, samp(S, cx, cy)]); }
       while (pb.length < want) { var best = null, bs = 9; cd.forEach(function (p) { var m = p[2]; pb.forEach(function (b) { m = Math.min(m, Math.hypot(p[0] - b[0], p[1] - b[1]) * 0.45); }); if (m > bs) { bs = m; best = p; } }); if (!best) break; pb.push(best); }
       pb.forEach(function (p, i) { var a = Math.max(11, Math.min(46, p[2] * 1.25)); towersC.push({ x: p[0], y: p[1], a: a, b: a * (0.62 + 0.16 * hsh(ui * 3 + i)), rot: hsh(ui * 11 + i) * Math.PI, n: Math.max(3, Math.round(nmax * Math.max(0.5, Math.min(1, a / 34)))), dx: (hsh(ui + i * 5) - 0.5) * 12, dy: (hsh(ui * 2 + i * 7) - 0.5) * 12, ph: hsh(ui * 13 + i) * 6.283, parcel: ui, cluster: Pk.own[ui] }); }); });
-    var AN = M.anneal && M.anneal.steps > 0 ? anneal(B, Pk, M, towersO, towersH, towersC, field, R) : null;
+    var AN = M.anneal && M.anneal.steps > 0 ? anneal(B, Pk, M, towersO, towersH.filter(function (t) { return !t.low; }), towersC, field, R) : null;   // the low slabs (under 22 m) stay as the rule puts them
     if (AN) { towersH = towersH.filter(function (t) { return !t.off; }); towersO = towersO.filter(function (t) { return !t.off; }); towersC = towersC.filter(function (t) { return !t.off; }); }
     st.shops = towersC.length; st.hShopTop = towersC.reduce(function (m, t) { return Math.max(m, t.n * M.floorShop); }, 0);   // (15 Dec 2026, late) the shops' masses as drawn (engine/build.js), for the panel: st.commercial and st.hShop are the plan's slabs
     towersO.forEach(function (t) { var c = cent[t.cluster].p; drum(out, 'office', t.x, t.y, t.r, t.r * 0.86, t.rot, M.deckTop - 0.1, t.h, 0.93, c[0] - t.x, c[1] - t.y, 5);
       st.office++; if (t.h > st.hOffice) st.hOffice = t.h; gfa[t.cluster].office += Math.PI * t.r * t.r * 0.86 * Math.floor((t.h - M.deckTop) / M.floorOffice); });
     towersH.forEach(function (t) { drum(out, 'housing', t.x, t.y, t.ra, t.rb, t.rot, 0, t.h, 0.97, 0.3, -1, 5);
-      st.housing++; if (t.h > st.hHousing) st.hHousing = t.h; if (t.h < st.hHousingMin) st.hHousingMin = t.h; gfa[t.cluster].housing += Math.PI * t.ra * t.rb * Math.round(t.h / M.floorHousing); });
+      st.housing++; if (!t.low && t.h > st.hHousing) st.hHousing = t.h; if (!t.low && t.h < st.hHousingMin) st.hHousingMin = t.h; gfa[t.cluster].housing += (t.low ? 3.6 : Math.PI) * t.ra * t.rb * Math.round(t.h / M.floorHousing); if (t.low) st.slabs = (st.slabs || 0) + 1; });   // a slab is a rounded box, not an oval
     // bridges: office to office, housing to housing; the shortest set that joins each group
     if (M.bridges) { var E = []; for (i = 0; i < towersO.length; i++) for (k = i + 1; k < towersO.length; k++) { var d = Math.hypot(towersO[i].x - towersO[k].x, towersO[i].y - towersO[k].y); if (d < M.officeSpan && d - towersO[i].r - towersO[k].r <= M.spanMax) E.push([i, k, d]); }
       forest(towersO.length, E).forEach(function (e, n) { var a = towersO[e[0]], b = towersO[e[1]], zt = Math.max(M.clear + 8, [0.6, 0.42, 0.5][n % 3] * Math.min(a.h, b.h) * 0.86), sp = Math.max(0, e[2] - a.r - b.r), low = bridge(out, 'bridgeOffice', [a.x, a.y], [b.x, b.y], zt, 7, Math.max(2, Math.min(4.3, sp / 14)), 0.12, 2.5, M.clear);
         st.bridgeOffice++; if (low < st.lowBridge) st.lowBridge = low; if (sp > st.bridgeLongest) st.bridgeLongest = sp; spans.push({ use: 'office', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp }); }); }
-    var E2 = []; for (i = 0; i < towersH.length; i++) for (k = i + 1; k < towersH.length; k++) { d = Math.hypot(towersH[i].x - towersH[k].x, towersH[i].y - towersH[k].y); if (d < M.housingSpan) E2.push([i, k, d * (towersH[i].parcel === towersH[k].parcel ? 1 : 1.6)]); }
+    var E2 = []; for (i = 0; i < towersH.length; i++) for (k = i + 1; k < towersH.length; k++) { if (towersH[i].low || towersH[k].low) continue;   // no sky bridge to a low block (under the bridges' clear height)
+      d = Math.hypot(towersH[i].x - towersH[k].x, towersH[i].y - towersH[k].y); if (d < M.housingSpan) E2.push([i, k, d * (towersH[i].parcel === towersH[k].parcel ? 1 : 1.6)]); }
     var HF = forest(towersH.length, E2);
     // the walkway branches out: a collar round each housing tower, a branch to the nearest edge of the deck, the towers of one parcel joined
     var topM = new Uint8Array(N), hp = new Uint8Array(N);
@@ -830,6 +841,6 @@
     T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.6.2', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
