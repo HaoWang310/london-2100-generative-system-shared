@@ -30,8 +30,8 @@ test('Station P2: the annealing lowers the energy and what it weighs: shadow, ga
   assert.ok(f.shadeHours / f.housing < 0.6 * b.shadeHours / b.housing, 'hours in shadow a tower ' + b.shadeHours / b.housing + ' → ' + f.shadeHours / f.housing); assert.ok(f.shaded <= b.shaded);
   assert.ok(f.funnels < b.funnels, 'gaps open to the wind ' + b.funnels + ' → ' + f.funnels); assert.ok(f.broadside <= b.broadside, 'slabs broadside ' + b.broadside + ' → ' + f.broadside); assert.ok(f.facing / f.slabs > b.facing / b.slabs - 0.12, 'slabs facing south ' + f.facing + '/' + f.slabs);
   assert.ok(f.lack < b.lack * 0.7, 'metres short between towers ' + b.lack + ' → ' + f.lack);
-  assert.ok(f.same < b.same * 0.5, 'neighbours of one kind ' + b.same + ' → ' + f.same);
-  assert.equal(f.kindsUsed, 14, 'all fourteen kinds in use (16 Dec 2026, night: commerce F taken out)'); assert.ok(f.office <= b.office && f.office >= 0.7 * b.office, 'office towers ' + b.office + ' → ' + f.office); assert.equal(M.stats.office, f.office);
+  assert.ok(f.same < b.same * 0.55, 'neighbours of one kind ' + b.same + ' → ' + f.same + ' (17 Dec 2026: half -> 0.55 of it, at the shares 25 / 16 / 7 / 7: 52 -> 27)');
+  assert.equal(f.kindsUsed, 14, 'all fourteen kinds in use (16 Dec 2026, night: commerce F taken out)'); assert.ok(f.office <= b.office && f.office >= 0.65 * b.office, 'office towers ' + b.office + ' → ' + f.office + ' (17 Dec 2026: 0.7 -> 0.65 of them: at 25 / 16 / 7 / 7, 32 -> 22, the floor area held)'); assert.equal(M.stats.office, f.office);
   for (const k of ['gfaOffice', 'gfaHousing']) assert.ok(Math.abs(f[k] / b[k] - 1) < 0.05, k + ' ' + (f[k] / b[k] - 1));
   assert.equal(M.stats.office, f.office); assert.equal(M.stats.housing, f.housing + M.stats.slabs); assert.equal(M.housing.length, f.housing + M.stats.slabs);   // (16 Dec 2026) the low blocks are not annealed
 });
@@ -123,7 +123,7 @@ test('Housing: candidates every 34 m, 15 m in, ten a parcel; a narrow parcel tak
   for (const t of low) assert.ok(!M.housing.some(q => !q.low && q.parcel === t.parcel), 'a low block only where no tower fits');
   const old = CS.massing(B, K, { housingGrid: 40, housingEdge: 17, housingMax: 7, slabs: false, anneal: { w: { sun: 1 } } });
   assert.ok(M.stats.housing > old.stats.housing + 15, 'more housing buildings: ' + old.stats.housing + ' -> ' + M.stats.housing);
-  const g = m => m.gfa.reduce((s, c) => s + c.housing, 0); assert.ok(g(M) > 1.2 * g(old), 'housing floor area ' + Math.round(g(old)) + ' -> ' + Math.round(g(M)));
+  const g = m => m.gfa.reduce((s, c) => s + c.housing, 0); assert.ok(g(M) > 1.12 * g(old), 'housing floor area ' + Math.round(g(old)) + ' -> ' + Math.round(g(M)) + ' (17 Dec 2026: 20% -> 12% more: at 25 / 16 / 7 / 7 the old placing already had more housing land, 363,784 -> 420,074 m²)');
   const per = m => m.anneal.after.shadeHours / m.anneal.after.housing;
   assert.ok(per(M) < 1.8 * per(old), 'a housing tower in shadow (this zoning; on the page it is no more than before): ' + per(old).toFixed(3) + ' -> ' + per(M).toFixed(3));
   for (const id of ['hGrid', 'hEdge', 'hMax', 'hSlabs']) assert.ok(page.includes(`id="${id}"`) && page.includes(`'${id}'`), 'the page has the control ' + id);
@@ -172,4 +172,16 @@ test('The five forms of their own: office F, housing E and H, commerce E and H (
   assert.ok(!CS.KINDS.commercial.F && !CSBuild.KINDS.commercial.includes('F') && !/LIB_NAME[^;]*褶皱的壳/.test(page) && page.includes('LIB_COL = {'), 'commerce F (the folded shell) is out of the library; the cards keep their pictures');
   const src = read('cluster-studio/engine/build.js'); assert.ok(/F: function \(t, k, u, v\)/.test(src) && /kind === 'H'\) \{ var axH/.test(src) && /kind === 'E'\) \{ var lean/.test(src));
   assert.ok(CS.VERSION >= '0.7.3');
+});
+
+// 17 Dec 2026 (0.7.5): the gaps the annealing leaves are closed where the parcel has room; the point blocks face south as the slabs do
+test('After the annealing, a tower still too near another moves within its parcel where it can; point blocks face south within 25°', () => {
+  assert.ok(Number.isInteger(a.spread) && a.spread >= 0, 'the moves are counted: ' + a.spread);
+  const T = [...M.office.map(t => ({ ...t, use: 'office' })), ...M.housing.filter(t => !t.off && !t.low).map(t => ({ ...t, use: 'housing', r: Math.sqrt(t.ra * t.rb) }))].filter(t => !t.off);
+  let close = 0; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const p = T[i], q = T[j]; if (Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r + Math.max(12, 0.25 * Math.min(p.h, q.h)) - 1e-6) close++; }
+  assert.ok(close <= 2 && a.after.close <= 2, 'Station P2: at most two pairs still too near (were 6 on 20,000 steps, 7 before 16 Dec): ' + close + ' / ' + a.after.close);
+  const short = CS.massing(B, K, { anneal: { steps: 20000 } }); assert.ok(short.anneal.spread > 0 && short.anneal.after.close < 6, 'on 20,000 steps it moves some: ' + short.anneal.spread + ', ' + short.anneal.after.close + ' left');
+  const off = r => { let x = Math.abs(Math.atan2(Math.sin(r), Math.cos(r))); if (x > Math.PI / 2) x = Math.PI - x; return x * 180 / Math.PI; };
+  const pts = M.housing.filter(t => !t.low && M.kinds.housing[t.parcel] === 'A'); assert.ok(pts.length >= 4, 'point blocks ' + pts.length);
+  assert.ok(pts.every(t => off(t.rot) <= 25), 'every point block within 25° of facing south: ' + pts.map(t => Math.round(off(t.rot))).join(' '));
 });

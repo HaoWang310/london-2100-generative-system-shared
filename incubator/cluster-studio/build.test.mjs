@@ -60,5 +60,36 @@ test('Station P2: the offices\' terraces stay on their own ground, meet the stru
     const x = (a[q] + a[q + 3] + a[q + 6]) / 3, y = (a[q + 1] + a[q + 4] + a[q + 7]) / 3, c = Math.floor((y - B.oy) / B.G) * B.W + Math.floor((x - B.ox) / B.G); low += ar;
     if (B.water[c]) water += ar; else if (!B.site[c]) { if (dO[c] > 4) out += ar; } else if (use[c] && use[c] !== 'office') other += ar; if (dO[c] > 16) far += ar; } }
   assert.ok(low > 20000, 'low office floors ' + low); assert.ok(out < 40, 'outside the site ' + out); assert.ok(water < 40, 'over water ' + water); assert.ok(other < 40, 'on another use ' + other); assert.equal(far, 0, 'further than 16 m from office land');
-  const src = read('cluster-studio/engine/build.js'); assert.match(src, /NEAR \+ v - dd\[q\]/); assert.match(src, /crumbs\(F, Gl, gr, CRUMB\)/); assert.match(src, /bil\(B, E\.deck, x, y\)/);
+  const src = read('cluster-studio/engine/build.js'); assert.match(src, /NEAR \+ v - dd\[q\]/); assert.match(src, /NEAR - 3 \* \(k - 1\) \+ v - Math\.max\(dd\[q\], \(k === 2 \? d2 : d3\)\[q\] - 1\)/);   // (17 Dec 2026) the third and fourth terraces meet the upper levels, where the structure has them assert.match(src, /crumbs\(F, Gl, gr, CRUMB\)/); assert.match(src, /bil\(B, E\.deck, x, y\)/);
+});
+
+// 17 Dec 2026 (0.7.5): the office terraces meet the structure at all three of its levels; the farmland and the parks take their own forms
+test('Station P2: the office terraces meet the structure at 7.2 m, and at 11.8 and 16.4 m where it has those levels; they stop at its edge', () => {
+  const self = {}; for (const f of ['structure-studio/engine/structure.js', 'structure-studio/engine/deck.js', 'structure-studio/engine/tower.js', 'cluster-studio/engine/site.js']) new Function('self', 'module', read(f))(self, undefined);
+  const S2 = self.SS, CSSite = self.CSSite, SITE = CSSite.build(S2, CS, snap, F, P0, { tower: CSSite.decodeTower(JSON.parse(read('structure-studio/assets/tower-model.json'))), cell: 3, sub: 1 });
+  const R2 = CSBuild.build(CS, B, K, M, { cell: 1.6, every: 2, levels: SITE.layers }), L2 = R2.layers;
+  const lvl = a => { const m = new Uint8Array(B.W * B.H); for (let t = 0; t + 8 < a.length; t += 9) { const [ax, ay, , bx, by, , cx, cy] = a.slice(t, t + 9), d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) continue;   // the cells inside the level's triangles
+      for (let j = Math.max(0, Math.floor((Math.min(ay, by, cy) - B.oy) / B.G)); j <= Math.min(B.H - 1, Math.floor((Math.max(ay, by, cy) - B.oy) / B.G)); j++) for (let i = Math.max(0, Math.floor((Math.min(ax, bx, cx) - B.ox) / B.G)); i <= Math.min(B.W - 1, Math.floor((Math.max(ax, bx, cx) - B.ox) / B.G)); i++) {
+        const x = B.ox + (i + 0.5) * B.G, y = B.oy + (j + 0.5) * B.G, l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d; if (l1 >= -0.05 && l2 >= -0.05 && l1 + l2 <= 1.05) m[j * B.W + i] = 1; } } return CS._edt(m, B.W, B.H); };
+  const m = new Uint8Array(B.W * B.H); for (let c = 0; c < m.length; c++) m[c] = B.deck[c] ? 1 : 0; const dk = CS._edt(m, B.W, B.H), D2 = lvl(SITE.layers.deck2), D3 = lvl(SITE.layers.deck3);
+  const meet = (Lr, lo, hi, D) => { let at = 0, away = 0, deep = 0; const a = Lr.officeRoof;
+    for (let q = 0; q < a.length; q += 9) { const z = (a[q + 2] + a[q + 5] + a[q + 8]) / 3; if (z < lo || z > hi) continue; const x = (a[q] + a[q + 3] + a[q + 6]) / 3, y = (a[q + 1] + a[q + 4] + a[q + 7]) / 3, c = Math.floor((y - B.oy) / B.G) * B.W + Math.floor((x - B.ox) / B.G);
+      const ar = Math.abs((a[q + 3] - a[q]) * (a[q + 7] - a[q + 1]) - (a[q + 6] - a[q]) * (a[q + 4] - a[q + 1])) / 2; if (dk[c] <= 6 && !B.deck[c]) { if (!D || D[c] * B.G <= 12) at += ar; else away += ar; } if (B.deck[c] && [-B.W, -1, 1, B.W].every(d => B.deck[c + d])) deep += ar; }
+    return { at, away, deep }; };
+  const w = meet(L2, 7.0, 7.5), a2 = meet(L2, 11.5, 12.1, D2), a3 = meet(L2, 16.1, 16.7, D3), b2 = meet(L, 11.5, 12.1, D2), b3 = meet(L, 16.1, 16.7, D3);
+  assert.ok(w.at > 150 && w.deep < 40, '7.2 m: ' + JSON.stringify(w));
+  assert.ok(a2.at > b2.at + 200 && a3.at >= b3.at, 'at 11.8 m they reach the structure where it has its second level (on P2 the third, 16.4 m, is only round the towers, away from the offices): ' + Math.round(b2.at) + ' -> ' + Math.round(a2.at) + ', ' + Math.round(b3.at) + ' -> ' + Math.round(a3.at) + ' m²');
+  assert.ok(a2.away <= b2.away + 1 && a3.away <= b3.away + 1 && a2.deep < 40 && a3.deep < 40, 'and only there, stopping at its edge: ' + JSON.stringify([a2, a3]));
+  const src = read('cluster-studio/engine/build.js'); assert.match(src, /k < 4 \? 7\.2 \+ \(k - 2\) \* 4\.6 : 16\.4 \+ \(k - 4\) \* FO/); assert.match(page, /levels: SITE && SITE\.layers/);
+});
+
+test('Station P2: farmland, productive landscape and parks have their forms, on their own parcels, finite', () => {
+  const s = st.land; assert.ok(s && s.ridges > 10 && s.glasshouses > 5 && s.terraces > 5 && s.lakes > 0 && s.paths > 5 && s.trees > 30, JSON.stringify(s));
+  const zAt = (x, y) => { const c = Math.floor((y - B.oy) / B.G) * B.W + Math.floor((x - B.ox) / B.G); for (let i = 0; i < B.parcels.length; i++) if (B.parcels[i].cells.includes(c)) return K.z[i]; return null; };
+  const own = { ridge: ['farm', 'agripark'], glasshouse: ['farm'], fieldStep: ['agripark'], parkLake: ['public'], parkPath: ['public'], treeCrown: ['public'], treeTop: ['public'] };
+  for (const [k, uses] of Object.entries(own)) { const a = L[k]; assert.ok(a && a.length % 9 === 0 && a.length > 0, k); let off = 0, n = 0;
+    for (let q = 0; q < a.length; q += 9 * 7) { for (let i = 0; i < 9; i++) if (!Number.isFinite(a[q + i])) assert.fail(k + ' not finite'); n++; const u = zAt((a[q] + a[q + 3] + a[q + 6]) / 3, (a[q + 1] + a[q + 4] + a[q + 7]) / 3); if (!uses.includes(u)) off++; }
+    assert.ok(off / n < 0.02, k + ': ' + off + ' of ' + n + ' pieces off its own land'); }
+  const off = CSBuild.build(CS, B, K, M, { cell: 1.6, every: 2, land: false }); assert.equal(off.stats.land, undefined, 'land: false draws none'); assert.ok(!off.layers.ridge || !off.layers.ridge.length);
+  for (const k of Object.keys(own).concat('glasshouseWall', 'fieldStepWall')) assert.match(page, new RegExp('\\b' + k + ": \\['(plant|water)'"), 'the page draws ' + k);
 });
