@@ -54,9 +54,9 @@
     account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
     // (12 Dec 2026) the loop: a site within `reach` of one of Loop City's stations takes the shares of that station's kind; a site further away, or with
     //   less than `minLand` of parcels, keeps the defaults above. The primary stations keep the defaults (Station P2 is one).
-    loop: { reach: 5000, minLand: 100000, share: { primary: { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 },   // (16 Dec 2026) was 22 / 14 / 10 / 9 (the defaults above): counted by the floors drawn, Station P2 had 2.1 jobs a resident and 7.4 m² of park each
-                                                   airport: { housing: 0.26, public: 0.12, office: 0.14, commercial: 0.11 },
-                                                   secondary: { housing: 0.18, public: 0.14, office: 0.06, commercial: 0.06 } } }
+    loop: { reach: 5000, minLand: 100000, share: { primary: { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 },   // (16 Dec 2026) was 22 / 14 / 10 / 9: counted by the floors drawn, Station P2 had 2.1 jobs a resident and 7.4 m² of park each
+                                                   airport: { housing: 0.26, public: 0.16, office: 0.11, commercial: 0.09 },   // (16 Dec 2026, night) was 26 / 12 / 14 / 11: 4.8 m² of park a resident
+                                                   secondary: { housing: 0.21, public: 0.16, office: 0.04, commercial: 0.05 } } }   // (16 Dec 2026, night) was 18 / 14 / 6 / 6: 1.8 jobs a resident, as many as a primary station
   };
   function merge(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in (b || {})) if (b[k] !== undefined) o[k] = (a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) ? merge(a[k], b[k]) : b[k]; return o; }
   // (12 Dec 2026) one size, the smaller of [m2, share of the land]; and how near a share can be held: 0.4 points, or half the middle-sized parcel where
@@ -871,6 +871,6 @@
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.3', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.4', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
