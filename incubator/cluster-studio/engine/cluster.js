@@ -42,7 +42,7 @@
     street: { footway: 1.5, corner: 4, lot: 2 },
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60,
               // (18 Dec 2026) step 4 anneals the bridges: whether (bridgeAnneal), what it weighs (bridgeW: wind, sun, level), and the wind over which a bridge is glazed (glaze; 1.5: none)
-              bridgeAnneal: true, bridgeW: { wind: 1, sun: 1, level: 1 }, glaze: 0.8,
+              bridgeAnneal: true, bridgeW: { wind: 1, sun: 1, level: 1 }, glaze: 0.8, bridgeHigh: true, rideW: 1.5,
             // (16 Dec 2026) the floor area each form is drawn with (engine/build.js), as a share of the massing's estimate of it (a drum's floors), measured on Station P2 and
             //   four loop sites: the annealing weighs a settlement's floor area with them, as CS.account counts it from the forms drawn. A kind drawn as another takes that one's
             formArea: { office: { A: 1.77, B: 1.52, D: 1.65, E: 1.70, F: 1.75 }, housing: { A: 1.02, B: 1.77, E: 0.82, F: 3.08, H: 0.85, R: 1.02 }, commercial: { C: 0.98, E: 0.91, H: 1.52, I: 0.85 } },   // (16 Dec 2026, night) the six new forms measured on P2 and four loop sites
@@ -148,6 +148,18 @@
       quad([s[0], s[1], s[4]], [s[2], s[3], s[4]], [u[2], u[3], u[4]], [u[0], u[1], u[4]]); quad([s[0], s[1], s[5]], [s[0], s[1], s[4]], [u[0], u[1], u[4]], [u[0], u[1], u[5]]);
       quad([s[2], s[3], s[4]], [s[2], s[3], s[5]], [u[2], u[3], u[5]], [u[2], u[3], u[4]]); quad([s[2], s[3], s[5]], [s[0], s[1], s[5]], [u[0], u[1], u[5]], [u[2], u[3], u[5]]); }
     return low; }
+  // (18 Dec 2026) the frame of a glass gallery: a post every ~3 m on both faces, along the same curve as bridge()
+  function mullions(out, layer, p, q, zTop, w, hgt, bulge, camber, every) { var A = out[layer] || (out[layer] = []), dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy); if (L < 1) return 0;
+    var nx = -dy / L, ny = dx / L, pts = bez(p, [p[0] + dx * 0.33 + nx * bulge * L, p[1] + dy * 0.33 + ny * bulge * L], [p[0] + dx * 0.66 + nx * bulge * L, p[1] + dy * 0.66 + ny * bulge * L], q, 48), cum = [0], i, n = 0;
+    for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    var tot = cum[cum.length - 1], k = Math.max(2, Math.round(tot / every)), s0 = 0.08 * tot, s1 = 0.92 * tot, hs = 0.13;
+    function post(x, y, ux, uy, z0, z1) { var vx = -uy, vy = ux, c = [[x - ux * hs - vx * hs, y - uy * hs - vy * hs], [x + ux * hs - vx * hs, y + uy * hs - vy * hs], [x + ux * hs + vx * hs, y + uy * hs + vy * hs], [x - ux * hs + vx * hs, y - uy * hs + vy * hs]];
+      for (var m = 0; m < 4; m++) { var a = c[m], b = c[(m + 1) % 4]; A.push(a[0], a[1], z0, b[0], b[1], z0, b[0], b[1], z1, a[0], a[1], z0, b[0], b[1], z1, a[0], a[1], z1); } }
+    for (var j = 0; j <= k; j++) { var sv = s0 + (s1 - s0) * j / k; for (i = 1; i < cum.length && cum[i] < sv; i++); var f = (sv - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), t = (i - 1 + f) / (pts.length - 1),
+        x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, tx = pts[i][0] - pts[i - 1][0], ty = pts[i][1] - pts[i - 1][1], tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl,
+        e = Math.pow(Math.abs(2 * t - 1), 3), hw = w * (1 + 2 * e) / 2, zt = zTop + camber * Math.sin(Math.PI * t);
+      post(x - uy * hw, y + ux * hw, ux, uy, zt, zt + hgt); post(x + uy * hw, y - ux * hw, ux, uy, zt, zt + hgt); n++; }
+    return n; }
   // minimum spanning forest: edges [i, j, weight]
   function forest(n, edges) { var par = []; for (var i = 0; i < n; i++) par.push(i); function find(a) { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }
     return edges.slice().sort(function (a, b) { return a[2] - b[2]; }).filter(function (e) { var a = find(e[0]), b = find(e[1]); if (a === b) return false; par[a] = b; return true; }); }
@@ -162,7 +174,7 @@
     function find(a) { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }
     function pieces() { for (i = 0; i < n; i++) par[i] = i; var p = n; for (e = 0; e < nE; e++) if (on[e]) { var a = find(C[e].i), b = find(C[e].k); if (a !== b) { par[a] = b; p--; } } return p; }
     for (i = 0; i < n; i++) par[i] = i; var p0 = n; for (e = 0; e < nE; e++) { var a0 = find(C[e].i), b0 = find(C[e].k); if (a0 !== b0) { par[a0] = b0; p0--; } }
-    function cost() { var c = 0; for (e = 0; e < nE; e++) if (on[e]) c += C[e].cost[hz[e]]; return c + W.join * (pieces() - p0); }
+    function cost() { var c = 0; for (e = 0; e < nE; e++) if (on[e]) c += C[e].cost[hz[e]]; return c + W.join * (pieces() - p0) + (opt.extra ? opt.extra(on, hz) : 0); }
     opt.start.forEach(function (e0) { on[e0[0]] = 1; hz[e0[0]] = e0[1]; }); var E0 = cost(), E = E0, best = E, bOn = on.slice(), bHz = hz.slice(), steps = opt.steps, kept = 0;
     for (var s = 0; s < steps && nE; s++) { var Tm = 0.4 * Math.pow(0.01, s / steps), x = Math.floor(rnd() * nE), o0 = on[x], h0 = hz[x];
       if (on[x] && C[x].cost.length > 1 && rnd() < 0.45) hz[x] = (h0 + (rnd() < 0.5 ? 1 : C[x].cost.length - 1)) % C[x].cost.length; else { on[x] = 1 - on[x]; if (on[x]) hz[x] = Math.floor(rnd() * C[x].cost.length); }
@@ -171,7 +183,7 @@
   }
   // the cost of one bridge at each of its heights (see bridgeAnneal)
   function bridgeCosts(c, Z, all, env, W, spanMax) { var a = c.a, b = c.b, L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, cross = Math.abs(ux * env.WY - uy * env.WX), wd = c.w;
-    c.cross = cross; c.wind = []; c.sun = []; c.cost = []; c.z = []; c.expo = [];
+    c.cross = cross; c.wind = []; c.sun = []; c.cost = []; c.z = []; c.expo = []; c.gsun = [];
     Z.forEach(function (z) { var th = c.dep, hit = false, sh = 0, k, t;
       for (k = 1; k <= 5; k++) { var px = a.x + (b.x - a.x) * k / 6, py = a.y + (b.y - a.y) * k / 6, cover = false;
         for (t = 0; t < all.length; t++) { var o = all[t]; if (o === a || o === b) continue; var vx = o.x - px, vy = o.y - py;
@@ -179,11 +191,15 @@
           if (!cover && o.top > z) { var al = vx * env.WX + vy * env.WY, lt = Math.abs(vx * env.WY - vy * env.WX); if (al > 0 && al < 150 && lt < o.r + 4) cover = true; } }
         if (cover) sh++; }
       if (hit) return;   // through a third tower: not at this height
-      var wind = cross * Math.pow(z / 10, 0.22) * (1 - 0.6 * sh / 5) * (0.5 + c.span / 60), fh = 0;
+      var wind = cross * Math.pow(z / 10, 0.22) * (1 - 0.6 * sh / 5) * (0.5 + c.span / 60), fh = 0, COL = env.cols ? [-0.8, -0.4, 0, 0.4, 0.8] : [0];
       for (t = 0; t < all.length; t++) { var h = all[t]; if (!h.fl) continue; for (var q = 0; q < env.SUN.length; q++) { var sn = env.SUN[q], den = sn[0] * uy - sn[1] * ux; if (Math.abs(den) < 1e-6) continue;
-        var fx = h.x + sn[0] * h.r, fy = h.y + sn[1] * h.r, qx = a.x - fx, qy = a.y - fy, al2 = (qx * uy - qy * ux) / den, sp2 = (qx * sn[1] - qy * sn[0]) / den; if (al2 <= 0 || sp2 < -wd / 2 || sp2 > L + wd / 2) continue;
-        for (var f = 0; f < h.fl; f++) { var zr = (f + 0.5) * 3.6 + al2 / sn[2]; if (zr > z - th && zr < z + 0.5) fh++; } } }
-      c.z.push(z); c.expo.push(cross * Math.pow(z / 10, 0.22) * (1 - 0.6 * sh / 5)); c.wind.push(wind); c.sun.push(fh / env.SUN.length); c.cost.push(0.4 + 0.6 * c.span / spanMax + W.wind * wind + W.sun * fh / env.SUN.length + W.level * Math.abs(z - c.zr) / c.zr); });   // level: off the rule's height (the towers' sky lobbies)
+        for (var cc = 0; cc < COL.length; cc++) { var kk = COL[cc], co = Math.sqrt(1 - kk * kk);
+        var fx = h.x + (sn[0] * co - sn[1] * kk) * h.r, fy = h.y + (sn[1] * co + sn[0] * kk) * h.r, qx = a.x - fx, qy = a.y - fy, al2 = (qx * uy - qy * ux) / den, sp2 = (qx * sn[1] - qy * sn[0]) / den; if (al2 <= 0 || sp2 < -wd / 2 || sp2 > L + wd / 2) continue;
+        for (var f = 0; f < h.fl; f++) { var zr = (f + 0.5) * 3.6 + al2 / sn[2]; if (zr > z - th && zr < z + 0.5) fh += 1 / COL.length; } } } }
+      var gs = 0; if (env.gnd) { var GM = env.gnd; for (q = 0; q < env.SUN.length; q++) { var sq = env.SUN[q], ox2 = -sq[0] * z * sq[2], oy2 = -sq[1] * z * sq[2], ns = Math.max(2, Math.ceil(L / GM.G)), nw = Math.max(1, Math.round(wd / GM.G));
+        for (var s2 = 0; s2 < ns; s2++) for (var w2 = 0; w2 < nw; w2++) { var tt = (s2 + 0.5) / ns, ww = ((w2 + 0.5) / nw - 0.5) * wd, gx = a.x + (b.x - a.x) * tt - uy * ww + ox2, gy = a.y + (b.y - a.y) * tt + ux * ww + oy2,
+          ci = Math.floor((gx - GM.ox) / GM.G), cj = Math.floor((gy - GM.oy) / GM.G); if (ci >= 0 && cj >= 0 && ci < GM.W && cj < GM.H && GM.m[cj * GM.W + ci]) gs += (L / ns) * (wd / nw); } } gs /= env.SUN.length; }
+      c.z.push(z); c.expo.push(cross * Math.pow(z / 10, 0.22) * (1 - 0.6 * sh / 5)); c.wind.push(wind); c.sun.push(fh / env.SUN.length); c.gsun.push(gs); c.cost.push(0.4 + 0.6 * c.span / spanMax + W.wind * wind + W.sun * fh / env.SUN.length + (W.gsun || 0) * gs + W.level * Math.abs(z - c.zr) / c.zr); });   // level: off the rule's height (the towers' sky lobbies)
     return c.z.length > 0; }
 
   // ---- the grid of a site -----------------------------------------------------------------------------------
@@ -886,10 +902,19 @@
     // bridges: office to office, housing to housing; the shortest set that joins each group
     // (18 Dec 2026) the towers as the bridges see them, and the sun and wind of the annealing
     var BA = M.bridgeAnneal !== false, AW = (M.anneal && M.anneal.w) || DEF.mass.anneal.w, AL = (M.anneal && M.anneal.lat) || 51.5, ABr = (M.anneal && M.anneal.bearing) || 225,
-      ENV = { WX: Math.sin(ABr * Math.PI / 180), WY: Math.cos(ABr * Math.PI / 180), SUN: [-3, -1.5, 0, 1.5, 3].map(function (hh) { var L = AL * Math.PI / 180, ha = hh * 15 * Math.PI / 180, alt = Math.asin(Math.cos(L) * Math.cos(ha)), az = Math.atan2(-Math.sin(ha), -Math.sin(L) * Math.cos(ha)); return [Math.sin(az), Math.cos(az), 1 / Math.tan(alt)]; }) },
-      BWu = M.bridgeW || DEF.mass.bridgeW, BW = { wind: BWu.wind, sun: 0.1 * BWu.sun, join: 4, level: 0.3 * BWu.level }, ALL = towersO.map(function (t) { return { x: t.x, y: t.y, r: t.r, top: t.h }; }).concat(towersH.map(function (t) { return { x: t.x, y: t.y, r: Math.sqrt(t.ra * t.rb), top: t.h, fl: Math.round(t.h / M.floorHousing) }; })), nO = towersO.length;
-    st.bridgeAnneal = null; st.bridgeGlass = 0; var bA = { office: null, housing: null }, GLAZE = M.glaze >= 1.5 ? Infinity : M.glaze;   // a bridge in the wind (exposure over 0.8: broadside, high, unsheltered) is glazed; one in the lee or along the wind open
-    function bSum(C, edges) { var r = { n: edges.length, wind: 0, sun: 0, broadside: 0, span: 0, z: 0, glass: 0 }; edges.forEach(function (e) { var c = C[e[0]]; r.wind += c.expo[e[1]]; r.sun += c.sun[e[1]]; r.span += c.span; r.z += c.z[e[1]]; if (c.cross > 0.7) r.broadside++; if (c.expo[e[1]] > GLAZE) r.glass++; }); return r; }
+      ENV = { WX: Math.sin(ABr * Math.PI / 180), WY: Math.cos(ABr * Math.PI / 180), SUN: [-3, -1.5, 0, 1.5, 3].map(function (hh) { var L = AL * Math.PI / 180, ha = hh * 15 * Math.PI / 180, alt = Math.asin(Math.cos(L) * Math.cos(ha)), az = Math.atan2(-Math.sin(ha), -Math.sin(L) * Math.cos(ha)); return [Math.sin(az), Math.cos(az), 1 / Math.tan(alt)]; }), cols: true },
+      BWu = M.bridgeW || DEF.mass.bridgeW, BW = { wind: BWu.wind, sun: 0.1 * BWu.sun, join: 4, level: 0.3 * BWu.level, gsun: 0.1 * BWu.sun / 100 }, ALL = towersO.map(function (t) { return { x: t.x, y: t.y, r: t.r, top: t.h }; }).concat(towersH.map(function (t) { return { x: t.x, y: t.y, r: Math.sqrt(t.ra * t.rb), top: t.h, fl: Math.round(t.h / M.floorHousing) }; })), nO = towersO.length;
+    // (18 Dec 2026) the parks, farmland and productive landscape, where a bridge's shadow counts (100 m² of it weigh as one housing floor)
+    { var gm = new Uint8Array(N); U.forEach(function (u, ui) { if (z[ui] === 'farm' || z[ui] === 'agripark' || z[ui] === 'public') for (var q = 0; q < u.cells.length; q++) gm[u.cells[q]] = 1; }); ENV.gnd = { m: gm, ox: B.ox, oy: B.oy, W: W, H: H, G: G }; }
+    // (18 Dec 2026) a second, higher bridge between two tall towers: worth it when it saves the upper floors' lift ride (in floor-metres) more than it costs
+    function hiBand(c, a, b, lo, flH) { var mh = Math.min(a.h, b.h), z0 = Math.max(lo + 18, 0.55 * mh), z1 = Math.min(0.85 * mh, mh - 7.2), Z = []; if (z1 < z0) return null; for (var q = 0; q < 3; q++) Z.push(Math.round((z0 + (z1 - z0) * q / 2) / flH) * flH); var h = Object.assign({}, c, { hi: true, lo: null }); return { c: h, Z: Z }; }
+    function rideOf(C, T, flH, base) { return function (on, hz) { var n = T.length, top = new Float64Array(n), hi = [], pen = 0, ben = 0, e; for (e = 0; e < n; e++) top[e] = base;
+      for (e = 0; e < C.length; e++) if (on[e] && !C[e].hi) { var zz = C[e].z[hz[e]]; if (zz > top[C[e].i]) top[C[e].i] = zz; if (zz > top[C[e].k]) top[C[e].k] = zz; }
+      for (e = 0; e < C.length; e++) if (on[e] && C[e].hi) { var zh = C[e].z[hz[e]], lo = C[e].lo; if (lo == null || !on[lo] || Math.abs(zh - C[lo].z[hz[lo]]) < 18) pen += 50; (hi[C[e].i] || (hi[C[e].i] = [])).push(zh); (hi[C[e].k] || (hi[C[e].k] = [])).push(zh); }
+      for (var t = 0; t < n; t++) if (hi[t]) for (var zf = top[t] + flH; zf < T[t].h; zf += flH) { var d0 = zf - top[t], d1 = d0; hi[t].forEach(function (zh) { d1 = Math.min(d1, Math.abs(zf - zh)); }); ben += d0 - d1; }
+      return pen - (M.rideW == null ? DEF.mass.rideW : M.rideW) * ben / 400; }; }
+    st.bridgeHigh = 0; st.bridgeAnneal = null; st.bridgeGlass = 0; var bA = { office: null, housing: null }, GLAZE = M.glaze >= 1.5 ? Infinity : M.glaze;   // a bridge in the wind (exposure over 0.8: broadside, high, unsheltered) is glazed; one in the lee or along the wind open
+    function bSum(C, edges) { var r = { n: edges.length, wind: 0, sun: 0, broadside: 0, span: 0, z: 0, glass: 0 }; edges.forEach(function (e) { var c = C[e[0]]; r.wind += c.expo[e[1]]; r.sun += c.sun[e[1]]; r.span += c.span; r.z += c.z[e[1]]; r.gsun = (r.gsun || 0) + (c.gsun[e[1]] || 0); if (c.cross > 0.7) r.broadside++; if (c.expo[e[1]] > GLAZE) r.glass++; }); return r; }
     // the wind on a bridge the rule placed (bridgeAnneal off), so that the glazing still follows the wind
     function expoOf(a, b, z, wd) { var c = { a: a, b: b, span: 0, w: wd, dep: 2, zr: z }; if (bridgeCosts(c, [z], ALL, ENV, BW, M.spanMax)) return c.expo[0]; var L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return Math.abs((b.x - a.x) / L * ENV.WY - (b.y - a.y) / L * ENV.WX) * Math.pow(z / 10, 0.22); }
     function nearest(c, z0) { var b = 0; for (var q = 1; q < c.z.length; q++) if (Math.abs(c.z[q] - z0) < Math.abs(c.z[b] - z0)) b = q; return b; }
@@ -897,13 +922,16 @@
       var zRule = function (a, b, n) { return Math.max(M.clear + 8, [0.6, 0.42, 0.5][n % 3] * Math.min(a.h, b.h) * 0.86); }, FO2 = forest(towersO.length, E), OB;
       if (BA) { var CO = [], start = [], idx = {}, ruleN = {}; FO2.forEach(function (e, n) { ruleN[e[0] + ',' + e[1]] = n; }); E.forEach(function (e) { var a = towersO[e[0]], b = towersO[e[1]], sp = Math.max(0, e[2] - a.r - b.r), lo = M.clear + 8, hi = Math.max(lo, 0.6 * Math.min(a.h, b.h) * 0.86), Z = [];
           for (var zz = lo; zz <= hi + 1e-6; zz += Math.max(M.floorOffice, (hi - lo) / 4)) Z.push(zz); if (!Z.length) Z.push(lo);
-          var c = { i: e[0], k: e[1], a: ALL[e[0]], b: ALL[e[1]], span: sp, w: 7, dep: Math.max(2, Math.min(4.3, sp / 14)), e: e, zr: zRule(a, b, ruleN[e[0] + ',' + e[1]] === undefined ? 2 : ruleN[e[0] + ',' + e[1]]) }; if (bridgeCosts(c, Z, ALL, ENV, BW, M.spanMax)) { idx[e[0] + ',' + e[1]] = CO.length; CO.push(c); } });
+          var c = { i: e[0], k: e[1], a: ALL[e[0]], b: ALL[e[1]], span: sp, w: 7, dep: Math.max(2, Math.min(4.3, sp / 14)), e: e, zr: zRule(a, b, ruleN[e[0] + ',' + e[1]] === undefined ? 2 : ruleN[e[0] + ',' + e[1]]) }; if (bridgeCosts(c, Z, ALL, ENV, BW, M.spanMax)) { idx[e[0] + ',' + e[1]] = CO.length; CO.push(c);
+            var hb = M.bridgeHigh && hiBand(c, a, b, hi, M.floorOffice); if (hb) { hb.c.lo = CO.length - 1; hb.c.zr = hb.Z[1]; if (bridgeCosts(hb.c, hb.Z, ALL, ENV, BW, M.spanMax)) CO.push(hb.c); } } });
         FO2.forEach(function (e, n) { var q = idx[e[0] + ',' + e[1]]; if (q !== undefined) start.push([q, nearest(CO[q], zRule(towersO[e[0]], towersO[e[1]], n))]); });
-        var rO = bridgeAnneal(CO, towersO.length, BW, { start: start, steps: 40 * CO.length + 2000 }, rng(M.seed * 31 + 7)); bA.office = { cands: CO.length, before: bSum(CO, start), after: bSum(CO, rO.edges), E0: rO.E0, E: rO.E, pieces: rO.pieces };
-        OB = rO.edges.map(function (h) { var c = CO[h[0]]; return [c.e, c.z[h[1]], c.expo[h[1]]]; });
+        var rO = bridgeAnneal(CO, towersO.length, BW, { start: start, steps: 40 * CO.length + 2000, extra: M.bridgeHigh ? rideOf(CO, towersO, M.floorOffice, M.deckTop) : null }, rng(M.seed * 31 + 7)); bA.office = { cands: CO.length, before: bSum(CO, start), after: bSum(CO, rO.edges), E0: rO.E0, E: rO.E, pieces: rO.pieces };
+        OB = rO.edges.map(function (h) { var c = CO[h[0]]; return [c.e, c.z[h[1]], c.expo[h[1]], !!c.hi]; });
       } else OB = FO2.map(function (e, n) { var z = zRule(towersO[e[0]], towersO[e[1]], n); return [e, z, expoOf(ALL[e[0]], ALL[e[1]], z, 7)]; });
-      OB.forEach(function (eh) { var e = eh[0], a = towersO[e[0]], b = towersO[e[1]], zt = eh[1], sp = Math.max(0, e[2] - a.r - b.r), low = bridge(out, 'bridgeOffice', [a.x, a.y], [b.x, b.y], zt, 7, Math.max(2, Math.min(4.3, sp / 14)), 0.12, 2.5, M.clear); if (eh[2] > GLAZE) { bridge(out, 'bridgeGlazing', [a.x, a.y], [b.x, b.y], zt + 3.2, 6.2, 3.2, 0.12, 2.5, 0); bridge(out, 'bridgeRoof', [a.x, a.y], [b.x, b.y], zt + 3.5, 6.6, 0.3, 0.12, 2.5, 0); st.bridgeGlass++; }   // the glass gallery: 3.2 m of glass, a thin roof
-        st.bridgeOffice++; if (low < st.lowBridge) st.lowBridge = low; if (sp > st.bridgeLongest) st.bridgeLongest = sp; spans.push({ use: 'office', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp, expo: eh[2] == null ? null : eh[2], glass: eh[2] > GLAZE }); }); }
+      OB.forEach(function (eh) { var e = eh[0], a = towersO[e[0]], b = towersO[e[1]], zt = eh[1], sp = Math.max(0, e[2] - a.r - b.r), low = bridge(out, 'bridgeOffice', [a.x, a.y], [b.x, b.y], zt, 7, Math.max(2, Math.min(4.3, sp / 14)), 0.12, 2.5, M.clear); if (eh[2] > GLAZE) { bridge(out, 'bridgeGlazing', [a.x, a.y], [b.x, b.y], zt + 3.2, 6.2, 3.2, 0.12, 2.5, 0); bridge(out, 'bridgeRoof', [a.x, a.y], [b.x, b.y], zt + 3.5, 6.6, 0.3, 0.12, 2.5, 0); mullions(out, 'bridgeFrame', [a.x, a.y], [b.x, b.y], zt, 6.2, 3.3, 0.12, 2.5, 3); st.bridgeGlass++; } if (eh[3]) st.bridgeHigh++;   // the glass gallery: 3.2 m of glass, a thin roof
+        st.bridgeOffice++; if (low < st.lowBridge) st.lowBridge = low; if (sp > st.bridgeLongest) st.bridgeLongest = sp; spans.push({ use: 'office', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp, expo: eh[2] == null ? null : eh[2], glass: eh[2] > GLAZE, high: !!eh[3] }); }); }
+    if (M.bridges) { var rs = 0, rn = 0; towersO.forEach(function (t) { var lv = [M.deckTop]; spans.forEach(function (b) { if (b.use === 'office' && (Math.hypot(b.a[0] - t.x, b.a[1] - t.y) < 1 || Math.hypot(b.b[0] - t.x, b.b[1] - t.y) < 1)) lv.push(b.z); });
+      for (var zf = M.deckTop + M.floorOffice; zf < t.h; zf += M.floorOffice) { rs += Math.min.apply(null, lv.map(function (v) { return Math.abs(zf - v); })); rn++; } }); st.rideOffice = rn ? rs / rn : null; }
     var E2 = []; for (i = 0; i < towersH.length; i++) for (k = i + 1; k < towersH.length; k++) { if (towersH[i].low || towersH[k].low) continue;   // no sky bridge to a low block (under the bridges' clear height)
       d = Math.hypot(towersH[i].x - towersH[k].x, towersH[i].y - towersH[k].y); if (d < M.housingSpan) E2.push([i, k, d * (towersH[i].parcel === towersH[k].parcel ? 1 : 1.6)]); }
     var HF = forest(towersH.length, E2);
@@ -923,13 +951,14 @@
       var okH = function (a, b) { return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - Math.sqrt(a.ra * a.rb) - Math.sqrt(b.ra * b.rb)); };
       if (BA) { var CH = [], startH = [], idxH = {}; E2.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]], sp = okH(a, b); if (sp > M.spanMax) return; var lo = M.clear + 3.6, hi = Math.min(a.h, b.h) - 3.6, Z = [];
           if (hi < lo) return; var stp = Math.max(1, Math.round((hi - lo) / M.floorHousing / 4)) * M.floorHousing; for (var zz = Math.ceil(lo / M.floorHousing) * M.floorHousing; zz <= Math.min(hi, 0.8 * Math.min(a.h, b.h)) + 1e-6; zz += stp) Z.push(zz); if (!Z.length) Z.push(Math.ceil(lo / M.floorHousing) * M.floorHousing);
-          var c = { i: e[0], k: e[1], a: ALL[nO + e[0]], b: ALL[nO + e[1]], span: sp, w: 5.5, dep: Math.max(1.6, Math.min(4, sp / 15)), e: e, zr: zH(a, b) }; if (bridgeCosts(c, Z, ALL, ENV, BW, M.spanMax)) { idxH[e[0] + ',' + e[1]] = CH.length; CH.push(c); } });
+          var c = { i: e[0], k: e[1], a: ALL[nO + e[0]], b: ALL[nO + e[1]], span: sp, w: 5.5, dep: Math.max(1.6, Math.min(4, sp / 15)), e: e, zr: zH(a, b) }; if (bridgeCosts(c, Z, ALL, ENV, BW, M.spanMax)) { idxH[e[0] + ',' + e[1]] = CH.length; CH.push(c);
+            var hb = M.bridgeHigh && hiBand(c, a, b, zH(a, b), M.floorHousing); if (hb) { hb.c.lo = CH.length - 1; hb.c.zr = hb.Z[1]; if (bridgeCosts(hb.c, hb.Z, ALL, ENV, BW, M.spanMax)) CH.push(hb.c); } } });
         HF.forEach(function (e) { var q = idxH[e[0] + ',' + e[1]], a = towersH[e[0]], b = towersH[e[1]]; if (q !== undefined && Math.min(a.h, b.h) >= zH(a, b) + 3.6) startH.push([q, nearest(CH[q], zH(a, b))]); });
-        var rH = bridgeAnneal(CH, towersH.length, BW, { start: startH, steps: 40 * CH.length + 2000 }, rng(M.seed * 31 + 11)); bA.housing = { cands: CH.length, before: bSum(CH, startH), after: bSum(CH, rH.edges), E0: rH.E0, E: rH.E, pieces: rH.pieces };
-        HB = rH.edges.map(function (h) { var c = CH[h[0]]; return [c.e, c.z[h[1]], c.expo[h[1]]]; });
+        var rH = bridgeAnneal(CH, towersH.length, BW, { start: startH, steps: 40 * CH.length + 2000, extra: M.bridgeHigh ? rideOf(CH, towersH, M.floorHousing, M.deckTop) : null }, rng(M.seed * 31 + 11)); bA.housing = { cands: CH.length, before: bSum(CH, startH), after: bSum(CH, rH.edges), E0: rH.E0, E: rH.E, pieces: rH.pieces };
+        HB = rH.edges.map(function (h) { var c = CH[h[0]]; return [c.e, c.z[h[1]], c.expo[h[1]], !!c.hi]; });
       } else HF.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]], zt = zH(a, b); if (Math.min(a.h, b.h) < zt + 3.6) return; if (okH(a, b) > M.spanMax) { st.bridgeTooLong++; return; } HB.push([e, zt, expoOf(ALL[nO + e[0]], ALL[nO + e[1]], zt, 5.5)]); });
       HB.forEach(function (eh) { var e = eh[0], a = towersH[e[0]], b = towersH[e[1]], zt = eh[1], sp = okH(a, b);
-        var low = bridge(out, 'bridgeHousing', [a.x, a.y], [b.x, b.y], zt, 5.5, Math.max(1.6, Math.min(4, sp / 15)), -0.14, 2, M.clear); if (eh[2] > GLAZE) { bridge(out, 'bridgeGlazing', [a.x, a.y], [b.x, b.y], zt + 3.0, 4.9, 3.0, -0.14, 2, 0); bridge(out, 'bridgeRoof', [a.x, a.y], [b.x, b.y], zt + 3.3, 5.3, 0.3, -0.14, 2, 0); st.bridgeGlass++; } if (sp > st.bridgeLongest) st.bridgeLongest = sp; st.bridgeHousing++; if (low < st.lowBridge) st.lowBridge = low; spans.push({ use: 'housing', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp, expo: eh[2] == null ? null : eh[2], glass: eh[2] > GLAZE }); }); }
+        var low = bridge(out, 'bridgeHousing', [a.x, a.y], [b.x, b.y], zt, 5.5, Math.max(1.6, Math.min(4, sp / 15)), -0.14, 2, M.clear); if (eh[2] > GLAZE) { bridge(out, 'bridgeGlazing', [a.x, a.y], [b.x, b.y], zt + 3.0, 4.9, 3.0, -0.14, 2, 0); bridge(out, 'bridgeRoof', [a.x, a.y], [b.x, b.y], zt + 3.3, 5.3, 0.3, -0.14, 2, 0); mullions(out, 'bridgeFrame', [a.x, a.y], [b.x, b.y], zt, 4.9, 3.1, -0.14, 2, 3); st.bridgeGlass++; } if (eh[3]) st.bridgeHigh++; if (sp > st.bridgeLongest) st.bridgeLongest = sp; st.bridgeHousing++; if (low < st.lowBridge) st.lowBridge = low; spans.push({ use: 'housing', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp, expo: eh[2] == null ? null : eh[2], glass: eh[2] > GLAZE, high: !!eh[3] }); }); }
     if (BA && M.bridges) st.bridgeAnneal = bA;
     if (towersH.length) { var d0 = edt(topM, W, H), dHP = edt(hp, W, H), dRoad = edt(B.road, W, H), f = new Float32Array(N);
       if (M.meet) { for (k = 0; k < N; k++) if (!B.deck[k] && dHP[k] < M.apron && B.dDeck[k] < M.apron && d0[k] < 26) topM[k] = 1; d0 = edt(topM, W, H); }
@@ -945,7 +974,7 @@
     st.court = court.length; st.courtA = court.reduce(function (a, k) { return a + U[k].a; }, 0);
     return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, court: court, shops: towersC, params: M, kinds: AN ? AN.kinds : null, anneal: AN ? AN.stats : null, annealState: annealState, reused: !!(AN && AN.reused) }; }
   // what the annealing depends on: the parcels, their uses and settlements, and every step-3 setting (not step 4's)
-  function annealKey(B, Pk, M) { var m = {}, k; for (k in M) if (['bridges', 'bridgeAnneal', 'bridgeW', 'glaze', 'meet', 'clear', 'spanMax', 'apron', 'officeSpan', 'housingSpan'].indexOf(k) < 0) m[k] = M[k];
+  function annealKey(B, Pk, M) { var m = {}, k; for (k in M) if (['bridges', 'bridgeAnneal', 'bridgeW', 'glaze', 'bridgeHigh', 'rideW', 'meet', 'clear', 'spanMax', 'apron', 'officeSpan', 'housingSpan'].indexOf(k) < 0) m[k] = M[k];
     var a = 0; B.parcels.forEach(function (u) { a += u.a * (1 + u.x * 1e-4); }); return JSON.stringify([B.parcels.length, Math.round(a), Pk.z.join(''), Pk.own, Pk.cent.map(function (c) { return [Math.round(c.p[0]), Math.round(c.p[1])]; }), m]); }
 
   // ---- step 5: the clusters ----------------------------------------------------------------------------------
@@ -958,6 +987,6 @@
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.6', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.7', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
