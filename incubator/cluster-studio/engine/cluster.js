@@ -54,7 +54,7 @@
             //   the end (rand 0–1), whether housing towers may be taken away or put back (count), and the weights of the energy's six terms
             kinds: { office: ['A', 'B', 'D', 'E', 'F'], housing: ['A', 'B', 'E', 'F', 'H'], commercial: ['C', 'E', 'H', 'I'] },
             anneal: { steps: 100000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 2, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
-    account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18 },
+    account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18, net: 0.8 },   // (18 Dec 2026) net: the share of a drawn floor (its outline: cores, corridors and walls in) that is usable, as the space standards count
     // (12 Dec 2026) the loop: a site within `reach` of one of Loop City's stations takes the shares of that station's kind; a site further away, or with
     //   less than `minLand` of parcels, keeps the defaults above. The primary stations keep the defaults (Station P2 is one).
     loop: { reach: 5000, minLand: 100000, share: { primary: { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 },   // (16 Dec 2026) was 22 / 14 / 10 / 9: counted by the floors drawn, Station P2 had 2.1 jobs a resident and 7.4 m² of park each
@@ -981,12 +981,12 @@
   // (16 Dec 2026) drawn: the floor area of the forms as engine/build.js draws them, by settlement (CSBuild.build(…).stats.gfa); without it, the massing's estimate
   function account(B, Pk, Ms, Ain, drawn) { var A = merge(DEF.account, Ain), by = drawn && drawn.length === Pk.cent.length ? 'drawn' : 'massing', U = B.parcels, rows = Pk.cent.map(function (c, ci) { return { id: ci, tower: !!c.tower, p: c.p, land: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }, a: 0 }; });
     U.forEach(function (u, k) { var r = rows[Pk.own[k]]; r.land[Pk.z[k]] += u.a; r.a += u.a; });
-    rows.forEach(function (r, ci) { var g = by === 'drawn' ? drawn[ci] : Ms.gfa[ci]; r.gfa = g; r.gfaMassing = Ms.gfa[ci]; r.residents = Math.round(g.housing / A.m2Resident); r.jobs = Math.round(g.office / A.m2JobOffice + g.commercial / A.m2JobShop); r.farm = r.a ? (r.land.farm + r.land.agripark) / r.a : 0; r.parkPer = r.residents ? r.land.public / r.residents : 0; });
+    rows.forEach(function (r, ci) { var g = by === 'drawn' ? drawn[ci] : Ms.gfa[ci]; r.gfa = g; r.gfaMassing = Ms.gfa[ci]; r.residents = Math.round(g.housing * A.net / A.m2Resident); r.jobs = Math.round(g.office * A.net / A.m2JobOffice + g.commercial * A.net / A.m2JobShop); r.farm = r.a ? (r.land.farm + r.land.agripark) / r.a : 0; r.parkPer = r.residents ? r.land.public / r.residents : 0; r.greenPer = r.residents ? (r.land.public + r.land.agripark) / r.residents : 0; });
     var T = { residents: 0, jobs: 0, office: 0, housing: 0, commercial: 0 }; rows.forEach(function (r) { T.residents += r.residents; T.jobs += r.jobs; T.office += r.gfa.office; T.housing += r.gfa.housing; T.commercial += r.gfa.commercial; });
-    T.density = T.residents / (B.siteA / 1e6); T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
+    T.gfa = T.office + T.housing + T.commercial; T.far = T.gfa / B.siteA; T.farLand = T.gfa / B.landA; T.density = T.residents / (B.siteA / 1e6); T.densityLand = T.residents / (B.landA / 1e6); T.greenPer = T.residents ? (Pk.shares.area.public + Pk.shares.area.agripark) / T.residents : 0; T.jobsPerResident = T.residents ? T.jobs / T.residents : 0; T.farm = Pk.shares.farm + Pk.shares.agripark; T.parkPer = T.residents ? Pk.shares.area.public / T.residents : 0;
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.7', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.8', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
