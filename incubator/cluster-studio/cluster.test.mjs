@@ -199,7 +199,8 @@ test('The trunk road pull: auto picks the most commerce on the road for the site
   assert.ok(/id="trunkAuto"/.test(page) && /let carryNext = false, trunkAuto = true;/.test(page) && /if \(trunkAuto && !prev\) \{ const ta = CS\.trunkAuto\(B, P\.zone, P\.parks\)/.test(page), 'the page starts on auto and asks the engine'); });
 
 // 12 Dec 2026: the parks are laid out once, in step 1 (housing left alone among parks used to be swapped there, and the housing balanced back)
-test('Parks step: the parks of step 1 stay; it only links, opens fields and adds what the 400 m rules need', () => { const { B, Z, K } = run('station-p2'), nb = B.nb, U = B.parcels;
+test('Parks step: the parks of step 1 stay; it only links, opens fields and adds what the 400 m rules need', () => { const { B, Z, K: KE } = run('station-p2'), nb = B.nb, U = B.parcels, K = CS.parks(B, Z, { parkEven: 0 });   // (18 Dec 2026) without the evening of the parks between settlements, which may give a park parcel up (tested below)
+  KE.z.forEach((u, k) => { if (u !== K.z[k]) assert.ok(['public>farm', 'public>agripark', 'farm>public', 'agripark>public'].includes(K.z[k] + '>' + u), 'evening the parks changes only parks and fields: ' + K.z[k] + ' > ' + u); });
   const ok = new Set(['farm>agripark', 'housing>public', 'housing>commercial', 'commercial>housing', 'farm>housing']);
   U.forEach((p, k) => { if (K.z[k] !== Z.z[k]) assert.ok(ok.has(Z.z[k] + '>' + K.z[k]), 'a change the parks step may make: ' + Z.z[k] + ' > ' + K.z[k]); });
   assert.ok(U.every((p, k) => Z.z[k] !== 'public' || K.z[k] === 'public'), 'no park of step 1 is given up');
@@ -415,7 +416,7 @@ test('Step 2 has its goals and three controls: the linking distance, the most of
   // the limit on the farmland opened: the shortest links first, the others left out; only farmland and productive landscape differ
   const K1 = CS.parks(B, Z, { openMax: 0.1 }); assert.ok(K1.park.capped > 0 && K1.park.links < K.park.links && K1.shares.agripark < K.shares.agripark, 'a tenth of the farmland: ' + K1.park.links + ' of ' + K.park.links + ' links, ' + K1.park.capped + ' held');
   assert.ok(K1.park.openShare <= 0.1 + K1.park.opened * 0.03, 'held to the limit (the fields opened for the 400 m rule aside): ' + K1.park.openShare.toFixed(3));
-  K1.z.forEach((u, k) => { if (u !== K.z[k]) assert.ok(['farm', 'agripark'].includes(u) && ['farm', 'agripark'].includes(K.z[k]), 'only fields change'); });
+  { const K0 = CS.parks(B, Z, { parkEven: 0 }), K10 = CS.parks(B, Z, { openMax: 0.1, parkEven: 0 }); K10.z.forEach((u, k) => { if (u !== K0.z[k]) assert.ok(['farm', 'agripark'].includes(u) && ['farm', 'agripark'].includes(K0.z[k]), 'only fields change'); }); }   // (18 Dec 2026) the parks evened between settlements aside
   // the linking distance; the waterside
   const near = CS.parks(B, Z, { link: 400 }), far = CS.parks(B, Z, { link: 1000 }); assert.ok(near.park.links <= K.park.links && K.park.links <= far.park.links, 'links at 400 / 600 / 1000 m: ' + [near.park.links, K.park.links, far.park.links]);
   { const S = fullZin('S5'), Zs = CS.zone(S.B, S.Zin), l = [400, 600, 1000].map(d => CS.parks(S.B, Zs, { link: d }).park.links); assert.ok(l[0] <= l[1] && l[1] <= l[2] && l[0] < l[2], 'S5: links at 400 / 600 / 1000 m: ' + l); }
