@@ -147,7 +147,7 @@ test('The accounts count the floors drawn; the annealing weighs floor area by th
   const Z = CS.zone(B); for (const k of ['mainPark', 'quarter', 'local']) assert.ok(Z.why[k] && typeof Z.why[k].used === 'boolean' || k === 'quarter' && Z.why.quarter, 'why ' + k);
   assert.equal(Z.why.mainPark.used, Z.used.mainPark); assert.ok(Z.why.mainPark.after >= Z.why.mainPark.before || !Z.used.mainPark);
   assert.ok(page.includes('const ruleRows = ') && page.includes("L('这次用到的规则'") && page.includes("CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa)") && page.includes("M && M.annealState"));
-  for (const id of ['bridges', 'meet', 'clear', 'spanMax']) assert.ok(new RegExp(`bind\\('${id}', P\\.mass, '${id}', (Boolean|Number), 4\\)`).test(page), id + ' runs from step 4');
+  for (const id of ['bridges', 'clear', 'spanMax']) assert.ok(new RegExp(`bind\\('${id}', P\\.mass, '${id}', (Boolean|Number), 4\\)`).test(page), id + ' runs from step 4');
 });
 
 // 16 Dec 2026, evening (engine 0.7.2): the low blocks' sun, read only; step 2's goals for comparing
@@ -211,7 +211,8 @@ test('Glazed bridges: those in the wind; none at 1.5; more the lower the thresho
 });
 
 test('The page: step 4\'s controls, and every bridge layer drawn', () => {
-  for (const id of ['bridgeAnneal', 'bsLevel', 'bsGlaze', 'bsSunOn', 'bsWindHard', 'spanMax', 'clear', 'meet', 'bridges']) assert.match(page, new RegExp(`id="${id}"`), id);
+  for (const id of ['bridgeAnneal', 'bsLevel', 'bsGlaze', 'bsSunOn', 'spanMax', 'clear', 'bridges']) assert.match(page, new RegExp(`id="${id}"`), id);
+  for (const id of ['bsWindHard', 'meet']) assert.doesNotMatch(page, new RegExp(`id="${id}"`), id + ': taken off the panel (18 Dec 2026); the terraces always meet the structure, the windiest bridges are glazed');
   assert.match(page, /BSV = \{ wind: \[0, 0\.5, 1, 2, 3\], sun: \[0, 0\.5, 1, 2, 3\], level: \[0, 0\.5, 1, 1\.5, 3\], glaze: \[1\.5, 1\.0, 0\.8, 0\.6, 0\.4\] \}/);
   for (const k of ['bridgeOffice', 'bridgeHousing', 'bridgeGlazing', 'bridgeRoof']) assert.match(page, new RegExp(`\\b${k}: \\['bridge'`), 'the page draws ' + k);
   for (const k of ['bridgeAnneal', 'bridgeW', 'glaze']) assert.match(read('cluster-studio/engine/cluster.js'), new RegExp(`'${k}'`), k + ' is a step-4 key: it does not anneal the towers again');
