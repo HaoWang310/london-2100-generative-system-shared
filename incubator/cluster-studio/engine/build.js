@@ -5,7 +5,8 @@
    what a floor leaves uncovered of the one below is a roof, planted. Shapes that come near each other melt together, because
    their fields are joined with a soft maximum. Nothing here changes the massing's counts: positions, heights and bridges are its.
 
-     CSBuild.build(CS, base, parked, massing, { cell, every })  ->  { layers, stats }
+     CSBuild.build(CS, base, parked, massing, { cell, every, levels, land })  ->  { layers, stats }
+       levels: the site step's layers (deck2, deck3: where the structure has its 11.8 and 16.4 m levels); land: false draws no fields or parks
        layers: officeSlab / officeGlass / officeRoof, housingSlab / …, commercialSlab / … : flat [x, y, z, …] triangles
        cell:   multiplies the grid cells (1 on a desktop, larger on a phone);  every: draw one band for this many floors
    Offices (by settlement, in turn): D round towers with a waist · E soft squares that turn · B tapering · A straight with a set-back.
@@ -75,6 +76,15 @@
     for (q = 0; q < n; q++) f[q] = mask[q] ? -(dIn[q] - B.G / 2) : dOut[q] - B.G / 2;
     for (var pass = 0; pass < 2; pass++) { var t = new Float32Array(n), W = B.W, H = B.H, x, y; for (y = 0; y < H; y++) for (x = 0; x < W; x++) { q = y * W + x; t[q] = x && y && x < W - 1 && y < H - 1 ? (f[q] * 4 + (f[q - 1] + f[q + 1] + f[q - W] + f[q + W]) * 2 + f[q - W - 1] + f[q - W + 1] + f[q + W - 1] + f[q + W + 1]) / 16 : f[q]; } f = t; }
     return f; }
+  // (17 Dec 2026) where the structure has its second and third levels (11.8 and 16.4 m): the tops of the site step's layers deck2 and deck3, read onto the
+  //   parcels' grid; the office terraces at those heights reach out to the structure only there (elsewhere there is no walkway at that height to meet)
+  function levels(CS, B, L) { if (!L || !L.deck2 || !L.deck3) return null; if (B._lv && B._lv.src === L.deck2) return B._lv; var out = { src: L.deck2 };
+    [['2', L.deck2], ['3', L.deck3]].forEach(function (e) { var a = e[1], m = new Uint8Array(B.W * B.H), t, i, j;
+      for (t = 0; t + 8 < a.length; t += 9) { var ax = a[t], ay = a[t + 1], bx = a[t + 3], by = a[t + 4], cx = a[t + 6], cy = a[t + 7], d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) continue;
+        var i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - B.ox) / B.G)), i1 = Math.min(B.W - 1, Math.floor((Math.max(ax, bx, cx) - B.ox) / B.G)), j0 = Math.max(0, Math.floor((Math.min(ay, by, cy) - B.oy) / B.G)), j1 = Math.min(B.H - 1, Math.floor((Math.max(ay, by, cy) - B.oy) / B.G));
+        for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) { var x = B.ox + (i + 0.5) * B.G, y = B.oy + (j + 0.5) * B.G, l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d; if (l1 >= -0.05 && l2 >= -0.05 && l1 + l2 <= 1.05) m[j * B.W + i] = 1; } }
+      out[e[0]] = CS._edt(m, B.W, B.H); });
+    return (B._lv = out); }
   function edges(CS, B) { return B._edges || (B._edges = { deck: signed(CS, B, B.deck), road: signed(CS, B, B.road) }); }
   function bil(B, f, x, y) { var u = (x - B.ox) / B.G - 0.5, v = (y - B.oy) / B.G - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= B.W - 1 || j >= B.H - 1) return -9; var a = u - i, b = v - j, k = j * B.W + i;
     return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + B.W] * (1 - a) + f[k + B.W + 1] * a) * b; }
@@ -85,16 +95,16 @@
     while (h < Q.length) { q = Q[h++]; if (dist[q] >= 8) continue; var x = q % W, y = (q / W) | 0, nb = [x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, y > 0 ? q - W : -1, y < H - 1 ? q + W : -1];
       for (k = 0; k < 4; k++) { var c = nb[k]; if (c < 0 || dist[c] >= 0 || !B.site[c] || B.water[c] || B.road[c] || (B.label[c] >= 0 && !own[B.label[c]])) continue; dist[c] = dist[q] + 1; m[c] = 1; Q.push(c); } }
     return signed(CS, B, m); }
-  function offices(CS, B, K, M, out, st, o) { var G = B.G, by = {}, order = [], kinds = ['D', 'E', 'B', 'A'];
+  function offices(CS, B, K, M, out, st, o) { var G = B.G, by = {}, order = [], kinds = ['D', 'E', 'B', 'A'], LV = o.levels;
     M.office.forEach(function (t) { if (!by[t.cluster]) { by[t.cluster] = []; order.push(t.cluster); } by[t.cluster].push(t); });
-    function zOf(k) { return k < 2 ? k * 3.6 : 7.2 + (k - 2) * FO; }
+    function zOf(k) { return k < 2 ? k * 3.6 : k < 4 ? 7.2 + (k - 2) * 4.6 : 16.4 + (k - 4) * FO; }   // (17 Dec 2026) the terraces' roofs at the structure's three levels: 7.2, 11.8 and 16.4 m
     order.forEach(function (c, ci) { var tw = by[c].map(function (t, i) { var top = t.h;   /* (15 Dec 2026, late) t.h is the top above the ground (the deck's top was added again: offices drawn 17 m taller than planned) */ return { x: t.x, y: t.y, r: t.r, n: Math.max(8, 2 + Math.round((top - 7.2) / FO)), rot: M.anneal ? t.rot : hash(ci * 17 + i) * 6.283, twist: (hash(ci * 5 + i) > 0.5 ? 1 : -1) * 1.75, parcel: t.parcel }; }), kind = form(CS, M, 'office', c, kinds[ci % kinds.length]);
       var ps = []; tw.forEach(function (t) { if (ps.indexOf(t.parcel) < 0) ps.push(t.parcel); }); var S = ps.map(function (p) { return CS._sd(B, B.parcels[p]); });
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(function (s) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x0 + s.w * G); y1 = Math.max(y1, s.y0 + s.h * G); });
       tw.forEach(function (t) { x0 = Math.min(x0, t.x - t.r * 2.2); y0 = Math.min(y0, t.y - t.r * 2.2); x1 = Math.max(x1, t.x + t.r * 2.2); y1 = Math.max(y1, t.y + t.r * 2.2); });
-      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), rd = new Float32Array(N), ok = new Float32Array(N), E = edges(CS, B), RC = reach(CS, B, ps), i, j;
+      var gr = grid(x0, y0, x1, y1, 1.6 * o.cell), N = gr.w * gr.h, land = new Float32Array(N), dk = new Float32Array(N), dd = new Float32Array(N), d2 = new Float32Array(N), d3 = new Float32Array(N), rd = new Float32Array(N), ok = new Float32Array(N), E = edges(CS, B), RC = reach(CS, B, ps), i, j;
       for (j = 0; j < gr.h; j++) for (i = 0; i < gr.w; i++) { var x = gr.x0 + i * gr.g, y = gr.y0 + j * gr.g, m = -50; for (var q = 0; q < S.length; q++) m = Math.max(m, CS._samp(S[q], x, y)); land[j * gr.w + i] = m - 3;
-        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; var sd = bil(B, E.deck, x, y), sr = bil(B, E.road, x, y); dk[j * gr.w + i] = gi < 0 ? -1 : sd - 1; dd[j * gr.w + i] = gi < 0 ? 99 : Math.max(0, sd); rd[j * gr.w + i] = gi < 0 ? 99 : sr - 1.5; ok[j * gr.w + i] = gi < 0 ? -9 : -bil(B, RC, x, y); }   // rd: off the streets, 1.5 m back from their edge
+        var ix = Math.floor((x - B.ox) / G), iy = Math.floor((y - B.oy) / G), gi = ix < 0 || iy < 0 || ix >= B.W || iy >= B.H ? -1 : iy * B.W + ix; var sd = bil(B, E.deck, x, y), sr = bil(B, E.road, x, y); dk[j * gr.w + i] = gi < 0 ? -1 : sd - 1; dd[j * gr.w + i] = gi < 0 ? 99 : Math.max(0, sd); d2[j * gr.w + i] = gi < 0 || !LV ? 99 : LV['2'][gi] * G; d3[j * gr.w + i] = gi < 0 || !LV ? 99 : LV['3'][gi] * G; rd[j * gr.w + i] = gi < 0 ? 99 : sr - 1.5; ok[j * gr.w + i] = gi < 0 ? -9 : -bil(B, RC, x, y); }   // rd: off the streets, 1.5 m back from their edge
       // a wing of terraces from the tallest tower's parcel-mates out to the far corner of each parcel; bridges where the massing joined two towers
       var tall = tw.reduce(function (a, b) { return b.n > a.n ? b : a; }), tails = [], links = [];
       ps.forEach(function (p, pi) { var u = B.parcels[p]; if (u.a < 800) return; var far = null, fd = -1; for (var q = 0; q < u.cells.length; q += 7) { var cx = B.ox + (u.cells[q] % B.W + 0.5) * G, cy = B.oy + (((u.cells[q] / B.W) | 0) + 0.5) * G, d = Math.hypot(cx - tall.x, cy - tall.y); if (d > fd) { fd = d; far = [cx, cy]; } }
@@ -112,7 +122,7 @@
           if (k < 2 && kind === 'F') for (a = 0; a < tails.length; a++) v = Math.min(v, dline(x, y, tails[a]) - 4);                                              // (16 Dec 2026) F: a valley 8 m wide cut through the landscape's lowest two floors, out to the parcel's far corner
           v = Math.min(v, rd[q]);                                                                                                                              // no floor of a building over a street; only the bridges cross
           for (a = 0; a < links.length; a++) { var l = links[a], wi = k - l.k + 1, w = l.n === 4 || (l.n === 3 && wi <= 2) || (l.n === 2 && (wi === 1 || wi === 2)) || (l.n === 1 && wi === 1) ? W4[wi] : 0; if (w && k < l.a.n - 3 && k < l.b.n - 3) v = smax(v, w - dline(x, y, l.P), soft); }                                            // a bridge one to four floors deep by its span (a floor for every 15 m), grown out of the floors
-          if (k < TER) { v = Math.min(v, land[q]); if (k < 2 && ap) v = Math.max(v, Math.min(ap + land[q] + 3, NEAR + v - dd[q])); v = Math.min(v, dk[q], rd[q], ok[q]); }                                                   // inside its parcels; the lowest two reach to the structure
+          if (k < TER) { v = Math.min(v, land[q]); if (ap && (k < 2 || (k < 4 && LV))) v = Math.max(v, Math.min(ap + land[q] + 3, (k < 2 ? NEAR + v - dd[q] : NEAR - 3 * (k - 1) + v - Math.max(dd[q], (k === 2 ? d2 : d3)[q] - 1)))); v = Math.min(v, dk[q], rd[q], ok[q]); }                                                   // inside its parcels; the lowest two reach to the structure; (17 Dec 2026) the third and fourth to its second and third levels, where it has them
           F[q] = v; Gl[q] = v - 0.8; }
         if (k < TER) crumbs(F, Gl, gr, CRUMB);
         return { garden: kind !== 'B' && kind !== 'A' && kind !== 'F' && k % 9 === 8 && k >= TER }; }, { slab: 2.3, green: 2.0, every: o.every, under: true });
@@ -202,8 +212,43 @@
 
   // (16 Dec 2026) the floor area of what is drawn, every floor, by settlement (st.gfa, as CS.massing's gfa) and building (st.forms): CS.account takes it
   var REC = null, CUR = null;
-  function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1 }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0, forms: [] }, layers = {}, k;
-    REC = st.forms; CUR = null; offices(CS, B, K, M, out, st, o); housing(CS, B, K, M, out, st, o); commerce(CS, B, K, M, out, st, o); REC = null; CUR = null;
+
+  /* (17 Dec 2026) the land between the buildings: the fields' ridges (a farm), glasshouses (a farm beside the city, under 4 ha), the productive
+     landscape's terraces (agripark), and the parks' lake, paths and trees. All low and inside the parcel; nothing here is counted as floor area. */
+  function land(CS, B, K, M, out, st, o) { var G = B.G, U = B.parcels, nb = B.nb, CITY = { housing: 1, commercial: 1, office: 1 }; st.land = { ridges: 0, glasshouses: 0, terraces: 0, lakes: 0, paths: 0, trees: 0 };
+    U.forEach(function (u, i) { var z = K.z[i]; if ((z !== 'farm' && z !== 'agripark' && z !== 'public') || u.a < 1500) return;
+      var S = CS._sd(B, u), cs = z === 'farm' ? 2.0 : 1.5, gr = grid(S.x0, S.y0, S.x0 + S.w * G, S.y0 + S.h * G, cs * o.cell), N = gr.w * gr.h, F = new Float32Array(N), E = new Float32Array(N), ax = axisOf(B, u), c = Math.cos(ax.th), s = Math.sin(ax.th), q, ii, jj;
+      for (jj = 0; jj < gr.h; jj++) for (ii = 0; ii < gr.w; ii++) E[jj * gr.w + ii] = CS._samp(S, gr.x0 + ii * gr.g, gr.y0 + jj * gr.g);
+      var LM = function (q2) { var x = gr.x0 + (q2 % gr.w) * gr.g - ax.x, y = gr.y0 + ((q2 / gr.w) | 0) * gr.g - ax.y; return [x * c + y * s, -x * s + y * c]; };
+      if (z === 'farm') { var city = (nb[i] || []).some(function (j) { return CITY[K.z[j]]; });
+        if (city && u.a < 40000 && S.max >= 10) { for (q = 0; q < N; q++) { var lm = LM(q); F[q] = Math.min(4 - Math.abs(((lm[1] % 14) + 14) % 14 - 7), 18 - Math.abs(((lm[0] % 42) + 42) % 42 - 21), E[q] - 3); }   // glasshouses 8 m wide, 36 m long, in rows 14 m apart
+          CS._raise(out, F, gr.w, gr.h, gr.x0, gr.y0, 3.2, 0, 'glasshouse', 'glasshouseWall', gr.g); st.land.glasshouses++; }
+        else { for (q = 0; q < N; q++) { var lr = LM(q); F[q] = Math.min(1.3 - Math.abs(((lr[1] % 7) + 7) % 7 - 3.5), E[q] - 2); }   // ridges 2.6 m wide every 7 m, along the field's length
+          CS._raise(out, F, gr.w, gr.h, gr.x0, gr.y0, 0.18, 0.18, 'ridge', null, gr.g); st.land.ridges++; }
+        return; }
+      if (z === 'agripark') { for (var lv = 0; lv < 4; lv++) { var d0 = 3 + lv * 6; if (S.max < d0 + 3) break; for (q = 0; q < N; q++) F[q] = E[q] - d0;   // terraces: four steps of 0.8 m, each 6 m in from the one below,
+          CS._raise(out, F, gr.w, gr.h, gr.x0, gr.y0, 0.8 * (lv + 1), 0.8 * lv, lv % 2 ? 'ridge' : 'fieldStep', 'fieldStepWall', gr.g); }   //   light and dark in turn, so the steps read from above
+        st.land.terraces++; return; }
+      // a park: its lake (from 30 m of room), its paths (a loop and spokes out to the edge) and its trees
+      var cx = 0, cy = 0, best = -1; for (q = 0; q < N; q++) if (E[q] > best) { best = E[q]; cx = gr.x0 + (q % gr.w) * gr.g; cy = gr.y0 + ((q / gr.w) | 0) * gr.g; }
+      var lake = S.max >= 30, LR = S.max * 0.34, ph = hash(i) * 6.28, ring = S.max * 0.55, spokes = [];
+      for (var sp = 0; sp < 3; sp++) { var a0 = ph + sp * 2.094, R = S.max * 2; spokes.push([[cx + Math.cos(a0) * (lake ? LR + 2 : 0), cy + Math.sin(a0) * (lake ? LR + 2 : 0)], [cx + Math.cos(a0) * R, cy + Math.sin(a0) * R]]); }
+      var Lk = new Float32Array(N), Pth = new Float32Array(N);
+      for (q = 0; q < N; q++) { var X = gr.x0 + (q % gr.w) * gr.g, Y = gr.y0 + ((q / gr.w) | 0) * gr.g, dx = X - cx, dy = Y - cy, th = Math.atan2(dy, dx);
+        Lk[q] = lake ? Math.min(LR * (1 + 0.16 * Math.sin(3 * th + ph)) - Math.hypot(dx, dy), E[q] - 6) : -99;   // no lake: far from one everywhere (it was -1, and a park without a lake had no trees)
+        var pd = Math.abs(E[q] - ring * (1 + 0.1 * Math.sin(2 * th + ph))) - 1.2; for (sp = 0; sp < 3; sp++) pd = Math.min(pd, dline(X, Y, spokes[sp]) - 1.0);
+        Pth[q] = Math.min(-pd, E[q] - 0.5, -Lk[q] - 1.5); }
+      if (lake) { CS._raise(out, Lk, gr.w, gr.h, gr.x0, gr.y0, 0.06, 0.06, 'parkLake', null, gr.g); st.land.lakes++; }
+      CS._raise(out, Pth, gr.w, gr.h, gr.x0, gr.y0, 0.05, 0.05, 'parkPath', null, gr.g); st.land.paths++;
+      var T1 = new Float32Array(N).fill(-9), T2 = new Float32Array(N).fill(-9), TS = 8.5, n0 = 0;   // the trees: one in each 8.5 m square, nudged, in groves with clearings between, not on a path or in the lake
+      for (var ty = S.y0; ty < S.y0 + S.h * G; ty += TS) for (var tx = S.x0; tx < S.x0 + S.w * G; tx += TS) { var hh = hash(i * 7919 + Math.round(tx) * 31 + Math.round(ty)), px = tx + (hh - 0.5) * 8, py = ty + (hash(hh * 1e4) - 0.5) * 8, gi = Math.round((px - gr.x0) / gr.g), gj = Math.round((py - gr.y0) / gr.g);
+        if (gi < 1 || gj < 1 || gi >= gr.w - 1 || gj >= gr.h - 1) continue; var g0 = gj * gr.w + gi; if (E[g0] < 3 || Pth[g0] > -2.5 || Lk[g0] > -3.5) continue;
+        if (Math.sin(px / 23 + ph) + Math.sin(py / 19 - ph) + Math.sin((px + py) / 31 + 2 * ph) < -0.5) continue;   // a clearing
+        var rr = 2.8 + 1.4 * hh, rq = Math.ceil(rr / gr.g) + 1; n0++;
+        for (var dj = -rq; dj <= rq; dj++) for (var di = -rq; di <= rq; di++) { var q3 = (gj + dj) * gr.w + gi + di; if (q3 < 0 || q3 >= N) continue; var dd = Math.hypot(di, dj) * gr.g; T1[q3] = Math.max(T1[q3], rr - dd); T2[q3] = Math.max(T2[q3], rr * 0.62 - dd); } }
+      if (n0) { CS._raise(out, T1, gr.w, gr.h, gr.x0, gr.y0, 5.2, 2.6, 'treeCrown', 'treeCrown', gr.g); CS._raise(out, T2, gr.w, gr.h, gr.x0, gr.y0, 7.4, 5.2, 'treeTop', 'treeCrown', gr.g); st.land.trees += n0; } }); }
+  function build(CS, B, K, M, opt) { var o = { cell: (opt && opt.cell) || 1, every: (opt && opt.every) || 1, levels: levels(CS, B, opt && opt.levels) }, out = {}, st = { officeA: 0, housingA: 0, commercialA: 0, officeKinds: {}, housingKinds: {}, commercialKinds: {}, tris: 0, forms: [] }, layers = {}, k;
+    REC = st.forms; CUR = null; offices(CS, B, K, M, out, st, o); housing(CS, B, K, M, out, st, o); commerce(CS, B, K, M, out, st, o); REC = null; if (!opt || opt.land !== false) land(CS, B, K, M, out, st, o); CUR = null;
     st.gfa = K.cent.map(function () { return { office: 0, housing: 0, commercial: 0 }; }); st.forms.forEach(function (r) { if (st.gfa[r.cluster]) st.gfa[r.cluster][r.use] += r.floor; });
     for (k in out) { layers[k] = new Float32Array(out[k]); st.tris += out[k].length / 9; }
     return { layers: layers, stats: st }; }

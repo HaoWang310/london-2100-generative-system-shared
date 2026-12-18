@@ -14,14 +14,15 @@
   'use strict';
   var G = 2, GRID = G, INF = 1e20;
   var DEF = {
-    zone: { spacing: 520, cutoff: 0.30, conc: 0.75, clump: 0.6, trunk: 0.5, share: { housing: 0.22, public: 0.14, office: 0.10, commercial: 0.09 },
+    // (17 Dec 2026, 0.7.5) the shares 25 / 16 / 7 / 7, as a primary station of the loop (were 22 / 14 / 10 / 9): counted by the floors drawn the old ones gave 2.1 jobs a resident
+    zone: { spacing: 520, cutoff: 0.30, conc: 0.75, clump: 0.6, trunk: 0.5, share: { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 },
             follow: { office: 'main', commercial: 'road', public: 'water', housing: 'even' },
             // (12 Dec 2026) the thresholds that move area between the uses: the smaller of a size and a share of the land, so a large site does not
             //   take a whole quarter for a 'stray' and a small one keeps its own scale. [m2, share of the land]
             lim: { join: [38000, 0.03], scrap: [2600, 0.002], over: [3800, 0.003] },
             // (12 Dec 2026) one main park per site: the settlement at the best waterside (what the park keeps near, first) takes this share of the park quota,
             //   the others less in proportion. Used only where it makes the largest park larger.
-            mainPark: 0.4,
+            mainPark: 0.4,    // (17 Dec 2026) tried at this share and, where that makes the largest park no larger, at 5 points more (see zone)
             local: { from: 12000, to: 20000, keep: 4000, gain: 0.05 },   // (14 Dec 2026) a settlement's park of 1.2–2 ha is made up to 2 ha, the London Plan's local park, from the quotas under 0.5 ha
             scrapFarm: 3000,   // (14 Dec 2026) a piece of farmland smaller than this, on its own among the city: taken by what is around it
             // (12 Dec 2026) the station quarter, where a Loop City station (station: {x, y} in the site's metres, CS.loopPlace gives it) is within near.within
@@ -342,13 +343,16 @@
     function within(z, use) { var a0 = 0, b0 = 0; U.forEach(function (u, k) { if (z[k] !== use) return; b0 += u.a; if (Math.hypot(u.x - S.x, u.y - S.y) <= W8) a0 += u.a; }); return b0 ? a0 / b0 : 0; }
     // (16 Dec 2026) why: for each rule tried, what it was measured by, for the panel to say whether it is used and why not
     var R = zoneOnce(B, Zin, 0, false), mp = false, qu = false, e = 1e-9, why = { mainPark: { tried: Z.mainPark > 0 }, quarter: { tried: !!(near && Z.quarter), station: !!S, near: near }, local: { tried: !!(Z.local && Z.local.to > 0) } };
-    if (Z.mainPark > 0) { var R2 = zoneOnce(B, Zin, Z.mainPark, false), bA = biggest(R.z), bB = biggest(R2.z); why.mainPark.before = bA; why.mainPark.after = bB; if (bB > bA + e) { R = R2; mp = true; } }
-    if (near && Z.quarter) { var R3 = zoneOnce(B, Zin, mp ? Z.mainPark : 0, true), o0 = within(R.z, 'office'), c0 = within(R.z, 'commercial'), o1 = within(R3.z, 'office'), c1 = within(R3.z, 'commercial');
+    // (17 Dec 2026) tried at its share, then 5 points more: at 25 / 16 / 7 / 7 Station P2's main park at 40% made the largest park no larger (6.2 ha both ways)
+    //   and was not used; at 45% it is 9.9 ha. The first that makes the largest park larger is kept (45% everywhere left Croydon two strays it had not had)
+    if (Z.mainPark > 0) { var bA = biggest(R.z); why.mainPark.before = bA; why.mainPark.after = bA;
+      for (var mt = 0; mt < 2 && !mp; mt++) { var mS = Math.min(0.9, Z.mainPark + 0.05 * mt), R2 = zoneOnce(B, Zin, mS, false), bB = biggest(R2.z); if (!mt || bB > bA + e) why.mainPark.after = bB; if (bB > bA + e) { R = R2; mp = true; why.mainPark.share = mS; } } }
+    if (near && Z.quarter) { var R3 = zoneOnce(B, Zin, mp ? why.mainPark.share : 0, true), o0 = within(R.z, 'office'), c0 = within(R.z, 'commercial'), o1 = within(R3.z, 'office'), c1 = within(R3.z, 'commercial');
       why.quarter.office = [o0, o1]; why.quarter.shops = [c0, c1]; why.quarter.park = mp ? biggest(R3.z) / Math.max(1, biggest(R.z)) : null;
       if (o1 >= o0 - e && c1 >= c0 - e && o1 + c1 > o0 + c0 + e && (!mp || biggest(R3.z) >= 0.9 * biggest(R.z))) { R = R3; qu = true; } }
     // (14 Dec 2026) the local parks: kept where at least local.gain (5 points) more of the housing has a park of 2 ha within 400 m, no more of it is left without any park in reach
     //   after step 2, the main park keeps nine tenths and, where the station quarter is used, the offices and shops within near.within of the station are no fewer
-    var lp = false; if (Z.local && Z.local.to > 0) { var R4 = zoneOnce(B, Zin, mp ? Z.mainPark : 0, qu, true); why.local.moved = R4.localMoved; why.local.share = [localShare(B, R.z), localShare(B, R4.z)]; why.local.gain = Z.local.gain;
+    var lp = false; if (Z.local && Z.local.to > 0) { var R4 = zoneOnce(B, Zin, mp ? why.mainPark.share : 0, qu, true); why.local.moved = R4.localMoved; why.local.share = [localShare(B, R.z), localShare(B, R4.z)]; why.local.gain = Z.local.gain;
       if (R4.localMoved > 0 && localShare(B, R4.z) >= localShare(B, R.z) + Z.local.gain && biggest(R4.z) >= 0.9 * biggest(R.z) && (!qu || within(R4.z, 'office') + within(R4.z, 'commercial') >= within(R.z, 'office') + within(R.z, 'commercial') - e) && parks(B, R4).park.unmet.parks <= parks(B, R).park.unmet.parks + e) { R = R4; lp = true; } }
     why.mainPark.used = mp; why.quarter.used = qu; why.local.used = lp; R.used = { mainPark: mp, quarter: qu, near: near, local: lp }; R.why = why; return R; }
   // the share of the housing with a park of DEF.parks.neigh (2 ha: the London Plan's local park) within DEF.parks.reach (400 m), centre to centre
@@ -444,7 +448,9 @@
         if (carried && (o === 'public' || sU === 'public')) { cand.sort(function (x, y) { return y[0] - x[0] || x[1] - y[1]; }); for (var ci = 0; ci < cand.length; ci++) if (parkOk([cand[ci][1]], [sU])) { pick = cand[ci][1]; break; } }
         if (pick >= 0) { ar[o] -= U[pick].a; ar[sU] += U[pick].a; z[pick] = sU; continue; }
         // no parcel small enough: a parcel of the use that is over changes places with a smaller one of a use that is short
-        var bi = -1, bj = -1, bs2 = -Infinity, sw = []; for (var i = 0; i < n; i++) { if (z[i] !== o || sole(i)) continue; for (var j = 0; j < n; j++) { var b = z[j]; if (b === o || sole(j) || ar[b] / tot - sh[b] > -0.001) continue; var dA = U[i].a - U[j].a, room = Math.min(od, sh[b] - ar[b] / tot) * 1.6 * tot; if (dA <= 0.0005 * tot || dA > room) continue;
+        //   (17 Dec 2026) the one park or parcel of shops of its settlement may too, with a parcel of its own settlement, which then is that settlement's own: at Croydon
+        //   two settlements' only shops were parcels of 2.2 and 2.4 ha, and the shops stayed 1.3 points over their share, the offices 1.4 under
+        var bi = -1, bj = -1, bs2 = -Infinity, sw = []; for (var i = 0; i < n; i++) { if (z[i] !== o) continue; var si0 = sole(i); for (var j = 0; j < n; j++) { var b = z[j]; if (b === o || sole(j) || (si0 && own[j] !== own[i]) || ar[b] / tot - sh[b] > -0.001) continue; var dA = U[i].a - U[j].a, room = Math.min(od, sh[b] - ar[b] / tot) * 1.6 * tot; if (dA <= 0.0005 * tot || dA > room) continue;
             var adj = nb[i].indexOf(j) >= 0 ? 1 : 0, sc2 = same(i, b) + same(j, o) - 2 * adj - same(i, o) - same(j, b) + dA / room; if (carried && (o === 'public' || b === 'public')) sw.push([sc2, i, j]); if (sc2 > bs2) { bs2 = sc2; bi = i; bj = j; } } }
         if (sw.length) { sw.sort(function (x, y) { return y[0] - x[0] || x[1] - y[1] || x[2] - y[2]; }); for (var si = 0; si < sw.length; si++) if (parkOk([sw[si][1], sw[si][2]], [z[sw[si][2]], o])) { bi = sw[si][1]; bj = sw[si][2]; break; } }
         if (bi < 0) break; var d2 = U[bi].a - U[bj].a, ub = z[bj]; ar[o] -= d2; ar[ub] += d2; z[bi] = ub; z[bj] = o; } }
@@ -538,7 +544,11 @@
     var shopsMoved = 0, shopsAdded2 = 0;
     for (var s6 = 0; s6 < 20; s6++) { var far6 = farFrom(['commercial']); if (!far6.length) break; var C6 = ranked(far6, K.shopMax), done6 = false;
       for (var c6 = 0; c6 < C6.length && !done6; c6++) { var b6 = C6[c6];
+        // (17 Dec 2026) and not where that leaves a house beside it alone among parks (its only housing neighbour was this parcel)
+        if (B.nb[b6].some(function (h) { return z[h] === 'housing' && B.nb[h].some(function (j) { return z[j] === 'public'; }) && !B.nb[h].some(function (j) { return j !== b6 && z[j] === 'housing'; }); })) continue;
         var r6 = -1, rd6 = Infinity; for (var r = 0; r < n; r++) { if (z[r] !== 'commercial' || Math.abs(U[r].a - U[b6].a) > 0.4 * Math.max(U[r].a, U[b6].a)) continue; var others = 0; for (var o = 0; o < n; o++) if (o !== r && z[o] === 'commercial' && own[o] === own[r]) others++; if (!others) continue;
+          // (17 Dec 2026) a shop that would become housing with no housing beside it and a park beside it, housing left alone among parks, is not moved
+          if (B.nb[r].some(function (j) { return z[j] === 'public'; }) && !B.nb[r].some(function (j) { return j !== b6 && z[j] === 'housing'; })) continue;
           var need6 = false; for (var h = 0; h < n && !need6; h++) { if (z[h] !== 'housing' || !near2(h, r)) continue; var cov6 = near2(h, b6); for (var o2 = 0; o2 < n && !cov6; o2++) if (o2 !== r && z[o2] === 'commercial' && near2(h, o2)) cov6 = true; if (!cov6) need6 = true; } if (need6) continue;
           var dd = Math.abs(U[r].a - U[b6].a); if (dd < rd6 && keep({ commercial: U[b6].a - U[r].a, housing: U[r].a - U[b6].a }, K.slack)) { rd6 = dd; r6 = r; } }
         if (r6 >= 0) { apply({ commercial: U[b6].a - U[r6].a, housing: U[r6].a - U[b6].a }); z[b6] = 'commercial'; z[r6] = 'housing'; cornerShops[b6] = 1; shopsMoved++; done6 = true; continue; }
@@ -708,7 +718,10 @@
     // a building's orientation: housing slabs face south and stand end-on to the wind; a shop's long side faces south (its terraces and court in the sun);
     //   an office with corners meets the wind with a corner, not a face (less downdraught and buffeting); a round office has no orientation
     function corner(t) { var a = t.rot - Math.atan2(WY, WX); return (1 + Math.cos(4 * a)) / 2; }   // (15 Dec 2026, late) rot and the wind both as angles from east, anticlockwise (it took the compass bearing, right only for 225°)
-    function orientE(t) { if (t.use === 'housing') return (Wt.sun * 3 * t.el * offSouth(t) + Wt.wind * 0.5 * t.el * broad(t) * broad(t) * Math.min(1, hOf(t) / 60)) / nH0;
+    // (17 Dec 2026) a point block (housing A, an H: a bar with two wings) faces south by its bar as a slab does, weighed as a slab twice as long as it is wide:
+    //   by its own footprint (nearly round) it weighed about half, and at 100,000 steps three of P2's eleven stood 27–44° off south
+    function elOf(t) { return formOf(t) === 'A' ? Math.max(t.el, 2) : t.el; }
+    function orientE(t) { if (t.use === 'housing') return (Wt.sun * 3 * elOf(t) * offSouth(t) + Wt.wind * 0.5 * t.el * broad(t) * broad(t) * Math.min(1, hOf(t) / 60)) / nH0;
       if (t.use === 'commercial') return Wt.sun * t.el * offSouth(t) / NT; return ROUND[formOf(t)] ? 0 : Wt.wind * corner(t) / NT; }
     // (15 Dec 2026, late) a shop's footprint (its outline at about the first floors, a × b, turned) kept inside its parcel: the share of 16 points round it
     //   that lie within 4 m of the parcel's edge (where engine/build.js cuts it), at a fifth of a gap's weight: more and they no longer turn to the south (P2: cut 24% -> 11%, facing south 24 -> 17 of 46)
@@ -744,11 +757,22 @@
         var isO = t.use === 'office'; e0 = local(a) + globalE() + (isO ? parE(t.p, a) : 0); if (t.on) { grp(t, -1); t.on = 0; pc[t.p]--; } else { t.on = 1; pc[t.p]++; grp(t, 1); } if (isO) reRank(t.p); e1 = local(a) + globalE() + (isO ? parE(t.p, a) : 0);
         if (take(e0, e1, Tm)) { E += e1 - e0; kept++; } else { if (t.on) { grp(t, -1); t.on = 0; pc[t.p]--; } else { t.on = 1; pc[t.p]++; grp(t, 1); } if (isO) reRank(t.p); } }
       }
+    // (17 Dec 2026) the gaps the annealing leaves: of two towers still nearer each other than they need (needOf), the smaller moves to the point of its own parcel,
+    //   within 40 m, that clears every neighbour at the least cost; where there is none it stays as it is (Station P2: six pairs, four on one parcel, before)
+    var spread = 0;
+    for (var sp0 = 0; sp0 < 3 && steps; sp0++) { var mvd = 0;
+      for (a = 0; a < n0; a++) { t = T[a]; if (!t.on || t.use === 'commercial') continue; var bad = false, b1;
+        for (b1 = 0; b1 < nb[a].length && !bad; b1++) { var j1 = nb[a][b1], o1 = T[j1]; if (o1.on && o1.use !== 'commercial' && gapOf(t, o1) > 0 && (t.r < o1.r || (t.r === o1.r && a > j1))) bad = true; }
+        if (!bad) continue; var c2 = cands(t.p), x0 = t.x, y0 = t.y, eb = Infinity, best2 = null; e0 = local(a);
+        for (var ci = 0; ci < c2.length; ci++) { var qq = c2[ci]; if (qq[2] < t.need || Math.hypot(qq[0] - x0, qq[1] - y0) > 40) continue; t.x = qq[0]; t.y = qq[1]; var ok2 = true;
+          for (b1 = 0; b1 < nb[a].length && ok2; b1++) { var o2 = T[nb[a][b1]]; if (o2.on && gapOf(t, o2) > 0) ok2 = false; } if (ok2) { var e2 = local(a); if (e2 < eb) { eb = e2; best2 = qq; } } }
+        if (best2) { t.x = best2[0]; t.y = best2[1]; E += eb - e0; mvd++; spread++; } else { t.x = x0; t.y = y0; } }
+      if (!mvd) break; }
     if (steps) curve.push([steps, E]);
     var after = read(), kinds = { office: {}, housing: {}, commercial: {} };
     KEY.forEach(function (K0) { kinds[K0.use][K0.id.slice(1)] = K0.kind; });
     T.forEach(function (t) { t.ref.rot = t.rot; if (t.use === 'commercial') t.ref.n = t.f; t.ref.x = t.x; t.ref.y = t.y; t.ref.h = t.f * FL[t.use]; t.ref.off = !t.on; if (t.use === 'office') t.ref.rank = t.rank; });
-    return { kinds: kinds, stats: { steps: steps, kept: kept, rand: A.rand, drift: Math.abs(E - after.E), curve: curve, before: before, after: after, on: on } }; }
+    return { kinds: kinds, stats: { steps: steps, kept: kept, spread: spread, rand: A.rand, drift: Math.abs(E - after.E), curve: curve, before: before, after: after, on: on } }; }
 
   function massing(B, Pk, Min, reuse) { var M = merge(DEF.mass, Min), U = B.parcels, z = Pk.z, cent = Pk.cent, W = B.W, H = B.H, N = W * H, out = {}, R = rng(M.seed), i, k;
     var st = { slabs: 0, office: 0, housing: 0, commercial: 0, bridgeOffice: 0, bridgeHousing: 0, walkLinks: 0, hOffice: 0, hHousing: 0, hHousingMin: Infinity, hShop: 0, lowBridge: Infinity, walkA: 0, bridgeLongest: 0, bridgeTooLong: 0 };
@@ -871,6 +895,6 @@
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.4', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.5', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
