@@ -146,7 +146,7 @@ test('The accounts count the floors drawn; the annealing weighs floor area by th
   const M3 = CS.massing(B, K, { housingMax: 8 }, M.annealState); assert.ok(!M3.reused, 'a step-3 setting anneals again');
   const Z = CS.zone(B); for (const k of ['mainPark', 'quarter', 'local']) assert.ok(Z.why[k] && typeof Z.why[k].used === 'boolean' || k === 'quarter' && Z.why.quarter, 'why ' + k);
   assert.equal(Z.why.mainPark.used, Z.used.mainPark); assert.ok(Z.why.mainPark.after >= Z.why.mainPark.before || !Z.used.mainPark);
-  assert.ok(page.includes('const ruleRows = ') && page.includes("L('这次用到的规则'") && page.includes("CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa)") && page.includes("M && M.annealState"));
+  assert.ok(page.includes('const ruleRows = ') && page.includes("L('这次用到的规则'") && page.includes("CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa, ") && page.includes("M && M.annealState"));
   for (const id of ['bridges', 'clear', 'spanMax']) assert.ok(new RegExp(`bind\\('${id}', P\\.mass, '${id}', (Boolean|Number), 4\\)`).test(page), id + ' runs from step 4');
 });
 
@@ -240,7 +240,24 @@ test('Step 5: people counted on 80% of the floors drawn; floor space, FAR, densi
   assert.ok(Math.abs(T.gfa - (T.housing + T.office + T.commercial)) < 1e-6 && Math.abs(T.far - T.gfa / B.siteA) < 1e-9 && Math.abs(T.farLand - T.gfa / B.landA) < 1e-9, 'floor space and FAR');
   assert.ok(T.densityLand > T.density && Math.abs(T.density - T.residents / (B.siteA / 1e6)) < 1e-6, 'gross density over the site, net over the parcels');
   assert.ok(T.greenPer >= T.parkPer && A.clusters.every(c => c.greenPer >= c.parkPer), 'green space counts the parks and the productive landscape');
-  for (const k of ["L('总建筑面积'", "L('人口密度 · 毛'", "L('人均绿地'", "L('建议 ≥ 8 m²'", "L(' · 种植塔'", "L('公园/人'", 'id="cl5"', 'function pick5(']) assert.ok(page.includes(k), 'the page: ' + k);
+  for (const k of ["L('总建筑面积'", "L('人口密度 · 毛'", "L('人均绿地'", "L('建议 ≥ 8 m²'", "L('种植塔', 'tower')", "L('公园/人'", 'id="cl5"', 'function pick5(']) assert.ok(page.includes(k), 'the page: ' + k);
   assert.ok(!page.includes("L('规划体量估'"), 'the massing estimate is off the panel');
   assert.match(page, /Ag_c\(\\d\+\)\(\[bg\]\)/, 'the ground by cluster');
 });
+
+test('The open items closed (18 Dec 2026): no towers too near after the last pass; no housing ringed by parks; the parks evened between settlements, the shares kept; what the land grows', () => {
+  const T = [...M.office.map(t => ({ ...t, use: 'office' })), ...M.housing.filter(t => !t.off && !t.low).map(t => ({ ...t, use: 'housing', r: Math.sqrt(t.ra * t.rb) }))].filter(t => !t.off);
+  let close = 0; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const p = T[i], q = T[j]; if (Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r + Math.max(12, 0.25 * Math.min(p.h, q.h)) - 1e-6) close++; }
+  assert.equal(close, 0, 'Station P2: no pair too near'); assert.ok(Number.isInteger(M.anneal.lowered) && Number.isInteger(M.anneal.dropped), 'the last pass is counted');
+  for (let k = 0; k < K.z.length; k++) if (K.z[k] === 'housing' && B.nb[k].length > 1) assert.ok(!B.nb[k].every(j => K.z[j] === 'public'), 'housing ringed by parks: ' + k);
+  const K0 = CS.parks(B, Z, { parkEven: 0 }), sh = (k, u) => k.shares[u] + (u === 'farm' ? k.shares.agripark : 0);
+  for (const u of ['housing', 'public', 'office', 'commercial', 'farm']) assert.ok(Math.abs(sh(K, u) - sh(K0, u)) < 0.005, u + ' share kept: ' + sh(K0, u).toFixed(4) + ' -> ' + sh(K, u).toFixed(4));
+  const ratio = k => { const p = {}, h = {}; k.z.forEach((z, i) => { const c = k.own[i]; if (z === 'public') p[c] = (p[c] || 0) + B.parcels[i].a; if (z === 'housing') h[c] = (h[c] || 0) + B.parcels[i].a; }); return Object.keys(h).filter(c => h[c] >= 1500).map(c => (p[c] || 0) / h[c]); };
+  assert.ok(Math.min(...ratio(K)) >= Math.min(...ratio(K0)) - 1e-9 && K.park.evened > 0, 'the settlement with least park has more: ' + Math.min(...ratio(K0)).toFixed(2) + ' -> ' + Math.min(...ratio(K)).toFixed(2));
+  const BU = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }), A = CS.account(B, K, M, undefined, BU.stats.gfa, { glassA: BU.stats.land.glassA, glassLand: BU.stats.land.glassLand, trayA: 1000, floorA: 1000 }), F = A.total.food, Y = CS.DEFAULTS.account.yield;
+  assert.ok(BU.stats.land.glassA > 0 && BU.stats.land.glassA < BU.stats.land.glassLand, 'the glass is part of its field');
+  assert.ok(Math.abs(F.by.glass - BU.stats.land.glassA * Y.glass / 1000) < 1e-6 && Math.abs(F.by.tray - 3) < 1e-9 && Math.abs(F.leaf - 60) < 1e-9, 'the yields: ' + JSON.stringify(F.by));
+  assert.ok(Math.abs(F.fed - F.t * 1000 / Y.eat) < 1e-6 && F.share > 0, 'fed: ' + Math.round(F.fed));
+  for (const k of ["L('果蔬 · 每年'", "L('够多少人吃'", "L('种植塔叶菜 · 每年'", "outer: ['远离吸引点'", '.cs-tab th small']) assert.ok(page.includes(k), 'the page: ' + k);
+});
+

@@ -215,14 +215,14 @@
 
   /* (17 Dec 2026) the land between the buildings: the fields' ridges (a farm), glasshouses (a farm beside the city, under 4 ha), the productive
      landscape's terraces (agripark), and the parks' lake, paths and trees. All low and inside the parcel; nothing here is counted as floor area. */
-  function land(CS, B, K, M, out, st, o) { var G = B.G, U = B.parcels, nb = B.nb, CITY = { housing: 1, commercial: 1, office: 1 }; st.land = { ridges: 0, glasshouses: 0, terraces: 0, lakes: 0, paths: 0, trees: 0 };
+  function land(CS, B, K, M, out, st, o) { var G = B.G, U = B.parcels, nb = B.nb, CITY = { housing: 1, commercial: 1, office: 1 }; st.land = { ridges: 0, glasshouses: 0, terraces: 0, lakes: 0, paths: 0, trees: 0, glassA: 0, glassLand: 0 };
     U.forEach(function (u, i) { var z = K.z[i]; if ((z !== 'farm' && z !== 'agripark' && z !== 'public') || u.a < 1500) return;
       var S = CS._sd(B, u), cs = z === 'farm' ? 2.0 : 1.5, gr = grid(S.x0, S.y0, S.x0 + S.w * G, S.y0 + S.h * G, cs * o.cell), N = gr.w * gr.h, F = new Float32Array(N), E = new Float32Array(N), ax = axisOf(B, u), c = Math.cos(ax.th), s = Math.sin(ax.th), q, ii, jj;
       for (jj = 0; jj < gr.h; jj++) for (ii = 0; ii < gr.w; ii++) E[jj * gr.w + ii] = CS._samp(S, gr.x0 + ii * gr.g, gr.y0 + jj * gr.g);
       var LM = function (q2) { var x = gr.x0 + (q2 % gr.w) * gr.g - ax.x, y = gr.y0 + ((q2 / gr.w) | 0) * gr.g - ax.y; return [x * c + y * s, -x * s + y * c]; };
       if (z === 'farm') { var city = (nb[i] || []).some(function (j) { return CITY[K.z[j]]; });
         if (city && u.a < 40000 && S.max >= 10) { for (q = 0; q < N; q++) { var lm = LM(q); F[q] = Math.min(4 - Math.abs(((lm[1] % 14) + 14) % 14 - 7), 18 - Math.abs(((lm[0] % 42) + 42) % 42 - 21), E[q] - 3); }   // glasshouses 8 m wide, 36 m long, in rows 14 m apart
-          CS._raise(out, F, gr.w, gr.h, gr.x0, gr.y0, 3.2, 0, 'glasshouse', 'glasshouseWall', gr.g); st.land.glasshouses++; }
+          CS._raise(out, F, gr.w, gr.h, gr.x0, gr.y0, 3.2, 0, 'glasshouse', 'glasshouseWall', gr.g); st.land.glasshouses++; st.land.glassLand += u.a; for (q = 0; q < N; q++) if (F[q] > 0) st.land.glassA += gr.g * gr.g; }
         else { for (q = 0; q < N; q++) { var lr = LM(q); F[q] = Math.min(1.3 - Math.abs(((lr[1] % 7) + 7) % 7 - 3.5), E[q] - 2); }   // ridges 2.6 m wide every 7 m, along the field's length
           CS._raise(out, F, gr.w, gr.h, gr.x0, gr.y0, 0.18, 0.18, 'ridge', null, gr.g); st.land.ridges++; }
         return; }

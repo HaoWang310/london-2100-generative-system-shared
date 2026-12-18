@@ -79,7 +79,7 @@ html.l2phone .cs-auto{padding:8px 14px}
 .cs-ex{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .cs-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
 .cs-tab th,.cs-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--l2-line);font-weight:400}
-.cs-tab th{color:var(--l2-ink3);font-size:11px} .cs-tab tr[data-c]{cursor:pointer} .cs-tab tr.on td{background:rgba(255,255,255,.08)} .cs-tab td.lo{color:#FF6A00} .cs-cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.cs-tab th{color:var(--l2-ink3);font-size:11px} .cs-tab tr[data-c]{cursor:pointer} .cs-tab tr.on td{background:rgba(255,255,255,.08)} .cs-tab td.lo{color:#FF6A00} .cs-tab td,.cs-tab th{white-space:nowrap} .cs-tab th small{display:block;font-size:10px;opacity:.7} .cs-tab td small{display:block;font-size:10px;color:var(--l2-ink3);margin-left:14px} .cs-cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 #cl5{position:fixed;inset:0;pointer-events:none;z-index:2} #cl5 button{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:#000;border:2px solid;font:600 13px/24px var(--l2-font, system-ui);padding:0;pointer-events:auto;cursor:pointer} #cl5 button.on{color:#000!important} .cs-tab td:first-child,.cs-tab th:first-child{text-align:left}
 #busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(0,0,0,.86);border:1px solid var(--l2-bd);border-radius:var(--l2-r);padding:14px 20px;display:none}
 #busy.on{display:block}
@@ -236,10 +236,10 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=41"></script>
+<script src="engine/cluster.js?v=42"></script>
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=12"></script>
-<script src="engine/build.js?v=13"></script>
+<script src="engine/build.js?v=14"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -286,7 +286,7 @@ const LIB_NAME = { office: { A: ['直塔加收分主塔', 'Straight towers round
   commercial: { C: ['带院子的卵形体量', 'Pebbles with courts'], E: ['悬浮的薄板', 'Floating thin plates'], H: ['盘旋升起的体量', 'A mass spiralling up'], I: ['层叠的台地', 'Mounds of lobed floors'] } };
 let LIBTAB = 'housing', LIBOPEN = !document.documentElement.classList.contains('l2phone');
 const SHARE = ['housing', 'public', 'office', 'commercial'], FOLLOWS = [['foOffice', 'office'], ['foCommercial', 'commercial'], ['foPublic', 'public'], ['foHousing', 'housing']];
-const FOLLOW_NAME = { centre: ['聚落中心', 'the settlement’s centre'], main: ['主要吸引点', 'the main attractors'], sec: ['次要吸引点', 'the secondary attractors'], road: ['主路', 'the main streets'], water: ['水边', 'the water'], outer: ['聚落外圈', 'the settlement’s edge'], even: ['均匀', 'nothing in particular'] };
+const FOLLOW_NAME = { centre: ['聚落中心', 'the settlement’s centre'], main: ['主要吸引点', 'the main attractors'], sec: ['次要吸引点', 'the secondary attractors'], road: ['主路', 'the main streets'], water: ['水边', 'the water'], outer: ['远离吸引点', 'away from the attractors'], even: ['均匀', 'nothing in particular'] };
 const SRC = [{ id: 'builtin', file: '../structure-studio/assets/station-p2.snapshot.json', name: () => L('内置范例 · 车站 P2', 'Built-in example · Station P2') },
              { id: 'ss', name: () => L('结构工作室正在用的场地', 'The site in use in Structure Studio') }];
 // (12 Dec 2026) the loop: Loop City's 17 stations (assets/loop-stations.json, made by tools/loop-stations.mjs from Loop City step 1) and the sites
@@ -329,7 +329,7 @@ async function run(from) { if (running) { again = again < 0 ? from : Math.min(ag
     if (from <= 2) { K = CS.parks(B, Z, P.parks); GK = CS.ground(B, K.z); }
     if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass, M && M.annealState);   /* (16 Dec 2026) the last annealing kept when only step 4 changed (CS.massing checks) */ busy(L('逐层生成建筑…', 'Drawing the buildings floor by floor…')); await tick(); BUILD = CSBuild.build(CS, B, K, M, { cell: PHONE ? 1.6 : 1, every: PHONE ? 2 : 1, levels: SITE && SITE.layers }); GC = CS.ground(B, K.z, M.court); }
     CLIM = null; if (ENV) climate();
-    A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa); GA = CS.ground(B, B.parcels.map((u, k) => 'c' + K.own[k] + (['housing', 'office', 'commercial'].includes(K.z[k]) ? 'b' : 'g'))); if (SEL5 >= A.clusters.length) SEL5 = -1; buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
+    A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa, BUILD && SITE && { glassA: BUILD.stats.land.glassA, glassLand: BUILD.stats.land.glassLand, trayA: SITE.stats.trayA || 0, floorA: SITE.stats.floorA || 0 }); GA = CS.ground(B, B.parcels.map((u, k) => 'c' + K.own[k] + (['housing', 'office', 'commercial'].includes(K.z[k]) ? 'b' : 'g'))); if (SEL5 >= A.clusters.length) SEL5 = -1; buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
   } catch (e) { fail(e); }
   running = false; $('runBtn').disabled = false; if (again >= 0) { const f = again; again = -1; run(f); } }
 
@@ -482,8 +482,11 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   kv('kv5', [[L('总建筑面积', 'Floor space'), wan(T.gfa) + `<em>${L('容积率', 'FAR')} ${fmt(T.far, 2)} · ${L('地块上', 'on the parcels')} ${fmt(T.farLand, 2)}</em>`], [L('居民', 'Residents'), fmt(T.residents)], [L('岗位', 'Jobs'), fmt(T.jobs)], [L('岗位 / 居民', 'Jobs per resident'), fmt(T.jobsPerResident, 2)],
     [L('人口密度 · 毛', 'Density · gross'), fmt(T.density) + L(' 人/km²', ' /km²') + `<em>${L('地块上', 'on the parcels')} ${fmt(T.densityLand)}</em>`], [`<em>${L('对照 · 2021 普查', 'for comparison · 2021 census')}</em>`, `<em>${L('伦敦', 'London')} 5,598 · ${L('内伦敦', 'Inner London')} 10,662 · Tower Hamlets 15,695</em>`],
     [L('住宅建筑面积', 'Housing floor space'), wan(T.housing)], [L('办公建筑面积', 'Office floor space'), wan(T.office)], [L('商业建筑面积', 'Commercial floor space'), wan(T.commercial)], [L('种植楼板面积', 'Planted floor area'), ha(plantA) + `<em>${L('托盘和种植塔，不计入农业用地', 'trays and towers, not farmland')}</em>`],
-    [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²' + `<em>${L('建议 ≥ 8 m²', 'guideline ≥ 8 m²')}</em>`], [L('人均绿地', 'Green space a resident'), fmt(T.greenPer, 1) + ' m²' + `<em>${L('公园 + 生产性景观', 'parks + productive landscape')}</em>`], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)]]);
-  $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}</th><th>${L('农业', 'Farm')}</th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th><th>${L('公园/人', 'Park/res.')}</th></tr>` + A.clusters.map(c => `<tr data-c="${c.id}" class="${SEL5 === c.id ? 'on' : ''}"><td><i class="cs-cdot" style="background:${CPAL[c.id % CPAL.length]}"></i>${c.id + 1}${c.tower ? L(' · 种植塔', ' · tower') : ''}</td><td>${ha(c.a)}</td><td>${pct(c.farm)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td><td class="${c.residents && c.parkPer < 8 ? 'lo' : ''}">${c.residents ? fmt(c.parkPer, 1) : '—'}</td></tr>`).join('');
+    [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²' + `<em>${L('建议 ≥ 8 m²', 'guideline ≥ 8 m²')}</em>`], [L('人均绿地', 'Green space a resident'), fmt(T.greenPer, 1) + ' m²' + `<em>${L('公园 + 生产性景观', 'parks + productive landscape')}</em>`], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)],
+    [L('果蔬 · 每年', 'Fruit and vegetables · a year'), fmt(T.food.t) + L(' 吨', ' t') + `<em>${L('田', 'fields')} ${fmt(T.food.by.field)} · ${L('生产性景观', 'productive landscape')} ${fmt(T.food.by.agripark)} · ${L('温室', 'glasshouses')} ${fmt(T.food.by.glass)} · ${L('托盘', 'trays')} ${fmt(T.food.by.tray)}</em>`],
+    [L('够多少人吃', 'Enough for'), fmt(T.food.fed) + L(' 人', ' people') + `<em>${L('居民的', 'of the residents')} ${pct(T.food.share)} · ${L('每人每年', 'a person a year')} ${T.food.yield.eat} kg</em>`],
+    [L('种植塔叶菜 · 每年', 'Leaf crops of the planting towers · a year'), fmt(T.food.leaf) + L(' 吨', ' t') + `<em>${L('另算，不计入上一行', 'apart, not in the line above')}</em>`]]);
+  $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}<small>ha</small></th><th>${L('农业', 'Farm')}<small>%</small></th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th><th>${L('公园/人', 'Park/res.')}<small>m²</small></th></tr>` + A.clusters.map(c => `<tr data-c="${c.id}" class="${SEL5 === c.id ? 'on' : ''}"><td><i class="cs-cdot" style="background:${CPAL[c.id % CPAL.length]}"></i>${c.id + 1}${c.tower ? `<small>${L('种植塔', 'tower')}</small>` : ''}</td><td>${fmt(c.a / 1e4, 1)}</td><td>${fmt(c.farm * 100, 0)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td><td class="${c.residents && c.parkPer < 8 ? 'lo' : ''}">${c.residents ? fmt(c.parkPer, 1) : '—'}</td></tr>`).join('');
  }
 function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} texts(); }
 
