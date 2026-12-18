@@ -231,3 +231,16 @@ test('A second, higher bridge between two tall towers: only above its own low on
   assert.ok(gs(g) <= gs(nsun) + 1e-6, 'weighing the sun leaves no more shade on them: ' + gs(nsun).toFixed(0) + ' -> ' + gs(g).toFixed(0) + ' m²');
   const frame = M.layers.bridgeFrame; assert.ok(frame && frame.length && frame.length % 9 === 0, 'the glass galleries have posts'); assert.equal(CS.massing(B, K, { glaze: 1.5 }, R).layers.bridgeFrame, undefined, 'no glass, no posts');
 });
+
+test('Step 5: people counted on 80% of the floors drawn; floor space, FAR, density gross and on the parcels, green space a resident; the clusters coloured and picked (18 Dec 2026)', () => {
+  const BU = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }), g = BU.stats.gfa, A = CS.account(B, K, M, undefined, g), T = A.total, D = CS.DEFAULTS.account;
+  assert.equal(D.net, 0.8); assert.ok(Math.abs(T.residents - T.housing * 0.8 / D.m2Resident) < A.clusters.length, 'residents on the usable floor area: ' + T.residents);
+  assert.ok(Math.abs(T.jobs - (T.office * 0.8 / D.m2JobOffice + T.commercial * 0.8 / D.m2JobShop)) < A.clusters.length, 'jobs too');
+  const full = CS.account(B, K, M, { net: 1 }, g).total; assert.ok(full.residents > T.residents * 1.2, 'net 1 is the old count');
+  assert.ok(Math.abs(T.gfa - (T.housing + T.office + T.commercial)) < 1e-6 && Math.abs(T.far - T.gfa / B.siteA) < 1e-9 && Math.abs(T.farLand - T.gfa / B.landA) < 1e-9, 'floor space and FAR');
+  assert.ok(T.densityLand > T.density && Math.abs(T.density - T.residents / (B.siteA / 1e6)) < 1e-6, 'gross density over the site, net over the parcels');
+  assert.ok(T.greenPer >= T.parkPer && A.clusters.every(c => c.greenPer >= c.parkPer), 'green space counts the parks and the productive landscape');
+  for (const k of ["L('总建筑面积'", "L('人口密度 · 毛'", "L('人均绿地'", "L('建议 ≥ 8 m²'", "L(' · 种植塔'", "L('公园/人'", 'id="cl5"', 'function pick5(']) assert.ok(page.includes(k), 'the page: ' + k);
+  assert.ok(!page.includes("L('规划体量估'"), 'the massing estimate is off the panel');
+  assert.match(page, /Ag_c\(\\d\+\)\(\[bg\]\)/, 'the ground by cluster');
+});

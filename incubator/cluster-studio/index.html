@@ -79,7 +79,8 @@ html.l2phone .cs-auto{padding:8px 14px}
 .cs-ex{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .cs-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
 .cs-tab th,.cs-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--l2-line);font-weight:400}
-.cs-tab th{color:var(--l2-ink3);font-size:11px} .cs-tab td:first-child,.cs-tab th:first-child{text-align:left}
+.cs-tab th{color:var(--l2-ink3);font-size:11px} .cs-tab tr[data-c]{cursor:pointer} .cs-tab tr.on td{background:rgba(255,255,255,.08)} .cs-tab td.lo{color:#FF6A00} .cs-cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+#cl5{position:fixed;inset:0;pointer-events:none;z-index:2} #cl5 button{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:#000;border:2px solid;font:600 13px/24px var(--l2-font, system-ui);padding:0;pointer-events:auto;cursor:pointer} #cl5 button.on{color:#000!important} .cs-tab td:first-child,.cs-tab th:first-child{text-align:left}
 #busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(0,0,0,.86);border:1px solid var(--l2-bd);border-radius:var(--l2-r);padding:14px 20px;display:none}
 #busy.on{display:block}
 #err{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;color:var(--l2-warn);background:#000;border:1px solid var(--l2-warn);border-radius:var(--l2-r);padding:10px 16px;display:none;max-width:80vw}
@@ -120,7 +121,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="model"></canvas>
+<canvas id="view" tabindex="0" aria-label="model"></canvas><div id="cl5" hidden></div>
 
 <aside id="panel" class="cs-panel">
   <div class="cs-head" id="csHead"><div class="cs-title" id="csTitle" data-zh="组团工作室" data-en="Cluster Studio"></div>
@@ -207,7 +208,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
         <div class="cs-row"><label for="bsGlaze" data-zh="玻璃廊 · 封起来的桥" data-en="Glazed bridges"></label><output id="o_bsGlaze"></output><input type="range" id="bsGlaze" min="0" max="4" step="1" value="2"><small class="lb-ends"><span data-zh="全部开敞" data-en="all open"></span><span data-zh="几乎全封" data-en="nearly all glazed"></span></small><small class="cs-sub" data-zh="风大的桥加一层玻璃廊；只改样子" data-en="Windy bridges get a glass gallery; looks only"></small></div>
         <div class="cs-kv" id="kv4"></div></div></section>
     <section class="cs-step" data-step="5"><button type="button"><span class="n">5</span><span class="t" data-zh="组团核算" data-en="Clusters"></span><span class="s" id="s5"></span></button>
-      <div class="cs-body"><p class="cs-note" data-zh="一个聚落中心和归它的地块是一个组团。建筑面积按第 3 步画出来的建筑一层一层量（住宅每层 3.6 m、办公 4.32 m、商业 4.6 m）；每人 30 m² 住宅，每个岗位 12 m² 办公或 18 m² 商业。" data-en="A settlement centre and the parcels that belong to it make a cluster. The floor area is measured floor by floor on the buildings drawn in step 3 (housing 3.6 m a floor, offices 4.32 m, shops 4.6 m); 30 m² of housing a resident, 12 m² of offices or 18 m² of shops a job."></p>
+      <div class="cs-body"><p class="cs-note" data-zh="一个聚落中心和归它的地块是一个组团，画面里一个颜色。建筑面积按画出来的每层量，按 80% 算使用面积：每人 30 m² 住宅，每个岗位 12 m² 办公或 18 m² 商业。点表格里的一行看那个组团。" data-en="A settlement centre and the parcels that belong to it make a cluster, one colour in the view. The floor area is measured on the floors drawn, 80% of it counted as usable: 30 m² of housing a resident, 12 m² of offices or 18 m² of shops a job. Tap a row to see that cluster."></p>
         <div class="cs-kv" id="kv5"></div><table class="cs-tab" id="tab5"></table></div></section>
   </div>
   <div class="cs-foot"><button type="button" class="cs-btn" id="runBtn" data-zh="重新生成" data-en="Generate again"></button></div>
@@ -235,7 +236,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=40"></script>
+<script src="engine/cluster.js?v=41"></script>
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=12"></script>
 <script src="engine/build.js?v=13"></script>
@@ -260,8 +261,8 @@ const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', COL.water, 0, 
   // steps 3-4 · engine/build.js: white slab edges, the programme colour in the glass between them, planted roofs
   officeSlab: ['office', WHITE, 3, 5], officeGlass: ['office', COL.office, 3, 5], officeRoof: ['office', ROOF, 3, 5], housingSlab: ['housing', WHITE, 3, 5], housingGlass: ['housing', COL.housing, 3, 5], housingRoof: ['housing', ROOF, 3, 5],
   commercialSlab: ['commercial', WHITE, 3, 5], commercialGlass: ['commercial', COL.commercial, 3, 5], commercialRoof: ['commercial', ROOF, 3, 5],
-  ridge: ['plant', '#3E8A47', 3, 5], glasshouse: ['plant', '#E4F6F8', 3, 5], glasshouseWall: ['plant', '#A9DDE6', 3, 5], fieldStep: ['plant', '#6FAF5A', 3, 5], fieldStepWall: ['plant', '#3F7F45', 3, 5],   // (17 Dec 2026) the land: ridges, glasshouses, terraces
-  parkLake: ['water', COL.water, 3, 5], parkPath: ['plant', '#D9DCDF', 3, 5], treeCrown: ['plant', '#4FA34A', 3, 5], treeTop: ['plant', '#8FD66A', 3, 5],                                                  // the parks: lake, paths, trees
+  ridge: ['plant', '#3E8A47', 3, 4], glasshouse: ['plant', '#E4F6F8', 3, 4], glasshouseWall: ['plant', '#A9DDE6', 3, 4], fieldStep: ['plant', '#6FAF5A', 3, 4], fieldStepWall: ['plant', '#3F7F45', 3, 4],   // (17 Dec 2026) the land: ridges, glasshouses, terraces
+  parkLake: ['water', COL.water, 3, 5], parkPath: ['plant', '#D9DCDF', 3, 4], treeCrown: ['plant', '#4FA34A', 3, 4], treeTop: ['plant', '#8FD66A', 3, 4],                                                  // the parks: lake, paths, trees
   markAttr: ['mark', '#FF6A00', 1, 2], markCent: ['mark', '#FFFFFF', 1, 2],                                      // steps 1-2 · what the zoning is drawn by: the attractors with their reach, the settlement centres sized by their city land
   bridgeOffice: ['bridge', WHITE, 4, 5],   // (18 Dec 2026) the office bridges: in the engine since 0.4, missing here, so they were counted but not drawn
   bridgeHousing: ['bridge', WHITE, 4, 5], bridgeGlazing: ['bridge', '#8FDDEE', 4, 5], bridgeRoof: ['bridge', WHITE, 4, 5], bridgeFrame: ['bridge', '#E9EDF1', 4, 5], walk: ['walk', EDGE, 4, 5], terrace1: ['walk', '#CFD3D8', 4, 5], terrace2: ['walk', '#BFC5CC', 4, 5], terrace3: ['walk', '#AEB4BB', 4, 5] };
@@ -274,6 +275,7 @@ const STREET = { footway: '#B4B6B2', asphalt: '#1E1F22', verge: '#3E6234' };   /
 const GROUND = { farm: COL.farm, agripark: COL.agripark, public: COL.public, housing: COL.housing, commercial: COL.commercial, office: COL.office }, DIM = { farm: '#1F4A2E', agripark: '#2A5C36', public: '#3F7F45', housing: '#173822', commercial: '#132E1C', office: '#132E1C' };
 
 // ---- the model ---------------------------------------------------------------------------------------------
+let SEL5 = -1, GA = null; const CPAL = ['#00C8FF', '#C6FF00', '#FFB347', '#FF40A0', '#FF6A00', '#A78BFA', '#2DD4BF', '#FDE047', '#F43F5E', '#3B82F6'];   // (18 Dec 2026) step 5: one colour a cluster, the one picked
 let STEP = 0, SNAP = null, F = null, B = null, Z = null, K = null, M = null, BUILD = null, A = null, CTX = null, GZ = null, GK = null, GC = null, SITE = null, NAME = '', ENV = '', CLIM = null, ENVM = null;
 const PHONE = document.documentElement.classList.contains('l2phone');
 const P = { zone: {}, parks: { waterside: {} }, mass: { kinds: JSON.parse(JSON.stringify(CS.DEFAULTS.mass.kinds)), anneal: { steps: CS.DEFAULTS.mass.anneal.steps, w: {} }, bridgeW: {} } };
@@ -327,7 +329,7 @@ async function run(from) { if (running) { again = again < 0 ? from : Math.min(ag
     if (from <= 2) { K = CS.parks(B, Z, P.parks); GK = CS.ground(B, K.z); }
     if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass, M && M.annealState);   /* (16 Dec 2026) the last annealing kept when only step 4 changed (CS.massing checks) */ busy(L('逐层生成建筑…', 'Drawing the buildings floor by floor…')); await tick(); BUILD = CSBuild.build(CS, B, K, M, { cell: PHONE ? 1.6 : 1, every: PHONE ? 2 : 1, levels: SITE && SITE.layers }); GC = CS.ground(B, K.z, M.court); }
     CLIM = null; if (ENV) climate();
-    A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa); buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
+    A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa); GA = CS.ground(B, B.parcels.map((u, k) => 'c' + K.own[k] + (['housing', 'office', 'commercial'].includes(K.z[k]) ? 'b' : 'g'))); if (SEL5 >= A.clusters.length) SEL5 = -1; buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
   } catch (e) { fail(e); }
   running = false; $('runBtn').disabled = false; if (again >= 0) { const f = again; again = -1; run(f); } }
 
@@ -355,7 +357,7 @@ function buildScene() { for (const k in MESH) { scene.remove(MESH[k]); MESH[k].g
   for (const k in CTX) if (LAYER[k]) add(k, CTX[k], LAYER[k][1]);          // the site and the water; the deck and the towers come from Structure Studio's own model
   for (const k in SITE.layers) if (LAYER[k]) add(k, SITE.layers[k], LAYER[k][1]); for (const k in M.layers) if (LAYER[k]) add(k, M.layers[k], LAYER[k][1]); for (const k in BUILD.layers) if (LAYER[k]) add(k, BUILD.layers[k], LAYER[k][1]);
   { const mk = marks(); add('markAttr', mk.attr, LAYER.markAttr[1]); add('markCent', mk.cent, LAYER.markCent[1]); }
-  for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff'); for (const k in GC) add('C' + k, GC[k], '#fff');   // the ground by use: after the zoning, after the parks, and with the courts once the masses are known
+  for (const k in GZ) add('Z' + k, GZ[k], '#fff'); for (const k in GK) add('K' + k, GK[k], '#fff'); for (const k in GC) add('C' + k, GC[k], '#fff'); for (const k in GA || {}) if (/^g_c\d+[bg]$/.test(k)) add('A' + k, GA[k], '#fff');   // the ground by use: after the zoning, after the parks, and with the courts once the masses are known
   envMesh();
   if (fitOnce) { cam.t.set(0, 0, 0); cam.zoom = 1; fitOnce = false; } show(); }
 // ---- sun and wind: a reading of the plan (engine/climate.js); computed when asked for, kept until the plan changes ----
@@ -371,18 +373,25 @@ function envText() { const box = $('kvEnv'), hint = $('h_env'); document.querySe
   box.hidden = false; hint.hidden = false; hint.textContent = ENV === 'wind' ? L('西南风（主导风）。障碍物后面 10 倍高度以内算背风：一个估计，不是气流模拟。', 'South-west wind, the prevailing one. Shelter reaches ten heights behind an obstacle: an estimate, not a simulation of the flow.')
     : L('结构、种植塔和建筑的影子都算；步道结构按实体算，影子偏多。算的是做完体量之后的结果。', 'The shadows of the structure, the planting towers and the buildings; the walkways count as solid, so their shadow is overstated. Read with the masses in place.'); }
 function show() { for (const k in MESH) { const m = MESH[k]; let on, col = null;
-    if (k[0] === 'Z' || k[0] === 'K' || (k[0] === 'C' && k[1] === 'g')) { const court = k.slice(3, 9) === 'court_', use = k.slice(court ? 9 : 3), set = k[0]; on = set === 'Z' ? STEP <= 1 : set === 'K' ? STEP === 2 : STEP >= 3;
+    if (k[0] === 'A' && k[1] === 'g') { const q = /^Ag_c(\d+)([bg])$/.exec(k), c = +q[1], base = new THREE.Color(CPAL[c % CPAL.length]); on = STEP === 5; base.multiplyScalar(SEL5 < 0 ? (q[2] === 'b' ? 0.85 : 0.32) : SEL5 === c ? (q[2] === 'b' ? 1 : 0.6) : 0.1); m.visible = on; m.material.color.copy(base); continue; }
+    if (k[0] === 'Z' || k[0] === 'K' || (k[0] === 'C' && k[1] === 'g')) { const court = k.slice(3, 9) === 'court_', use = k.slice(court ? 9 : 3), set = k[0]; on = set === 'Z' ? STEP <= 1 : set === 'K' ? STEP === 2 : STEP >= 3 && (STEP < 5 || !!STREET[use]);
       if (STREET[use]) { col = STREET[use]; on = on && SHOW.road !== false; }
       else { col = STEP === 0 ? '#173822' : court ? COURT : STEP >= 3 ? DIM[use] : GROUND[use]; if (STEP >= 1) on = on && SHOW[use] !== false; } }
-    else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); }
+    else { const d = LAYER[k]; on = STEP >= d[2] && STEP <= d[3] && (d[0] ? SHOW[d[0]] : true); if (/^(office|housing|commercial)Glass$/.test(k)) col = STEP === 5 ? '#9AA0A8' : d[1]; }   // step 5: the buildings in grey, the clusters in colour
     m.visible = !!on; if (col) m.material.color.set(col); }
-  dirty = true; }
+  cl5(); dirty = true; }
 function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); dirty = true; } return w / Math.max(1, h); }
 function place() { const asp = size(), plan = cam.view === 'plan', el = plan ? Math.PI / 2 - 1e-4 : cam.el, az = plan ? -Math.PI / 2 : cam.az, dir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el));
   const c = cam.view === 'persp' ? camP : camO, hh = cam.span / cam.zoom / 2;
   if (c === camO) { camO.left = -hh * asp; camO.right = hh * asp; camO.top = hh; camO.bottom = -hh; camO.position.copy(cam.t).addScaledVector(dir, 4000); } else { camP.aspect = asp; camP.position.copy(cam.t).addScaledVector(dir, hh / Math.tan(18 * Math.PI / 180)); }
   c.up.set(0, plan ? 1 : 0, plan ? 0 : 1); c.lookAt(cam.t); c.updateProjectionMatrix(); return c; }
-function frame() { requestAnimationFrame(frame); if (!dirty && canvas.width === Math.round(canvas.clientWidth * renderer.getPixelRatio())) return; dirty = false; renderer.render(scene, place()); }
+function frame() { requestAnimationFrame(frame); if (!dirty && canvas.width === Math.round(canvas.clientWidth * renderer.getPixelRatio())) return; dirty = false; const c = place(); renderer.render(scene, c); cl5at(c); }
+// (18 Dec 2026) step 5: a numbered circle on each settlement centre; tap one, or a row of the table, to pick that cluster
+function cl5() { const box = $('cl5'); box.hidden = STEP !== 5 || !A; if (box.hidden) return; if (box.childElementCount !== A.clusters.length) box.innerHTML = A.clusters.map(c => `<button type="button" data-c="${c.id}" style="border-color:${CPAL[c.id % CPAL.length]};color:${CPAL[c.id % CPAL.length]}">${c.id + 1}</button>`).join('');
+  box.querySelectorAll('button').forEach(b => { const on = +b.dataset.c === SEL5; b.classList.toggle('on', on); b.style.background = on ? b.style.borderColor : '#000'; }); }
+function cl5at(c) { const box = $('cl5'); if (box.hidden || !A) return; const w = canvas.clientWidth, h = canvas.clientHeight, v = new THREE.Vector3();
+  box.querySelectorAll('button').forEach(b => { const p = A.clusters[+b.dataset.c].p; v.set(p[0] - CX, p[1] - CY, 24).project(c); b.style.left = ((v.x + 1) / 2 * w) + 'px'; b.style.top = ((1 - v.y) / 2 * h) + 'px'; b.style.display = v.z < 1 && v.z > -1 ? '' : 'none'; }); }
+function pick5(c) { SEL5 = SEL5 === c ? -1 : c; texts(); show(); }
 requestAnimationFrame(frame); addEventListener('resize', () => { dirty = true; });
 // one finger or the left button turns (in plan: moves); two fingers, the right button or Shift move; pinch or the wheel zooms
 (function pointers() { const pts = new Map(); let last = null;
@@ -470,8 +479,11 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
     kv('kv4', [[L('办公 · 住宅廊桥', 'Office · housing bridges'), `${st.bridgeOffice} · ${st.bridgeHousing}`], [L('其中玻璃廊 · 第二层桥', 'Glazed · second level'), `${st.bridgeGlass || 0} · ${st.bridgeHigh || 0}`], [L('<em>规则 → 退火算法</em>', '<em>rule → annealing</em>'), ''], [L('受风合计', 'Wind exposure'), ar(sum('before', 'wind'), sum('after', 'wind'), 1)], [L('挡住住宅阳光 · 层·时', 'Housing sun taken · floor-h'), ar(6 * sum('before', 'sun'), 6 * sum('after', 'sun'), 0)], [L('桥影落在公园和农田 · m²', 'Bridge shade on parks and farms · m²'), ar(sum('before', 'gsun'), sum('after', 'gsun'), 0)], [L('办公楼层到最近的桥 · 平均', 'Office floor to the nearest bridge · mean'), st.rideOffice == null ? '—' : fmt(st.rideOffice, 1) + ' m'],
       [L('桥面平均高度', 'Mean deck height'), ar(sum('before', 'z') / Math.max(1, sum('before', 'n')), sum('after', 'z') / Math.max(1, sum('after', 'n')), 1) + ' m'], [L('最长的一座桥', 'Longest bridge'), fmt(st.bridgeLongest) + ' m'], [L('最低的桥底', 'Lowest underside'), fmt(st.lowBridge, 1) + ' m'], [L('塔脚步道和平台', 'Tower-foot paths'), ha(st.walkA)]]); }
   const plantA = SITE && SITE.stats ? (SITE.stats.trayA || 0) + (SITE.stats.floorA || 0) : 0;   // (16 Dec 2026) the planted trays and tower floors: not farmland, shown beside it
-  kv('kv5', [[L('面积按', 'Floor area by'), T.by === 'drawn' ? L('画出来的每层', 'the floors drawn') + `<em>${L('规划体量估', 'the massing guessed')} ${wan(T.massing.housing + T.massing.office + T.massing.commercial)}</em>` : L('规划体量', 'the massing')], [L('居民', 'Residents'), fmt(T.residents)], [L('岗位', 'Jobs'), fmt(T.jobs)], [L('岗位 / 居民', 'Jobs per resident'), fmt(T.jobsPerResident, 2)], [L('人口密度', 'Density'), fmt(T.density) + L(' 人/km²', ' /km²')], [L('住宅建筑面积', 'Housing floor space'), wan(T.housing)], [L('办公建筑面积', 'Office floor space'), wan(T.office)], [L('商业建筑面积', 'Commercial floor space'), wan(T.commercial)], [L('种植楼板面积', 'Planted floor area'), ha(plantA) + `<em>${L('托盘和种植塔，不计入农业用地', 'trays and towers, not farmland')}</em>`], [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²'], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)]]);
-  $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}</th><th>${L('农业', 'Farm')}</th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th></tr>` + A.clusters.map(c => `<tr><td>${c.id + 1}${c.tower ? L(' · 塔', ' · tower') : ''}</td><td>${ha(c.a)}</td><td>${pct(c.farm)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td></tr>`).join('');
+  kv('kv5', [[L('总建筑面积', 'Floor space'), wan(T.gfa) + `<em>${L('容积率', 'FAR')} ${fmt(T.far, 2)} · ${L('地块上', 'on the parcels')} ${fmt(T.farLand, 2)}</em>`], [L('居民', 'Residents'), fmt(T.residents)], [L('岗位', 'Jobs'), fmt(T.jobs)], [L('岗位 / 居民', 'Jobs per resident'), fmt(T.jobsPerResident, 2)],
+    [L('人口密度 · 毛', 'Density · gross'), fmt(T.density) + L(' 人/km²', ' /km²') + `<em>${L('地块上', 'on the parcels')} ${fmt(T.densityLand)}</em>`], [`<em>${L('对照 · 2021 普查', 'for comparison · 2021 census')}</em>`, `<em>${L('伦敦', 'London')} 5,598 · ${L('内伦敦', 'Inner London')} 10,662 · Tower Hamlets 15,695</em>`],
+    [L('住宅建筑面积', 'Housing floor space'), wan(T.housing)], [L('办公建筑面积', 'Office floor space'), wan(T.office)], [L('商业建筑面积', 'Commercial floor space'), wan(T.commercial)], [L('种植楼板面积', 'Planted floor area'), ha(plantA) + `<em>${L('托盘和种植塔，不计入农业用地', 'trays and towers, not farmland')}</em>`],
+    [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²' + `<em>${L('建议 ≥ 8 m²', 'guideline ≥ 8 m²')}</em>`], [L('人均绿地', 'Green space a resident'), fmt(T.greenPer, 1) + ' m²' + `<em>${L('公园 + 生产性景观', 'parks + productive landscape')}</em>`], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)]]);
+  $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}</th><th>${L('农业', 'Farm')}</th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th><th>${L('公园/人', 'Park/res.')}</th></tr>` + A.clusters.map(c => `<tr data-c="${c.id}" class="${SEL5 === c.id ? 'on' : ''}"><td><i class="cs-cdot" style="background:${CPAL[c.id % CPAL.length]}"></i>${c.id + 1}${c.tower ? L(' · 种植塔', ' · tower') : ''}</td><td>${ha(c.a)}</td><td>${pct(c.farm)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td><td class="${c.residents && c.parkPer < 8 ? 'lo' : ''}">${c.residents ? fmt(c.parkPer, 1) : '—'}</td></tr>`).join('');
  }
 function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} texts(); }
 
@@ -479,6 +491,7 @@ function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setIte
 $('langSw').addEventListener('click', e => { const b = e.target.closest('button[data-language]'); if (b) setLang(b.dataset.language); });
 $('envSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ENV = b.dataset.env; if (ENV) { busy(L('算日照和风…', 'Reading the sun and the wind…')); setTimeout(() => { try { climate(); } catch (err) { fail(err); } busy(''); }, 30); } else { envMesh(); envText(); dirty = true; } });
 $('steps').addEventListener('click', e => { const h = e.target.closest('.cs-step > button'); if (!h) return; STEP = +h.parentNode.dataset.step; texts(); show(); });
+$('tab5').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) pick5(+r.dataset.c); }); $('cl5').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) pick5(+b.dataset.c); });
 $('viewSeg').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (!b) return; cam.view = b.dataset.view; texts(); dirty = true; });
 $('key').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; SHOW[k] = e.target.checked; show(); });
 $('src').addEventListener('change', () => { shareManual = false; run(0); });
