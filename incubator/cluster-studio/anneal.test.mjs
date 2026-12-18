@@ -185,3 +185,34 @@ test('After the annealing, a tower still too near another moves within its parce
   const pts = M.housing.filter(t => !t.low && M.kinds.housing[t.parcel] === 'A'); assert.ok(pts.length >= 4, 'point blocks ' + pts.length);
   assert.ok(pts.every(t => off(t.rot) <= 25), 'every point block within 25° of facing south: ' + pts.map(t => Math.round(off(t.rot))).join(' '));
 });
+
+// 18 Dec 2026 (0.7.6): step 4 anneals the bridges (which, and at which floor) by the wind and the sun; the windy ones are glazed
+test('Step 4 anneals the bridges: no more wind or lost sun than the rule, every group still joined, none through a third tower', () => {
+  const R = M.annealState, ba = M.stats.bridgeAnneal, sum = (w, k) => ba.office[w][k] + ba.housing[w][k];
+  assert.ok(ba && ba.office && ba.housing && ba.office.pieces === 0 && ba.housing.pieces === 0, 'every group joined as its candidates allow: ' + JSON.stringify([ba.office.pieces, ba.housing.pieces]));
+  assert.ok(sum('after', 'wind') <= sum('before', 'wind') + 1e-9 && sum('after', 'sun') <= sum('before', 'sun') + 1e-9, 'wind ' + sum('before', 'wind').toFixed(1) + ' -> ' + sum('after', 'wind').toFixed(1) + ', sun ' + sum('before', 'sun').toFixed(2) + ' -> ' + sum('after', 'sun').toFixed(2));
+  const T = M.office.map(t => [t.x, t.y, t.r, t.h]).concat(M.housing.map(t => [t.x, t.y, Math.sqrt(t.ra * t.rb), t.h]));
+  for (const b of M.bridges) { assert.ok(b.span <= M.params.spanMax + 1e-6, JSON.stringify(b)); const ends = T.filter(t => Math.hypot(t[0] - b.a[0], t[1] - b.a[1]) < 1 || Math.hypot(t[0] - b.b[0], t[1] - b.b[1]) < 1);
+    for (let k = 1; k <= 5; k++) { const px = b.a[0] + (b.b[0] - b.a[0]) * k / 6, py = b.a[1] + (b.b[1] - b.a[1]) * k / 6; for (const t of T) if (!ends.includes(t) && t[3] > b.z - 2 && Math.hypot(t[0] - px, t[1] - py) < t[2] + 2) assert.fail('a bridge through a third tower: ' + JSON.stringify(b)); } }
+  assert.ok(M.stats.lowBridge >= M.params.clear - 1e-6, 'no underside below the clear height: ' + M.stats.lowBridge);
+  const off = CS.massing(B, K, { bridgeAnneal: false }, R); assert.ok(off.reused && !off.stats.bridgeAnneal && off.stats.bridgeGlass > 0, 'off: the rule, and the windy ones still glazed (' + off.stats.bridgeGlass + ')');
+  const mean = m => m.bridges.reduce((a, b) => a + b.z, 0) / m.bridges.length, low = CS.massing(B, K, { bridgeW: { wind: 1, sun: 1, level: 0 } }, R), lob = CS.massing(B, K, { bridgeW: { wind: 1, sun: 1, level: 3 } }, R);
+  assert.ok(low.reused && lob.reused && mean(low) < mean(M) - 1 && mean(lob) > mean(M) + 1, 'how high: ' + [mean(low), mean(M), mean(lob)].map(v => v.toFixed(1)).join(' / ') + ' m');
+  const hard = CS.massing(B, K, { bridgeW: { wind: 3, sun: 1, level: 1 } }, R); assert.ok(hard.bridges.length < M.bridges.length && hard.stats.bridgeAnneal.office.after.wind + hard.stats.bridgeAnneal.housing.after.wind < sum('after', 'wind'), 'the windiest left out: ' + M.bridges.length + ' -> ' + hard.bridges.length);
+});
+
+test('Glazed bridges: those in the wind; none at 1.5; more the lower the threshold; the form only', () => {
+  const R = M.annealState, g = v => CS.massing(B, K, { glaze: v }, R);
+  const none = g(1.5), most = g(0.4), d = M.stats.bridgeGlass; assert.ok(d > 0 && none.stats.bridgeGlass === 0 && most.stats.bridgeGlass > d, 'glazed 0 / ' + d + ' / ' + most.stats.bridgeGlass);
+  assert.ok(!none.layers.bridgeGlazing && M.layers.bridgeGlazing.length && M.layers.bridgeRoof.length, 'the glass gallery and its roof are drawn');
+  assert.deepEqual(most.bridges.map(b => [b.a, b.b, b.z]), M.bridges.map(b => [b.a, b.b, b.z]), 'which bridges, and how high, do not change');
+  for (const b of M.bridges) assert.equal(b.glass, b.expo > CS.DEFAULTS.mass.glaze, 'glazed by its wind: ' + JSON.stringify(b));
+  assert.equal(CS.DEFAULTS.mass.glaze, 0.8); assert.deepEqual(CS.DEFAULTS.mass.bridgeW, { wind: 1, sun: 1, level: 1 }); assert.equal(CS.DEFAULTS.mass.bridgeAnneal, true);
+});
+
+test('The page: step 4\'s controls, and every bridge layer drawn', () => {
+  for (const id of ['bridgeAnneal', 'bsLevel', 'bsGlaze', 'bsSunOn', 'bsWindHard', 'spanMax', 'clear', 'meet', 'bridges']) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /BSV = \{ wind: \[0, 0\.5, 1, 2, 3\], sun: \[0, 0\.5, 1, 2, 3\], level: \[0, 0\.5, 1, 1\.5, 3\], glaze: \[1\.5, 1\.0, 0\.8, 0\.6, 0\.4\] \}/);
+  for (const k of ['bridgeOffice', 'bridgeHousing', 'bridgeGlazing', 'bridgeRoof']) assert.match(page, new RegExp(`\\b${k}: \\['bridge'`), 'the page draws ' + k);
+  for (const k of ['bridgeAnneal', 'bridgeW', 'glaze']) assert.match(read('cluster-studio/engine/cluster.js'), new RegExp(`'${k}'`), k + ' is a step-4 key: it does not anneal the towers again');
+});

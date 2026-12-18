@@ -41,6 +41,8 @@
     //   road width / 2 + 1.5 m) and the radius the carriageways of two streets are joined by at a junction
     street: { footway: 1.5, corner: 4, lot: 2 },
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60,
+              // (18 Dec 2026) step 4 anneals the bridges: whether (bridgeAnneal), what it weighs (bridgeW: wind, sun, level), and the wind over which a bridge is glazed (glaze; 1.5: none)
+              bridgeAnneal: true, bridgeW: { wind: 1, sun: 1, level: 1 }, glaze: 0.8,
             // (16 Dec 2026) the floor area each form is drawn with (engine/build.js), as a share of the massing's estimate of it (a drum's floors), measured on Station P2 and
             //   four loop sites: the annealing weighs a settlement's floor area with them, as CS.account counts it from the forms drawn. A kind drawn as another takes that one's
             formArea: { office: { A: 1.77, B: 1.52, D: 1.65, E: 1.70, F: 1.75 }, housing: { A: 1.02, B: 1.77, E: 0.82, F: 3.08, H: 0.85, R: 1.02 }, commercial: { C: 0.98, E: 0.91, H: 1.52, I: 0.85 } },   // (16 Dec 2026, night) the six new forms measured on P2 and four loop sites
@@ -149,6 +151,40 @@
   // minimum spanning forest: edges [i, j, weight]
   function forest(n, edges) { var par = []; for (var i = 0; i < n; i++) par.push(i); function find(a) { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }
     return edges.slice().sort(function (a, b) { return a[2] - b[2]; }).filter(function (e) { var a = find(e[0]), b = find(e[1]); if (a === b) return false; par[a] = b; return true; }); }
+
+
+  // (18 Dec 2026) the sky bridges, annealed: of the candidate bridges of one use (two towers near enough, a clear span not over spanMax) the set that joins as
+  //   many towers as the candidates can, at the least cost, and the height of each. A bridge's cost: its span; the wind on it (how broadside it lies to the
+  //   prevailing wind, the wind's growth with height, less where a taller tower stands upwind of it); the sun it takes from housing (the floors of the
+  //   equinox day, 9:00 to 15:00, whose facade sees the sun through the bridge); and none through a third tower. Its heights: whole floors, from the clear
+  //   height up. Every candidate group left in more pieces than its candidates allow costs `join` a piece.
+  function bridgeAnneal(C, n, W, opt, rnd) { var nE = C.length, on = new Uint8Array(nE), hz = new Int32Array(nE), par = new Int32Array(n), e, i;
+    function find(a) { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }
+    function pieces() { for (i = 0; i < n; i++) par[i] = i; var p = n; for (e = 0; e < nE; e++) if (on[e]) { var a = find(C[e].i), b = find(C[e].k); if (a !== b) { par[a] = b; p--; } } return p; }
+    for (i = 0; i < n; i++) par[i] = i; var p0 = n; for (e = 0; e < nE; e++) { var a0 = find(C[e].i), b0 = find(C[e].k); if (a0 !== b0) { par[a0] = b0; p0--; } }
+    function cost() { var c = 0; for (e = 0; e < nE; e++) if (on[e]) c += C[e].cost[hz[e]]; return c + W.join * (pieces() - p0); }
+    opt.start.forEach(function (e0) { on[e0[0]] = 1; hz[e0[0]] = e0[1]; }); var E0 = cost(), E = E0, best = E, bOn = on.slice(), bHz = hz.slice(), steps = opt.steps, kept = 0;
+    for (var s = 0; s < steps && nE; s++) { var Tm = 0.4 * Math.pow(0.01, s / steps), x = Math.floor(rnd() * nE), o0 = on[x], h0 = hz[x];
+      if (on[x] && C[x].cost.length > 1 && rnd() < 0.45) hz[x] = (h0 + (rnd() < 0.5 ? 1 : C[x].cost.length - 1)) % C[x].cost.length; else { on[x] = 1 - on[x]; if (on[x]) hz[x] = Math.floor(rnd() * C[x].cost.length); }
+      var E1 = cost(); if (E1 <= E || rnd() < Math.exp((E - E1) / Tm)) { E = E1; kept++; if (E < best - 1e-12) { best = E; bOn = on.slice(); bHz = hz.slice(); } } else { on[x] = o0; hz[x] = h0; } }
+    on = bOn; hz = bHz; var out = []; for (e = 0; e < nE; e++) if (on[e]) out.push([e, hz[e]]); return { edges: out, E0: E0, E: best, pieces: pieces() - p0, kept: kept };
+  }
+  // the cost of one bridge at each of its heights (see bridgeAnneal)
+  function bridgeCosts(c, Z, all, env, W, spanMax) { var a = c.a, b = c.b, L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, cross = Math.abs(ux * env.WY - uy * env.WX), wd = c.w;
+    c.cross = cross; c.wind = []; c.sun = []; c.cost = []; c.z = []; c.expo = [];
+    Z.forEach(function (z) { var th = c.dep, hit = false, sh = 0, k, t;
+      for (k = 1; k <= 5; k++) { var px = a.x + (b.x - a.x) * k / 6, py = a.y + (b.y - a.y) * k / 6, cover = false;
+        for (t = 0; t < all.length; t++) { var o = all[t]; if (o === a || o === b) continue; var vx = o.x - px, vy = o.y - py;
+          if (o.top > z - th && Math.hypot(vx, vy) < o.r + wd / 2) hit = true;
+          if (!cover && o.top > z) { var al = vx * env.WX + vy * env.WY, lt = Math.abs(vx * env.WY - vy * env.WX); if (al > 0 && al < 150 && lt < o.r + 4) cover = true; } }
+        if (cover) sh++; }
+      if (hit) return;   // through a third tower: not at this height
+      var wind = cross * Math.pow(z / 10, 0.22) * (1 - 0.6 * sh / 5) * (0.5 + c.span / 60), fh = 0;
+      for (t = 0; t < all.length; t++) { var h = all[t]; if (!h.fl) continue; for (var q = 0; q < env.SUN.length; q++) { var sn = env.SUN[q], den = sn[0] * uy - sn[1] * ux; if (Math.abs(den) < 1e-6) continue;
+        var fx = h.x + sn[0] * h.r, fy = h.y + sn[1] * h.r, qx = a.x - fx, qy = a.y - fy, al2 = (qx * uy - qy * ux) / den, sp2 = (qx * sn[1] - qy * sn[0]) / den; if (al2 <= 0 || sp2 < -wd / 2 || sp2 > L + wd / 2) continue;
+        for (var f = 0; f < h.fl; f++) { var zr = (f + 0.5) * 3.6 + al2 / sn[2]; if (zr > z - th && zr < z + 0.5) fh++; } } }
+      c.z.push(z); c.expo.push(cross * Math.pow(z / 10, 0.22) * (1 - 0.6 * sh / 5)); c.wind.push(wind); c.sun.push(fh / env.SUN.length); c.cost.push(0.4 + 0.6 * c.span / spanMax + W.wind * wind + W.sun * fh / env.SUN.length + W.level * Math.abs(z - c.zr) / c.zr); });   // level: off the rule's height (the towers' sky lobbies)
+    return c.z.length > 0; }
 
   // ---- the grid of a site -----------------------------------------------------------------------------------
   function base(snap, F) {
@@ -848,9 +884,26 @@
     towersH.forEach(function (t) { drum(out, 'housing', t.x, t.y, t.ra, t.rb, t.rot, 0, t.h, 0.97, 0.3, -1, 5);
       st.housing++; if (!t.low && t.h > st.hHousing) st.hHousing = t.h; if (!t.low && t.h < st.hHousingMin) st.hHousingMin = t.h; gfa[t.cluster].housing += (t.low ? 3.6 : Math.PI) * t.ra * t.rb * Math.round(t.h / M.floorHousing); if (t.low) st.slabs = (st.slabs || 0) + 1; });   // a slab is a rounded box, not an oval
     // bridges: office to office, housing to housing; the shortest set that joins each group
+    // (18 Dec 2026) the towers as the bridges see them, and the sun and wind of the annealing
+    var BA = M.bridgeAnneal !== false, AW = (M.anneal && M.anneal.w) || DEF.mass.anneal.w, AL = (M.anneal && M.anneal.lat) || 51.5, ABr = (M.anneal && M.anneal.bearing) || 225,
+      ENV = { WX: Math.sin(ABr * Math.PI / 180), WY: Math.cos(ABr * Math.PI / 180), SUN: [-3, -1.5, 0, 1.5, 3].map(function (hh) { var L = AL * Math.PI / 180, ha = hh * 15 * Math.PI / 180, alt = Math.asin(Math.cos(L) * Math.cos(ha)), az = Math.atan2(-Math.sin(ha), -Math.sin(L) * Math.cos(ha)); return [Math.sin(az), Math.cos(az), 1 / Math.tan(alt)]; }) },
+      BWu = M.bridgeW || DEF.mass.bridgeW, BW = { wind: BWu.wind, sun: 0.1 * BWu.sun, join: 4, level: 0.3 * BWu.level }, ALL = towersO.map(function (t) { return { x: t.x, y: t.y, r: t.r, top: t.h }; }).concat(towersH.map(function (t) { return { x: t.x, y: t.y, r: Math.sqrt(t.ra * t.rb), top: t.h, fl: Math.round(t.h / M.floorHousing) }; })), nO = towersO.length;
+    st.bridgeAnneal = null; st.bridgeGlass = 0; var bA = { office: null, housing: null }, GLAZE = M.glaze >= 1.5 ? Infinity : M.glaze;   // a bridge in the wind (exposure over 0.8: broadside, high, unsheltered) is glazed; one in the lee or along the wind open
+    function bSum(C, edges) { var r = { n: edges.length, wind: 0, sun: 0, broadside: 0, span: 0, z: 0, glass: 0 }; edges.forEach(function (e) { var c = C[e[0]]; r.wind += c.expo[e[1]]; r.sun += c.sun[e[1]]; r.span += c.span; r.z += c.z[e[1]]; if (c.cross > 0.7) r.broadside++; if (c.expo[e[1]] > GLAZE) r.glass++; }); return r; }
+    // the wind on a bridge the rule placed (bridgeAnneal off), so that the glazing still follows the wind
+    function expoOf(a, b, z, wd) { var c = { a: a, b: b, span: 0, w: wd, dep: 2, zr: z }; if (bridgeCosts(c, [z], ALL, ENV, BW, M.spanMax)) return c.expo[0]; var L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return Math.abs((b.x - a.x) / L * ENV.WY - (b.y - a.y) / L * ENV.WX) * Math.pow(z / 10, 0.22); }
+    function nearest(c, z0) { var b = 0; for (var q = 1; q < c.z.length; q++) if (Math.abs(c.z[q] - z0) < Math.abs(c.z[b] - z0)) b = q; return b; }
     if (M.bridges) { var E = []; for (i = 0; i < towersO.length; i++) for (k = i + 1; k < towersO.length; k++) { var d = Math.hypot(towersO[i].x - towersO[k].x, towersO[i].y - towersO[k].y); if (d < M.officeSpan && d - towersO[i].r - towersO[k].r <= M.spanMax) E.push([i, k, d]); }
-      forest(towersO.length, E).forEach(function (e, n) { var a = towersO[e[0]], b = towersO[e[1]], zt = Math.max(M.clear + 8, [0.6, 0.42, 0.5][n % 3] * Math.min(a.h, b.h) * 0.86), sp = Math.max(0, e[2] - a.r - b.r), low = bridge(out, 'bridgeOffice', [a.x, a.y], [b.x, b.y], zt, 7, Math.max(2, Math.min(4.3, sp / 14)), 0.12, 2.5, M.clear);
-        st.bridgeOffice++; if (low < st.lowBridge) st.lowBridge = low; if (sp > st.bridgeLongest) st.bridgeLongest = sp; spans.push({ use: 'office', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp }); }); }
+      var zRule = function (a, b, n) { return Math.max(M.clear + 8, [0.6, 0.42, 0.5][n % 3] * Math.min(a.h, b.h) * 0.86); }, FO2 = forest(towersO.length, E), OB;
+      if (BA) { var CO = [], start = [], idx = {}, ruleN = {}; FO2.forEach(function (e, n) { ruleN[e[0] + ',' + e[1]] = n; }); E.forEach(function (e) { var a = towersO[e[0]], b = towersO[e[1]], sp = Math.max(0, e[2] - a.r - b.r), lo = M.clear + 8, hi = Math.max(lo, 0.6 * Math.min(a.h, b.h) * 0.86), Z = [];
+          for (var zz = lo; zz <= hi + 1e-6; zz += Math.max(M.floorOffice, (hi - lo) / 4)) Z.push(zz); if (!Z.length) Z.push(lo);
+          var c = { i: e[0], k: e[1], a: ALL[e[0]], b: ALL[e[1]], span: sp, w: 7, dep: Math.max(2, Math.min(4.3, sp / 14)), e: e, zr: zRule(a, b, ruleN[e[0] + ',' + e[1]] === undefined ? 2 : ruleN[e[0] + ',' + e[1]]) }; if (bridgeCosts(c, Z, ALL, ENV, BW, M.spanMax)) { idx[e[0] + ',' + e[1]] = CO.length; CO.push(c); } });
+        FO2.forEach(function (e, n) { var q = idx[e[0] + ',' + e[1]]; if (q !== undefined) start.push([q, nearest(CO[q], zRule(towersO[e[0]], towersO[e[1]], n))]); });
+        var rO = bridgeAnneal(CO, towersO.length, BW, { start: start, steps: 40 * CO.length + 2000 }, rng(M.seed * 31 + 7)); bA.office = { cands: CO.length, before: bSum(CO, start), after: bSum(CO, rO.edges), E0: rO.E0, E: rO.E, pieces: rO.pieces };
+        OB = rO.edges.map(function (h) { var c = CO[h[0]]; return [c.e, c.z[h[1]], c.expo[h[1]]]; });
+      } else OB = FO2.map(function (e, n) { var z = zRule(towersO[e[0]], towersO[e[1]], n); return [e, z, expoOf(ALL[e[0]], ALL[e[1]], z, 7)]; });
+      OB.forEach(function (eh) { var e = eh[0], a = towersO[e[0]], b = towersO[e[1]], zt = eh[1], sp = Math.max(0, e[2] - a.r - b.r), low = bridge(out, 'bridgeOffice', [a.x, a.y], [b.x, b.y], zt, 7, Math.max(2, Math.min(4.3, sp / 14)), 0.12, 2.5, M.clear); if (eh[2] > GLAZE) { bridge(out, 'bridgeGlazing', [a.x, a.y], [b.x, b.y], zt + 3.2, 6.2, 3.2, 0.12, 2.5, 0); bridge(out, 'bridgeRoof', [a.x, a.y], [b.x, b.y], zt + 3.5, 6.6, 0.3, 0.12, 2.5, 0); st.bridgeGlass++; }   // the glass gallery: 3.2 m of glass, a thin roof
+        st.bridgeOffice++; if (low < st.lowBridge) st.lowBridge = low; if (sp > st.bridgeLongest) st.bridgeLongest = sp; spans.push({ use: 'office', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp, expo: eh[2] == null ? null : eh[2], glass: eh[2] > GLAZE }); }); }
     var E2 = []; for (i = 0; i < towersH.length; i++) for (k = i + 1; k < towersH.length; k++) { if (towersH[i].low || towersH[k].low) continue;   // no sky bridge to a low block (under the bridges' clear height)
       d = Math.hypot(towersH[i].x - towersH[k].x, towersH[i].y - towersH[k].y); if (d < M.housingSpan) E2.push([i, k, d * (towersH[i].parcel === towersH[k].parcel ? 1 : 1.6)]); }
     var HF = forest(towersH.length, E2);
@@ -864,10 +917,20 @@
       var g0 = gi(t.x, t.y), best = -1, bd = 90 / G, cx = g0 % W, cy = (g0 / W) | 0, rr = Math.ceil(bd); if (g0 < 0) return;
       for (var yy = Math.max(0, cy - rr); yy <= Math.min(H - 1, cy + rr); yy++) for (var xx = Math.max(0, cx - rr); xx <= Math.min(W - 1, cx + rr); xx++) if (B.deck[yy * W + xx]) { var dd = Math.hypot(xx - cx, yy - cy); if (dd < bd) { bd = dd; best = yy * W + xx; } }
       if (best >= 0 && bd * G > 1) { var qx = B.ox + (best % W + 0.5) * G, qy = B.oy + (((best / W) | 0) + 0.5) * G, vl = Math.hypot(qx - t.x, qy - t.y) || 1; ribbon([t.x, t.y], [qx + (qx - t.x) / vl * 5, qy + (qy - t.y) / vl * 5], 7, 13, 0.16 * (n % 2 ? 1 : -1)); } });
-    HF.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]]; if (a.parcel === b.parcel) { ribbon([a.x, a.y], [b.x, b.y], 6, 6, 0.18); st.walkLinks++; }
-      if (!M.bridges) return; var zt = Math.max(M.clear + 3.6, Math.round(0.62 * Math.min(a.h, b.h) / M.floorHousing) * M.floorHousing); if (Math.min(a.h, b.h) < zt + 3.6) return;
-      var sp = Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - Math.sqrt(a.ra * a.rb) - Math.sqrt(b.ra * b.rb)); if (sp > M.spanMax) { st.bridgeTooLong++; return; }   // the towers of one parcel are still joined on the ground (above); only the bridge is left out
-      var low = bridge(out, 'bridgeHousing', [a.x, a.y], [b.x, b.y], zt, 5.5, Math.max(1.6, Math.min(4, sp / 15)), -0.14, 2, M.clear); if (sp > st.bridgeLongest) st.bridgeLongest = sp; st.bridgeHousing++; if (low < st.lowBridge) st.lowBridge = low; spans.push({ use: 'housing', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp }); });
+    HF.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]]; if (a.parcel === b.parcel) { ribbon([a.x, a.y], [b.x, b.y], 6, 6, 0.18); st.walkLinks++; } });
+    // the housing bridges: the rule's own (the tree of the walks above, at 0.62 of the lower tower) or, since 18 Dec 2026, annealed with the wind and the sun
+    if (M.bridges) { var zH = function (a, b) { return Math.max(M.clear + 3.6, Math.round(0.62 * Math.min(a.h, b.h) / M.floorHousing) * M.floorHousing); }, HB = [];
+      var okH = function (a, b) { return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - Math.sqrt(a.ra * a.rb) - Math.sqrt(b.ra * b.rb)); };
+      if (BA) { var CH = [], startH = [], idxH = {}; E2.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]], sp = okH(a, b); if (sp > M.spanMax) return; var lo = M.clear + 3.6, hi = Math.min(a.h, b.h) - 3.6, Z = [];
+          if (hi < lo) return; var stp = Math.max(1, Math.round((hi - lo) / M.floorHousing / 4)) * M.floorHousing; for (var zz = Math.ceil(lo / M.floorHousing) * M.floorHousing; zz <= Math.min(hi, 0.8 * Math.min(a.h, b.h)) + 1e-6; zz += stp) Z.push(zz); if (!Z.length) Z.push(Math.ceil(lo / M.floorHousing) * M.floorHousing);
+          var c = { i: e[0], k: e[1], a: ALL[nO + e[0]], b: ALL[nO + e[1]], span: sp, w: 5.5, dep: Math.max(1.6, Math.min(4, sp / 15)), e: e, zr: zH(a, b) }; if (bridgeCosts(c, Z, ALL, ENV, BW, M.spanMax)) { idxH[e[0] + ',' + e[1]] = CH.length; CH.push(c); } });
+        HF.forEach(function (e) { var q = idxH[e[0] + ',' + e[1]], a = towersH[e[0]], b = towersH[e[1]]; if (q !== undefined && Math.min(a.h, b.h) >= zH(a, b) + 3.6) startH.push([q, nearest(CH[q], zH(a, b))]); });
+        var rH = bridgeAnneal(CH, towersH.length, BW, { start: startH, steps: 40 * CH.length + 2000 }, rng(M.seed * 31 + 11)); bA.housing = { cands: CH.length, before: bSum(CH, startH), after: bSum(CH, rH.edges), E0: rH.E0, E: rH.E, pieces: rH.pieces };
+        HB = rH.edges.map(function (h) { var c = CH[h[0]]; return [c.e, c.z[h[1]], c.expo[h[1]]]; });
+      } else HF.forEach(function (e) { var a = towersH[e[0]], b = towersH[e[1]], zt = zH(a, b); if (Math.min(a.h, b.h) < zt + 3.6) return; if (okH(a, b) > M.spanMax) { st.bridgeTooLong++; return; } HB.push([e, zt, expoOf(ALL[nO + e[0]], ALL[nO + e[1]], zt, 5.5)]); });
+      HB.forEach(function (eh) { var e = eh[0], a = towersH[e[0]], b = towersH[e[1]], zt = eh[1], sp = okH(a, b);
+        var low = bridge(out, 'bridgeHousing', [a.x, a.y], [b.x, b.y], zt, 5.5, Math.max(1.6, Math.min(4, sp / 15)), -0.14, 2, M.clear); if (eh[2] > GLAZE) { bridge(out, 'bridgeGlazing', [a.x, a.y], [b.x, b.y], zt + 3.0, 4.9, 3.0, -0.14, 2, 0); bridge(out, 'bridgeRoof', [a.x, a.y], [b.x, b.y], zt + 3.3, 5.3, 0.3, -0.14, 2, 0); st.bridgeGlass++; } if (sp > st.bridgeLongest) st.bridgeLongest = sp; st.bridgeHousing++; if (low < st.lowBridge) st.lowBridge = low; spans.push({ use: 'housing', a: [a.x, a.y], b: [b.x, b.y], z: zt, span: sp, expo: eh[2] == null ? null : eh[2], glass: eh[2] > GLAZE }); }); }
+    if (BA && M.bridges) st.bridgeAnneal = bA;
     if (towersH.length) { var d0 = edt(topM, W, H), dHP = edt(hp, W, H), dRoad = edt(B.road, W, H), f = new Float32Array(N);
       if (M.meet) { for (k = 0; k < N; k++) if (!B.deck[k] && dHP[k] < M.apron && B.dDeck[k] < M.apron && d0[k] < 26) topM[k] = 1; d0 = edt(topM, W, H); }
       blur(d0, W, H, 2);
@@ -882,7 +945,7 @@
     st.court = court.length; st.courtA = court.reduce(function (a, k) { return a + U[k].a; }, 0);
     return { layers: layers, stats: st, gfa: gfa, office: towersO, housing: towersH, bridges: spans, court: court, shops: towersC, params: M, kinds: AN ? AN.kinds : null, anneal: AN ? AN.stats : null, annealState: annealState, reused: !!(AN && AN.reused) }; }
   // what the annealing depends on: the parcels, their uses and settlements, and every step-3 setting (not step 4's)
-  function annealKey(B, Pk, M) { var m = {}, k; for (k in M) if (['bridges', 'meet', 'clear', 'spanMax', 'apron', 'officeSpan', 'housingSpan'].indexOf(k) < 0) m[k] = M[k];
+  function annealKey(B, Pk, M) { var m = {}, k; for (k in M) if (['bridges', 'bridgeAnneal', 'bridgeW', 'glaze', 'meet', 'clear', 'spanMax', 'apron', 'officeSpan', 'housingSpan'].indexOf(k) < 0) m[k] = M[k];
     var a = 0; B.parcels.forEach(function (u) { a += u.a * (1 + u.x * 1e-4); }); return JSON.stringify([B.parcels.length, Math.round(a), Pk.z.join(''), Pk.own, Pk.cent.map(function (c) { return [Math.round(c.p[0]), Math.round(c.p[1])]; }), m]); }
 
   // ---- step 5: the clusters ----------------------------------------------------------------------------------
@@ -895,6 +958,6 @@
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.5', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.7.6', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
