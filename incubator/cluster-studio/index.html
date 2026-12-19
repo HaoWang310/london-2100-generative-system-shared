@@ -236,10 +236,10 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="../structure-studio/engine/structure.js"></script>
 <script src="../structure-studio/engine/deck.js"></script>
 <script src="../structure-studio/engine/tower.js"></script>
-<script src="engine/cluster.js?v=42"></script>
+<script src="engine/cluster.js?v=43"></script>
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=12"></script>
-<script src="engine/build.js?v=14"></script>
+<script src="engine/build.js?v=15"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -265,7 +265,7 @@ const LAYER = { ground: [null, '#050505', 0, 5], water: ['water', COL.water, 0, 
   parkLake: ['water', COL.water, 3, 5], parkPath: ['plant', '#D9DCDF', 3, 4], treeCrown: ['plant', '#4FA34A', 3, 4], treeTop: ['plant', '#8FD66A', 3, 4],                                                  // the parks: lake, paths, trees
   markAttr: ['mark', '#FF6A00', 1, 2], markCent: ['mark', '#FFFFFF', 1, 2],                                      // steps 1-2 · what the zoning is drawn by: the attractors with their reach, the settlement centres sized by their city land
   bridgeOffice: ['bridge', WHITE, 4, 5],   // (18 Dec 2026) the office bridges: in the engine since 0.4, missing here, so they were counted but not drawn
-  bridgeHousing: ['bridge', WHITE, 4, 5], bridgeGlazing: ['bridge', '#8FDDEE', 4, 5], bridgeRoof: ['bridge', WHITE, 4, 5], bridgeFrame: ['bridge', '#E9EDF1', 4, 5], walk: ['walk', EDGE, 4, 5], terrace1: ['walk', '#CFD3D8', 4, 5], terrace2: ['walk', '#BFC5CC', 4, 5], terrace3: ['walk', '#AEB4BB', 4, 5] };
+  bridgeHousing: ['bridge', WHITE, 4, 5], bridgeGlazing: ['bridge', '#8FDDEE', 4, 5], bridgeRoof: ['bridge', WHITE, 4, 5], bridgeFrame: ['bridge', '#E9EDF1', 4, 5], deckFill: ['structure', '#DCDEE1', 3, 5], deckFillSide: ['structure', '#C4C8CE', 3, 5], walk: ['walk', EDGE, 4, 5], terrace1: ['walk', '#CFD3D8', 4, 5], terrace2: ['walk', '#BFC5CC', 4, 5], terrace3: ['walk', '#AEB4BB', 4, 5] };
 const COURT = '#4E8F47';
 // (18 Dec 2026) step 4's sliders: five stops each, a name for every stop; the value each stop gives the engine (bridgeW wind / sun / level, glaze)
 const BSL = [['bsLevel', 'level'], ['bsGlaze', 'glaze']], BSV = { wind: [0, 0.5, 1, 2, 3], sun: [0, 0.5, 1, 2, 3], level: [0, 0.5, 1, 1.5, 3], glaze: [1.5, 1.0, 0.8, 0.6, 0.4] },
@@ -329,7 +329,7 @@ async function run(from) { if (running) { again = again < 0 ? from : Math.min(ag
     if (from <= 2) { K = CS.parks(B, Z, P.parks); GK = CS.ground(B, K.z); }
     if (from <= 4) { busy(L('生成体量和廊桥…', 'Raising the masses and the bridges…')); await tick(); M = CS.massing(B, K, P.mass, M && M.annealState);   /* (16 Dec 2026) the last annealing kept when only step 4 changed (CS.massing checks) */ busy(L('逐层生成建筑…', 'Drawing the buildings floor by floor…')); await tick(); BUILD = CSBuild.build(CS, B, K, M, { cell: PHONE ? 1.6 : 1, every: PHONE ? 2 : 1, levels: SITE && SITE.layers }); GC = CS.ground(B, K.z, M.court); }
     CLIM = null; if (ENV) climate();
-    A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa, BUILD && SITE && { glassA: BUILD.stats.land.glassA, glassLand: BUILD.stats.land.glassLand, trayA: SITE.stats.trayA || 0, floorA: SITE.stats.floorA || 0 }); GA = CS.ground(B, B.parcels.map((u, k) => 'c' + K.own[k] + (['housing', 'office', 'commercial'].includes(K.z[k]) ? 'b' : 'g'))); if (SEL5 >= A.clusters.length) SEL5 = -1; buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
+    A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa, BUILD && SITE && { glassA: BUILD.stats.land.glassA, glassLand: BUILD.stats.land.glassLand, trayA: SITE.stats.trayA || 0, floorA: SITE.stats.floorA || 0, forms: BUILD.stats.forms }); GA = CS.ground(B, B.parcels.map((u, k) => 'c' + K.own[k] + (['housing', 'office', 'commercial'].includes(K.z[k]) ? 'b' : 'g'))); if (SEL5 >= A.clusters.length) SEL5 = -1; buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
   } catch (e) { fail(e); }
   running = false; $('runBtn').disabled = false; if (again >= 0) { const f = again; again = -1; run(f); } }
 
@@ -482,7 +482,7 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   kv('kv5', [[L('总建筑面积', 'Floor space'), wan(T.gfa) + `<em>${L('容积率', 'FAR')} ${fmt(T.far, 2)} · ${L('地块上', 'on the parcels')} ${fmt(T.farLand, 2)}</em>`], [L('居民', 'Residents'), fmt(T.residents)], [L('岗位', 'Jobs'), fmt(T.jobs)], [L('岗位 / 居民', 'Jobs per resident'), fmt(T.jobsPerResident, 2)],
     [L('人口密度 · 毛', 'Density · gross'), fmt(T.density) + L(' 人/km²', ' /km²') + `<em>${L('地块上', 'on the parcels')} ${fmt(T.densityLand)}</em>`], [`<em>${L('对照 · 2021 普查', 'for comparison · 2021 census')}</em>`, `<em>${L('伦敦', 'London')} 5,598 · ${L('内伦敦', 'Inner London')} 10,662 · Tower Hamlets 15,695</em>`],
     [L('住宅建筑面积', 'Housing floor space'), wan(T.housing)], [L('办公建筑面积', 'Office floor space'), wan(T.office)], [L('商业建筑面积', 'Commercial floor space'), wan(T.commercial)], [L('种植楼板面积', 'Planted floor area'), ha(plantA) + `<em>${L('托盘和种植塔，不计入农业用地', 'trays and towers, not farmland')}</em>`],
-    [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²' + `<em>${L('建议 ≥ 8 m²', 'guideline ≥ 8 m²')}</em>`], [L('人均绿地', 'Green space a resident'), fmt(T.greenPer, 1) + ' m²' + `<em>${L('公园 + 生产性景观', 'parks + productive landscape')}</em>`], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)],
+    [L('人均公园', 'Park a resident'), fmt(T.parkPer, 1) + ' m²' + `<em>${L('建议 ≥ 8 m²', 'guideline ≥ 8 m²')}</em>`], [L('710 m 内公园够 8 m² 的居民', 'Residents with 8 m² of park within 710 m'), T.reach ? pct(T.reach.share) + `<em>${L('Fields in Trust 的算法', 'as Fields in Trust measures it')}</em>` : '—'], [L('人均绿地', 'Green space a resident'), fmt(T.greenPer, 1) + ' m²' + `<em>${L('公园 + 生产性景观', 'parks + productive landscape')}</em>`], [L('农业占地块', 'Farmland of the parcels'), pct(T.farm)],
     [L('果蔬 · 每年', 'Fruit and vegetables · a year'), fmt(T.food.t) + L(' 吨', ' t') + `<em>${L('田', 'fields')} ${fmt(T.food.by.field)} · ${L('生产性景观', 'productive landscape')} ${fmt(T.food.by.agripark)} · ${L('温室', 'glasshouses')} ${fmt(T.food.by.glass)} · ${L('托盘', 'trays')} ${fmt(T.food.by.tray)}</em>`],
     [L('够多少人吃', 'Enough for'), fmt(T.food.fed) + L(' 人', ' people') + `<em>${L('居民的', 'of the residents')} ${pct(T.food.share)} · ${L('每人每年', 'a person a year')} ${T.food.yield.eat} kg</em>`],
     [L('种植塔叶菜 · 每年', 'Leaf crops of the planting towers · a year'), fmt(T.food.leaf) + L(' 吨', ' t') + `<em>${L('另算，不计入上一行', 'apart, not in the line above')}</em>`]]);
