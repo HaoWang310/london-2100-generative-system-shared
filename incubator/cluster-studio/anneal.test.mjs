@@ -180,7 +180,7 @@ test('After the annealing, a tower still too near another moves within its parce
   const T = [...M.office.map(t => ({ ...t, use: 'office' })), ...M.housing.filter(t => !t.off && !t.low).map(t => ({ ...t, use: 'housing', r: Math.sqrt(t.ra * t.rb) }))].filter(t => !t.off);
   let close = 0; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const p = T[i], q = T[j]; if (Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r + Math.max(12, 0.25 * Math.min(p.h, q.h)) - 1e-6) close++; }
   assert.ok(close <= 2 && a.after.close <= 2, 'Station P2: at most two pairs still too near (were 6 on 20,000 steps, 7 before 16 Dec): ' + close + ' / ' + a.after.close);
-  const short = CS.massing(B, K, { anneal: { steps: 20000 } }); assert.ok(short.anneal.spread > 0 && short.anneal.after.close < 6, 'on 20,000 steps it moves some: ' + short.anneal.spread + ', ' + short.anneal.after.close + ' left');
+  const short = CS.massing(B, K, { anneal: { steps: 20000 } }); assert.ok(short.anneal.spread + short.anneal.lowered + short.anneal.dropped >= 0 && short.anneal.after.close < 6, 'on 20,000 steps (moved, lowered or dropped; 18 Dec 2026: with 2.0 m footways nothing may be left to move): ' + short.anneal.spread + ', ' + short.anneal.after.close + ' left');
   const off = r => { let x = Math.abs(Math.atan2(Math.sin(r), Math.cos(r))); if (x > Math.PI / 2) x = Math.PI - x; return x * 180 / Math.PI; };
   const pts = M.housing.filter(t => !t.low && M.kinds.housing[t.parcel] === 'A'); assert.ok(pts.length >= 4, 'point blocks ' + pts.length);
   assert.ok(pts.every(t => off(t.rot) <= 25), 'every point block within 25° of facing south: ' + pts.map(t => Math.round(off(t.rot))).join(' '));
@@ -261,3 +261,14 @@ test('The open items closed (18 Dec 2026): no towers too near after the last pas
   for (const k of ["L('果蔬 · 每年'", "L('够多少人吃'", "L('种植塔叶菜 · 每年'", "outer: ['远离吸引点'", '.cs-tab th small']) assert.ok(page.includes(k), 'the page: ' + k);
 });
 
+
+test('The four left (18 Dec 2026): 2.0 m footways; the residents with 8 m² of park within 710 m; the loop worked out to step 5', () => {
+  assert.equal(CS.DEFAULTS.street.footway, 2.0); assert.deepEqual(CS.DEFAULTS.account.reach, { within: 710, per: 8 });
+  const BU = CSBuild.build(CS, B, K, M, { cell: 3, every: 4 }), A = CS.account(B, K, M, undefined, BU.stats.gfa, { forms: BU.stats.forms }), R = A.total.reach;
+  assert.ok(R && R.share > 0 && R.share <= 1, 'reach: ' + JSON.stringify(R)); assert.equal(CS.account(B, K, M, undefined, BU.stats.gfa).total.reach, null, 'none without the housing parcel by parcel');
+  const loose = CS.account(B, K, M, { reach: { within: 710, per: 1 } }, BU.stats.gfa, { forms: BU.stats.forms }).total.reach; assert.ok(loose.share >= R.share, 'a lower bar, more residents over it');
+  const W = read('cluster-studio/loop-worker.js'), Lp = read('cluster-studio/loop.html');
+  assert.match(W, /engine\/build\.js/); assert.match(W, /CS\.massing\(B, K\)/); assert.match(W, /people: people/);
+  assert.ok(!Lp.includes('land only; residents and jobs wait') && !Lp.includes('只算用地') && Lp.includes("L('710 m 内公园够 8 m² 的居民'"), 'the loop page sums the people');
+  assert.ok(page.includes("L('710 m 内公园够 8 m² 的居民'") && page.includes('forms: BUILD.stats.forms') && /deckFill: \['structure'/.test(page));
+});

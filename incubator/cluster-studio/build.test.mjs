@@ -74,7 +74,7 @@ test('Station P2: the office terraces meet the structure at 7.2 m, and at 11.8 a
   const m = new Uint8Array(B.W * B.H); for (let c = 0; c < m.length; c++) m[c] = B.deck[c] ? 1 : 0; const dk = CS._edt(m, B.W, B.H), D2 = lvl(SITE.layers.deck2), D3 = lvl(SITE.layers.deck3);
   const meet = (Lr, lo, hi, D) => { let at = 0, away = 0, deep = 0; const a = Lr.officeRoof;
     for (let q = 0; q < a.length; q += 9) { const z = (a[q + 2] + a[q + 5] + a[q + 8]) / 3; if (z < lo || z > hi) continue; const x = (a[q] + a[q + 3] + a[q + 6]) / 3, y = (a[q + 1] + a[q + 4] + a[q + 7]) / 3, c = Math.floor((y - B.oy) / B.G) * B.W + Math.floor((x - B.ox) / B.G);
-      const ar = Math.abs((a[q + 3] - a[q]) * (a[q + 7] - a[q + 1]) - (a[q + 6] - a[q]) * (a[q + 4] - a[q + 1])) / 2; if (dk[c] <= 6 && !B.deck[c]) { if (!D || D[c] * B.G <= 12) at += ar; else away += ar; } if (B.deck[c] && [-B.W, -1, 1, B.W].every(d => B.deck[c + d])) deep += ar; }
+      const ar = Math.abs((a[q + 3] - a[q]) * (a[q + 7] - a[q + 1]) - (a[q + 6] - a[q]) * (a[q + 4] - a[q + 1])) / 2; if (dk[c] <= 6 && !B.deck[c]) { if (!D || D[c] <= 12) at += ar;   /* metres (18 Dec 2026: the engine doubled them, and so did this) */ else away += ar; } if (B.deck[c] && [-B.W, -1, 1, B.W].every(d => B.deck[c + d])) deep += ar; }
     return { at, away, deep }; };
   const w = meet(L2, 7.0, 7.5), a2 = meet(L2, 11.5, 12.1, D2), a3 = meet(L2, 16.1, 16.7, D3), b2 = meet(L, 11.5, 12.1, D2), b3 = meet(L, 16.1, 16.7, D3);
   assert.ok(w.at > 150 && w.deep < 40, '7.2 m: ' + JSON.stringify(w));
@@ -92,4 +92,15 @@ test('Station P2: farmland, productive landscape and parks have their forms, on 
     assert.ok(off / n < 0.02, k + ': ' + off + ' of ' + n + ' pieces off its own land'); }
   const off = CSBuild.build(CS, B, K, M, { cell: 1.6, every: 2, land: false }); assert.equal(off.stats.land, undefined, 'land: false draws none'); assert.ok(!off.layers.ridge || !off.layers.ridge.length);
   for (const k of Object.keys(own).concat('glasshouseWall', 'fieldStepWall')) assert.match(page, new RegExp('\\b' + k + ": \\['(plant|water)'"), 'the page draws ' + k);
+});
+
+// 18 Dec 2026 (0.8.0): where the 7.2 m slab stands back under the wider 11.8 m level, a slab carries the office terraces and the housing walks on to it
+test('Station P2: the gap between a 7.2 m surface and the structure’s real 7.2 m slab is filled, inside the structure only, never on a street or the slab itself', () => {
+  const self = {}; for (const f of ['structure-studio/engine/structure.js', 'structure-studio/engine/deck.js', 'structure-studio/engine/tower.js', 'cluster-studio/engine/site.js']) new Function('self', 'module', read(f))(self, undefined);
+  const SITE = self.CSSite.build(self.SS, CS, snap, F, P0, { tower: self.CSSite.decodeTower(JSON.parse(read('structure-studio/assets/tower-model.json'))), cell: 3, sub: 1 });
+  const R = CSBuild.build(CS, B, K, M, { cell: 1.6, every: 2, levels: SITE.layers }), a = R.layers.deckFill || [];
+  assert.ok(R.stats.infillA > 1000 && a.length, 'filled: ' + Math.round(R.stats.infillA) + ' m²'); assert.equal(CSBuild.build(CS, B, K, M, { cell: 1.6, every: 2 }).stats.infillA, 0, 'nothing without the structure’s levels');
+  let off = 0, n = 0; for (let q = 0; q < a.length; q += 9) { const z = (a[q + 2] + a[q + 5] + a[q + 8]) / 3; assert.ok(Math.abs(z - 7.2) < 0.05, 'at 7.2 m: ' + z); const x = (a[q] + a[q + 3] + a[q + 6]) / 3, y = (a[q + 1] + a[q + 4] + a[q + 7]) / 3, c = Math.floor((y - B.oy) / B.G) * B.W + Math.floor((x - B.ox) / B.G); n++; if (!B.deck[c] && ![-B.W, -1, 1, B.W].some(d => B.deck[c + d]) || B.road[c]) off++; }
+  assert.ok(off <= 0.02 * n, 'inside the structure’s band, off the streets: ' + off + ' of ' + n);
+  const src = read('cluster-studio/engine/build.js'); assert.doesNotMatch(src, /LV\['2'\]\[gi\] \* G/, 'the distances to the levels are metres (they were doubled)');
 });

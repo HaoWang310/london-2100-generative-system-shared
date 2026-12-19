@@ -71,11 +71,11 @@ html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;displ
   <div class="lp-scroll" id="scroll">
     <div class="lp-prog"><i id="prog"></i></div>
     <p class="lp-note" id="state"></p>
-    <h4 data-zh="环线合计 · 只算用地" data-en="The loop · land only"></h4>
+    <h4 data-zh="环线合计" data-en="The loop"></h4>
     <div class="lp-bar" id="totBar"></div>
     <div class="lp-key" id="key"></div>
     <div class="lp-kv" id="tot"></div>
-    <p class="lp-note" style="color:var(--l2-ink3);margin-top:10px" data-zh="居民和岗位要等第 3 步建筑体量的规则定稿再加：现在的体量办公面积偏大。" data-en="Residents and jobs come once the rules of step 3, the masses, are settled: their office floor space is too large for now."></p>
+    <p class="lp-note" style="color:var(--l2-ink3);margin-top:10px" data-zh="每块场地按分区页的默认做法算到第 5 步。果蔬不含步道边的托盘和种植塔（要场地的结构模型）。" data-en="Each site is worked out to step 5 with the zoning page’s defaults. The fruit and vegetables leave out the walkways’ trays and the planting towers (they need the site’s structure model)."></p>
     <div id="warn"></div>
     <h4 data-zh="场地" data-en="Sites"></h4>
     <div id="list"></div>
@@ -89,7 +89,7 @@ html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;displ
 </aside>
 <div class="lp-zoom"><button type="button" id="zIn" aria-label="zoom in">+</button><button type="button" id="zOut" aria-label="zoom out">−</button><button type="button" id="zFit" aria-label="fit">⤢</button></div>
 
-<script src="engine/cluster.js?v=42"></script>
+<script src="engine/cluster.js?v=43"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -136,7 +136,7 @@ async function load() {
   SITES = S; fit(); texts(); draw(); }
 
 // ---- working them out, one at a time, in the worker
-let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=3'); const snap = s.snap || (s.snap = await fetch(s.file, { cache: 'no-cache' }).then(r => r.json()));
+let W = null; const work = s => new Promise(async (res) => { if (!W) W = new Worker('loop-worker.js?v=4'); const snap = s.snap || (s.snap = await fetch(s.file, { cache: 'no-cache' }).then(r => r.json()));
   W.onmessage = e => res(e.data); W.postMessage({ id: s.key, snap, P0, stations: STATIONS, extra: s.extra || null }); });
 async function runAll() { if (busy) return; busy = true; $('runAll').disabled = true; const todo = SITES.filter(s => s.counted && !s.res); let i = 0;
   for (const s of todo) { i++; $('state').textContent = L(`正在算 ${s.name()}（${i} / ${todo.length}）…`, `Working out ${s.name()} (${i} of ${todo.length})…`); $('prog').style.width = (i - 1) / todo.length * 100 + '%';
@@ -148,21 +148,24 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
   document.querySelectorAll('[data-zh]').forEach(el => { el.textContent = el.getAttribute(LANG === 'zh' ? 'data-zh' : 'data-en'); });
   document.querySelectorAll('#langSw button').forEach(b => { const on = b.dataset.language === LANG; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
   const on = SITES.filter(s => s.counted), done = on.filter(s => s.res), left = on.length - done.length;
-  if (!busy) $('state').textContent = !SITES.length ? L('读入场地…', 'Reading the sites…') : left ? L(`${on.length} 块场地在环线上，已算 ${done.length} 块。点“全部计算”算其余的（每块几秒，在后台线程里）。`, `${on.length} sites on the loop, ${done.length} worked out. “Work them all out” does the rest (a few seconds each, off the page’s thread).`) : L(`${on.length} 块场地都已算好（结果存在这个浏览器里）。`, `All ${on.length} sites are worked out (kept in this browser).`);
+  if (!busy) $('state').textContent = !SITES.length ? L('读入场地…', 'Reading the sites…') : left ? L(`${on.length} 块场地在环线上，已算 ${done.length} 块。点“全部计算”算其余的（每块十来秒，在后台线程里）。`, `${on.length} sites on the loop, ${done.length} worked out. “Work them all out” does the rest (ten seconds or so each, off the page’s thread).`) : L(`${on.length} 块场地都已算好（结果存在这个浏览器里）。`, `All ${on.length} sites are worked out (kept in this browser).`);
   // the sum: land only
-  const T = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; let land = 0, hA = 0, noShop = 0, noPark = 0;
+  const T = { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 }; let land = 0, hA = 0, noShop = 0, noPark = 0; const PP = { res: 0, jobs: 0, park: 0, fed: 0, food: 0, reach: 0, n: 0 };
+  done.forEach(s => { const p = s.res.people; if (!p) return; PP.n++; PP.res += p.residents; PP.jobs += p.jobs; PP.park += p.park; PP.fed += p.fed; PP.food += p.food; PP.reach += (p.reach || 0) * p.residents; });
   done.forEach(s => { USE.forEach(u => { T[u] += s.res.area[u]; }); land += s.res.landA; hA += s.res.area.housing; noShop += s.res.unmet.shops * s.res.area.housing; noPark += s.res.unmet.parks * s.res.area.housing; });
   $('totBar').innerHTML = land ? USE.map(u => `<i style="width:${T[u] / land * 100}%;background:${COL[u]}"></i>`).join('') : '';
   $('key').innerHTML = USE.map(u => `<span><i style="background:${COL[u]}"></i>${L(...NAME[u])}</span>`).join('');
   $('tot').innerHTML = [[L('算好的场地', 'Sites worked out'), `${done.length} / ${on.length}`], [L('地块用地', 'Land in parcels'), ha(land)]].concat(USE.map(u => [L(...NAME[u]), land ? `${ha(T[u])}<em>${pct(T[u] / land)}</em>` : '–']))
-    .concat([[L('住宅 400 m 内有商店 · 有公园', 'Housing with shops · a park within 400 m'), hA ? `${pct(1 - noShop / hA)} · ${pct(1 - noPark / hA)}` : '–']]).map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
+    .concat([[L('住宅 400 m 内有商店 · 有公园', 'Housing with shops · a park within 400 m'), hA ? `${pct(1 - noShop / hA)} · ${pct(1 - noPark / hA)}` : '–']])
+    .concat(PP.n ? [[L('居民', 'Residents'), fmt(PP.res)], [L('岗位', 'Jobs'), fmt(PP.jobs) + `<em>${L('岗位 / 居民', 'a resident')} ${fmt(PP.res ? PP.jobs / PP.res : 0, 2)}</em>`], [L('人均公园', 'Park a resident'), fmt(PP.res ? PP.park / PP.res : 0, 1) + ' m²'],
+      [L('710 m 内公园够 8 m² 的居民', 'Residents with 8 m² of park within 710 m'), pct(PP.res ? PP.reach / PP.res : 0)], [L('果蔬够多少人吃', 'Fruit and vegetables for'), fmt(PP.fed) + L(' 人', ' people') + `<em>${L('居民的', 'of the residents')} ${pct(PP.res ? PP.fed / PP.res : 0)}</em>`]] : []).map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('');
   // sites closer than 400 m: what the 400 m rules of the two do not see of each other
   const near = []; for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const a = on[i].box, b = on[j].box; if (!a || !b) continue; const gx = Math.max(0, a[0] - b[2], b[0] - a[2]), gy = Math.max(0, a[1] - b[3], b[1] - a[3]); if (Math.hypot(gx, gy) < 400) near.push(on[i].name() + ' · ' + on[j].name()); }
   $('warn').innerHTML = near.map(t => `<p class="lp-hint">${L('相距不到 400 m：', 'Under 400 m apart: ')}${t}${L('。各自的 400 m 规则看不到对方的商店和公园。', '. Neither’s 400 m rules see the other’s shops and parks.')}</p>`).join('');
   const card = s => { const r = s.res, pl = s.place, k = KIND[pl.kind] || ['', ''], tag = s.made === 'designed' ? `<small class="designed">${L('你设计的', 'yours')}</small>` : `<small>${L('规则生成', 'made by rule')}</small>`;
     const sh = r ? `<div class="lp-bar">${USE.map(u => `<i style="width:${r.area[u] / r.landA * 100}%;background:${COL[u]}"></i>`).join('')}</div>` : '';
     const m = s.failed ? `<em>${L('没有生成：车站 2.4 km 内没有城市地块', 'Not made: no urban parcel within 2.4 km of the station')}</em>` : !s.counted && pl.onLoop ? L('同一车站已有你设计的场地：不算进合计', 'Its station has a site of yours: not in the sum') : !r ? L('还没算', 'Not worked out yet') + (s.error ? ` · <em>${s.error}</em>` : '')
-      : `${L('用地', 'land')} ${ha(r.landA)} · ${r.parcels} ${L('块地', 'parcels')} · ${r.centres} ${L('个聚落', 'settlements')}<br>${L('占比', 'shares')} ${['housing', 'public', 'office', 'commercial'].map(u => Math.round(r.target[u] * 100)).join(' / ')}${r.place.share ? '' : L('（默认）', ' (defaults)')} · ${L('误差', 'off by')} ${fmt(r.err * 100, 2)}${L(' 点', ' pt')}${r.place.small ? `<br><em>${L('用地不到 10 ha，占比只能大致做到', 'under 10 ha of land: the shares held only roughly')}</em>` : ''}${r.unmet.shops || r.unmet.parks ? `<br><em>${L('400 m 内没有商店 · 公园', 'no shops · park within 400 m')} ${pct(r.unmet.shops)} · ${pct(r.unmet.parks)}</em>` : ''}`;
+      : `${L('用地', 'land')} ${ha(r.landA)} · ${r.parcels} ${L('块地', 'parcels')} · ${r.centres} ${L('个聚落', 'settlements')}<br>${L('占比', 'shares')} ${['housing', 'public', 'office', 'commercial'].map(u => Math.round(r.target[u] * 100)).join(' / ')}${r.place.share ? '' : L('（默认）', ' (defaults)')} · ${L('误差', 'off by')} ${fmt(r.err * 100, 2)}${L(' 点', ' pt')}${r.people ? `<br>${L('居民', 'residents')} ${fmt(r.people.residents)} · ${L('岗位', 'jobs')} ${fmt(r.people.jobs)} · ${L('人均公园', 'park')} ${fmt(r.people.residents ? r.people.park / r.people.residents : 0, 1)} m²` : ''}${r.place.small ? `<br><em>${L('用地不到 10 ha，占比只能大致做到', 'under 10 ha of land: the shares held only roughly')}</em>` : ''}${r.unmet.shops || r.unmet.parks ? `<br><em>${L('400 m 内没有商店 · 公园', 'no shops · park within 400 m')} ${pct(r.unmet.shops)} · ${pct(r.unmet.parks)}</em>` : ''}`;
     return `<button type="button" class="lp-site${SEL === s ? ' on' : ''}${s.counted ? '' : ' off'}" data-key="${s.key}"><div class="h"><b>${pl.station || '–'}</b><span>${s.name()}${pl.kind ? ' · ' + k[LANG === 'zh' ? 0 : 1] : ''}${pl.dist && !pl.made ? ' · ' + fmt(pl.dist / 1000, 1) + ' km' : ''}</span>${tag}</div>${sh}<div class="m">${m}</div>${s.open ? `<a href="index.html#site=${s.open}" data-open="1">${L('在分区页打开 →', 'Open in the zoning page →')}</a>` : ''}</button>`; };
   const order = s => { const id = s.place.station || 'Z9'; return 'PAS'.indexOf(id[0]) * 100 + +id.slice(1) + (s.counted ? 0 : 0.5); };
   $('list').innerHTML = SITES.filter(s => s.place.onLoop).sort((a, b) => order(a) - order(b)).map(card).join('');
@@ -211,8 +214,8 @@ $('langSw').addEventListener('click', e => { const b = e.target.closest('button[
 // ---- export: the sum and every site (JSON), the sites, their parcels and the stations (GeoJSON), British National Grid metres
 const save = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 $('exJson').addEventListener('click', () => { const on = SITES.filter(s => s.counted && s.res); save('cluster-studio-loop.json', new Blob([JSON.stringify({ format: 'cluster-studio/loop@1', engine: CS.VERSION, crs: 'EPSG:27700', made: new Date().toISOString(),
-  note: 'land only; residents and jobs wait for the rules of the masses', sites: SITES.map(s => ({ key: s.key, station: s.place.station, kind: s.place.kind, made: s.made, counted: !!s.counted, failed: s.failed || null,
-    result: s.res ? { land_m2: Math.round(s.res.landA), parcels: s.res.parcels, centres: s.res.centres, target: s.res.target, area_m2: s.res.area, off_by: s.res.err, unmet: s.res.unmet, defaults: !s.res.place.share } : null })),
+  note: 'every site worked out to step 5 with the zoning page defaults; fruit and vegetables without the trays and planting towers', sites: SITES.map(s => ({ key: s.key, station: s.place.station, kind: s.place.kind, made: s.made, counted: !!s.counted, failed: s.failed || null,
+    result: s.res ? { land_m2: Math.round(s.res.landA), parcels: s.res.parcels, centres: s.res.centres, target: s.res.target, area_m2: s.res.area, off_by: s.res.err, unmet: s.res.unmet, defaults: !s.res.place.share, people: s.res.people || null } : null })),
   total: on.reduce((t, s) => { t.land_m2 += s.res.landA; USE.forEach(u => { t.area_m2[u] += s.res.area[u]; }); return t; }, { sites: on.length, land_m2: 0, area_m2: { farm: 0, agripark: 0, public: 0, housing: 0, commercial: 0, office: 0 } }) }, null, 1)], { type: 'application/json' })); });
 $('exGeo').addEventListener('click', () => { const F = STATIONS.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.E, s.N] }, properties: { layer: 'station', id: s.id, kind: s.kind } }));
   for (const s of SITES) { if (!s.snap || !s.counted) continue; const o = s.snap.origin, ring = r => { const c = r.map(q => [Math.round((o[0] + q[0]) * 10) / 10, Math.round((o[1] + q[1]) * 10) / 10]); c.push(c[0]); return c; };
