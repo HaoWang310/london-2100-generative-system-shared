@@ -329,7 +329,7 @@ test('Park sizes as the London Plan grades them: pocket < 0.4 ha, small 0.4–2,
 
 test('The street edge: parcels end at the footway’s outer edge, with the street and not in steps of the grid; footway, corners and verges drawn, no share changed', () => {
   const { B, Z, K } = run('station-p2'), snap = JSON.parse(read('structure-studio/assets/station-p2.snapshot.json')), FW = CS.DEFAULTS.street.footway;
-  assert.ok(FW === 1.5 && CS.DEFAULTS.street.corner === 4, 'a footway of 1.5 m (the strip the parcels were always cut back by), corners of about 4 m');
+  assert.ok(FW === 2.0 && CS.DEFAULTS.street.corner === 4, 'a footway of 2.0 m (18 Dec 2026: Manual for Streets; it was 1.5, the strip the parcels were always cut back by), corners of about 4 m');
   // the edge field is the exact distance from the carriageway along a straight stretch
   { const r = snap.roads.find(q => q.pts.length > 12 && q.grade === 'main'), a = r.pts[6], b = r.pts[7], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
     for (const off of [1, 3, 5]) { const x = (a[0] + b[0]) / 2 + nx * (r.width / 2 + off), y = (a[1] + b[1]) / 2 + ny * (r.width / 2 + off), i = Math.floor((x - B.ox) / B.G), j = Math.floor((y - B.oy) / B.G), cx = B.ox + (i + 0.5) * B.G, cy = B.oy + (j + 0.5) * B.G;

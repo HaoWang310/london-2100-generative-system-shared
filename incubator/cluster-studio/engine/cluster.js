@@ -39,7 +39,7 @@
              pocketMax: 4000, shopMax: 7500, slack: 0.008 },
     // (12 Dec 2026) the street edge as drawn: the footway between the carriageway and the parcels (as wide as the strip the parcels are cut back by,
     //   road width / 2 + 1.5 m) and the radius the carriageways of two streets are joined by at a junction
-    street: { footway: 1.5, corner: 4, lot: 2 },
+    street: { footway: 2.0, corner: 4, lot: 2 },   // (18 Dec 2026) 2.0 m: the clear width Manual for Streets asks of a street in general (1.5 m where that cannot be had; it was 1.5)
     mass: { seed: 7, sigma: 330, deckZ: 7.2, deckTop: 16.4, clear: 21, apron: 11, officeSpan: 170, housingSpan: 95, spanMax: 60,
               // (18 Dec 2026) step 4 anneals the bridges: whether (bridgeAnneal), what it weighs (bridgeW: wind, sun, level), and the wind over which a bridge is glazed (glaze; 1.5: none)
               bridgeAnneal: true, bridgeW: { wind: 1, sun: 1, level: 1 }, glaze: 0.8, bridgeHigh: true, rideW: 1.5,
@@ -54,7 +54,7 @@
             //   the end (rand 0–1), whether housing towers may be taken away or put back (count), and the weights of the energy's six terms
             kinds: { office: ['A', 'B', 'D', 'E', 'F'], housing: ['A', 'B', 'E', 'F', 'H'], commercial: ['C', 'E', 'H', 'I'] },
             anneal: { steps: 100000, rand: 0.3, count: true, lat: 51.5, bearing: 225, w: { sky: 1, sun: 2, wind: 1, gap: 3, gfa: 1, mix: 1, relief: 0.5 } } },
-    account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18, net: 0.8, yield: { field: 3, agripark: 1.5, glass: 50, tray: 3, tower: 60, eat: 149 } },   // (18 Dec 2026) net: the share of a drawn floor (its outline: cores, corridors and walls in) that is usable, as the space standards count
+    account: { m2Resident: 30, m2JobOffice: 12, m2JobShop: 18, net: 0.8, reach: { within: 710, per: 8 }, yield: { field: 3, agripark: 1.5, glass: 50, tray: 3, tower: 60, eat: 149 } },   // (18 Dec 2026) net: the share of a drawn floor (its outline: cores, corridors and walls in) that is usable, as the space standards count
     // (12 Dec 2026) the loop: a site within `reach` of one of Loop City's stations takes the shares of that station's kind; a site further away, or with
     //   less than `minLand` of parcels, keeps the defaults above. The primary stations keep the defaults (Station P2 is one).
     loop: { reach: 5000, minLand: 100000, share: { primary: { housing: 0.25, public: 0.16, office: 0.07, commercial: 0.07 },   // (16 Dec 2026) was 22 / 14 / 10 / 9: counted by the floors drawn, Station P2 had 2.1 jobs a resident and 7.4 m² of park each
@@ -1025,10 +1025,15 @@
     //   and vegetables a resident a year. grown: { glassA, glassLand, trayA, floorA } from the forms drawn; without it the fields alone
     var Y = merge(DEF.account.yield, A.yield), g0 = grown || {}, fieldA = Math.max(0, Pk.shares.area.farm - (g0.glassLand || 0)), out0 = { field: fieldA * Y.field, agripark: Pk.shares.area.agripark * Y.agripark, glass: (g0.glassA || 0) * Y.glass, tray: (g0.trayA || 0) * Y.tray };
     T.food = { t: (out0.field + out0.agripark + out0.glass + out0.tray) / 1000, by: { field: out0.field / 1000, agripark: out0.agripark / 1000, glass: out0.glass / 1000, tray: out0.tray / 1000 }, leaf: (g0.floorA || 0) * Y.tower / 1000, yield: Y };
+    // (18 Dec 2026) parks within a walk, as Fields in Trust measures them: for each home, the parks within A.reach.within (710 m, between parcel centres)
+    //   over the residents within the same reach; the share of the residents with A.reach.per (8 m²) or more. It needs the housing drawn parcel by parcel (grown.forms)
+    var RR = merge(DEF.account.reach, A.reach); T.reach = null; if (g0.forms) { var rp = new Float64Array(U.length); g0.forms.forEach(function (r) { if (r.use === 'housing' && r.parcel != null) rp[r.parcel] += r.floor * A.net / A.m2Resident; });
+      var okR = 0, allR = 0, R2 = RR.within * RR.within; U.forEach(function (u, k) { if (!rp[k]) return; var sup = 0, dem = 0; U.forEach(function (v, j) { var dx = u.x - v.x, dy = u.y - v.y; if (dx * dx + dy * dy > R2) return; if (Pk.z[j] === 'public') sup += v.a; dem += rp[j]; }); allR += rp[k]; if (dem && sup / dem >= RR.per) okR += rp[k]; });
+      T.reach = { share: allR ? okR / allR : 0, within: RR.within, per: RR.per }; }
     T.food.fed = T.food.t * 1000 / Y.eat; T.food.share = T.residents ? T.food.fed / T.residents : 0;
     T.by = by; T.massing = { office: 0, housing: 0, commercial: 0 }; Ms.gfa.forEach(function (g) { T.massing.office += g.office; T.massing.housing += g.housing; T.massing.commercial += g.commercial; });
     return { clusters: rows, total: T, params: A }; }
 
-  var API = { VERSION: '0.7.9', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
+  var API = { VERSION: '0.8.0', G: G, DEFAULTS: DEF, limits: limits, tolOf: tolOf, loopPlace: loopPlace, base: base, zone: zone, trunkAuto: trunkAuto, parks: parks, context: context, ground: ground, massing: massing, account: account, KINDS: KINDS, kindsOn: kindsOn, FOLLOW: FOLLOW, _edt: edt, _raise: raise, _sd: sdOf, _samp: samp, _forest: forest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CS = API;
 })(typeof self !== 'undefined' ? self : this);
