@@ -23,7 +23,7 @@ test('the page reads Structure Studio as it is: its engine, its defaults, its tw
   assert.ok(page.includes('<script src="../structure-studio/engine/structure.js"></script>'), 'the engine is Structure Studio’s own file, not a copy');
   assert.ok(page.includes("indexedDB.open('structureStudio', 1)") && ssPage.includes("indexedDB.open('structureStudio', 1)"), 'the same database and version');
   for (const s of ['inputs', 'snaps']) assert.ok(page.includes(`createObjectStore('${s}', { keyPath: 'id' })`) && ssPage.includes(`createObjectStore('${s}', { keyPath: 'id' })`), s + ': made the way Structure Studio makes it');
-  assert.ok(page.includes("'readonly'") && !page.includes("'readwrite'"), 'read only');
+  const rw = page.match(/transaction\([^)]*'readwrite'\)/g) || []; assert.ok(page.includes("'readonly'") && rw.length && rw.every(t => !/inputs|snaps/.test(t) && /'site', 'siteAt'/.test(t)), 'read only: only the page’s own store (clusterStudio) is written');
   assert.ok(!/localStorage\.setItem\('structureStudio/.test(page), 'nothing of Structure Studio’s is written');
 });
 
@@ -196,7 +196,7 @@ test('The trunk road pull: auto picks the most commerce on the road for the site
   assert.equal(a.tries.length, 11); assert.ok(a.tries.every(t => a.onRoad >= t.onRoad - 1e-9 || t.err > 0.008), 'the most commerce on the road among the tries that keep the shares');
   for (const r of [a, b]) { const ok = r.tries.filter(t => t.err <= 0.008), top = Math.max(...ok.map(t => t.onRoad)); assert.equal(r.trunk, ok.find(t => t.onRoad === top).trunk, 'the smallest pull with the most commerce on the road'); }
   assert.ok(a.trunk !== 0.5 || b.trunk !== 0.5, 'not a fixed value'); assert.equal(CS.trunkAuto(run('london/croydon').B, {}), null);
-  assert.ok(/id="trunkAuto"/.test(page) && /let carryNext = false, trunkAuto = true;/.test(page) && /if \(trunkAuto && !prev\) \{ const ta = CS\.trunkAuto\(B, P\.zone, P\.parks\)/.test(page), 'the page starts on auto and asks the engine'); });
+  assert.ok(/id="trunkAuto"/.test(page) && /let carryNext = false, trunkAuto = true;/.test(page) && /if \(trunkAuto && !prev\) \{ const ta = trunkAutoKept\(\(\) => CS\.trunkAuto\(B, P\.zone, P\.parks\)\)/.test(page), 'the page starts on auto and asks the engine'); });
 
 // 12 Dec 2026: the parks are laid out once, in step 1 (housing left alone among parks used to be swapped there, and the housing balanced back)
 test('Parks step: the parks of step 1 stay; it only links, opens fields and adds what the 400 m rules need', () => { const { B, Z, K: KE } = run('station-p2'), nb = B.nb, U = B.parcels, K = CS.parks(B, Z, { parkEven: 0 });   // (18 Dec 2026) without the evening of the parks between settlements, which may give a park parcel up (tested below)
@@ -440,4 +440,24 @@ test('The water’s edge is its outline (smoothed): the exact distance is 0 on i
   let cut = 0, all = 0; B.parcels.forEach(u => { if (u.dW > 12) return; const S = CS._sd(B, u); for (let k = 0; k < S.f.length; k++) { if (S.f[k] < 0.3) continue; const x = S.x0 + (k % S.w) * 2, y = S.y0 + ((k / S.w) | 0) * 2; all++; if (B.waterIx.at(x, y) > 0.9) cut++; } });
   assert.ok(all > 1000 && cut === 0, 'a waterside parcel reaches no more than 0.6 m under the water (where it is drawn over it): ' + cut + ' of ' + all);
   assert.ok(/whole\(B\.site, -0\.3, -0\.3, 'ground'\); if \(B\.waterIx\) water1\(dS, dF\);/.test(read('cluster-studio/engine/cluster.js')));
+});
+
+// (19 Dec 2026) faster loading: the site step kept in this browser, the picture drawn as each step is ready, the ground of a step coloured when it is shown
+test('the site step is kept by everything it is made from, and keeps what the later steps read of the structure', () => {
+  const key = /async function siteKey\(r, opt\) \{[\s\S]*?\n/.exec(page)[0];
+  for (const w of ['SITE_V', 'eng', 'tw', 'JSON.stringify(r.snap)', 'JSON.stringify(r.P)', 'JSON.stringify(ssDeck())', 'JSON.stringify(opt)']) assert.ok(key.includes(w), 'the key holds ' + w);
+  assert.ok(/SITE_SCRIPTS = \/\\\/engine\\\/\(structure\|deck\|tower\|cluster\|site\)\\\.js\//.test(page), 'the engine files that make the site step are in the key');
+  for (const f of ['structure', 'deck', 'tower']) assert.ok(page.includes(`<script src="../structure-studio/engine/${f}.js"></script>`), f + '.js: on the page, so in the key');
+  assert.ok(/indexedDB\.open\('clusterStudio', 1\)/.test(page) && !/indexedDB\.open\('structureStudio', [^1]/.test(page), 'its own database, not Structure Studio’s');
+  const kept = /const slimF = f => \(\{ ([^}]*) \}\)/.exec(page)[1].split(',').map(x => x.trim().split(':')[0]);
+  const reads = new Set(); for (const f of ['cluster-studio/engine/cluster.js', 'cluster-studio/engine/climate.js']) for (const q of read(f).matchAll(/\bF\.([A-Za-z_]+)/g)) reads.add(q[1]);
+  for (const r of reads) assert.ok(kept.includes(r), 'F.' + r + ' is read by a later step, so it is kept');
+  assert.ok(/SITE = CSSite\.build\(SS, CS, SNAP, Fall, r\.P/.test(page) && /F = slimF\(Fall\)/.test(page), 'the site step is drawn from the whole structure; the later steps get the same part of it, read back or grown');
+  assert.ok(/sitePut\(\{ key: SITEKEY, snap: SNAP, F, site: SITE \}\)/.test(page) && /if \(kept\) \{ SNAP = kept\.snap; F = kept\.F; SITE = kept\.site; \}/.test(page), 'what is kept is what is read back');
+});
+test('loading: the picture is drawn as each step is ready; the ground of a step is coloured when it is shown', () => {
+  assert.ok(/buildScene\(0\); await painted\(\);/.test(page) && /load && buildScene\(1\)/.test(page) && /load && buildScene\(4\)/.test(page), 'drawn after the parcels, the uses and the masses on a new site');
+  assert.ok(/m\.userData\.src === arr\) return/.test(page), 'a mesh already drawn is kept');
+  assert.ok(/groundFor = \(set, upto\) => set === 'Z' \? upto >= 1 && Z && STEP <= 1/.test(page) && /if \(groundMissing\(\)\) buildScene\(\); else show\(\);/.test(page), 'the ground for the step shown');
+  assert.ok(!/GZ = CS\.ground\(B, Z\.z\); \}/.test(page) && /GZ = null;/.test(page), 'not all four every time');
 });
