@@ -118,6 +118,26 @@ html.cstablet .cs-panel{width:300px} html.cstablet .cs-display{width:250px}
 html.l2phone .cs-panel,html.l2phone .cs-display{border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 html.l2phone .cs-key{grid-template-columns:1fr 1fr 1fr} html.l2phone .cs-key label{min-height:44px}
 html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-top:0;padding-bottom:0;display:grid;place-items:center}
+/* (23 Dec 2026) the steps played (play.js): Play over the steps, one in each card; the words and the bar over the model */
+.pl-row{display:flex;gap:8px;align-items:center;padding:4px 24px 8px} .pl-row .cs-btn{flex:1;width:auto;padding:12px 10px}
+.pl-each{all:unset;box-sizing:border-box;flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 2px 0 6px;font-size:12.5px;color:var(--l2-ink2);cursor:pointer} .pl-each i{width:34px;height:20px;border-radius:999px;border:1px solid var(--l2-bd2);box-sizing:border-box;position:relative;flex:none} .pl-each i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--l2-ink3);transition:left .15s} .pl-each.on i{background:#fff;border-color:#fff} .pl-each.on i::after{left:16px;background:#000} .pl-each span{max-width:6.5em;line-height:1.3}
+.pl-one{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;margin:0 0 10px;border:1px solid var(--l2-bd);border-radius:999px;font-size:12.5px;color:#fff;cursor:pointer} .pl-one:disabled{opacity:.4;cursor:default}
+.pl-row :focus-visible,.pl-one:focus-visible,#plBar :focus-visible{outline:2px solid #fff;outline-offset:2px}
+#plCap{position:fixed;z-index:18;left:calc(var(--l2-gap)*2 + var(--l2-w-left) + 8px);top:calc(var(--l2-gap) + 12px);display:flex;gap:18px;pointer-events:none;max-width:calc(100vw - var(--l2-w-left) - var(--l2-w-right) - 6*var(--l2-gap));text-shadow:0 0 12px #000,0 0 4px #000} #plCap::before{content:"";position:absolute;z-index:-1;left:-60px;right:-90px;top:-50px;bottom:-50px;background:radial-gradient(closest-side,rgba(0,0,0,.82),rgba(0,0,0,.6) 55%,transparent)} #plCap[hidden],#plBar[hidden]{display:none}
+#plCap b{font-size:52px;line-height:1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums} #plCap strong{display:block;font-size:22px;font-weight:600;line-height:1.2} #plCap p{margin:5px 0 0;font-size:14px;line-height:1.45;color:var(--l2-ink2)}
+#plCap dl{display:flex;flex-wrap:wrap;gap:4px 22px;margin:12px 0 0} #plCap dt{font-size:11px;color:var(--l2-ink3)} #plCap dd{margin:1px 0 0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#plBar{position:fixed;z-index:19;left:calc((100vw + var(--l2-w-left) - var(--l2-w-right))/2);bottom:calc(var(--l2-gap) + 4px);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px 10px;width:min(640px,calc(100vw - var(--l2-w-left) - var(--l2-w-right) - 4*var(--l2-gap)));box-sizing:border-box;background:rgba(0,0,0,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--l2-bd);border-radius:999px;box-shadow:var(--l2-shadow)}
+#plBar button{all:unset;box-sizing:border-box;min-width:40px;min-height:40px;padding:0 9px;display:grid;place-items:center;font-size:13px;color:#fff;cursor:pointer;white-space:nowrap;border-radius:999px} #plBar button:disabled{opacity:.35;cursor:default} #plBar [data-a=go].wide{background:#fff;color:#000;padding:0 14px;font-weight:600}
+.pl-seg{flex:1;display:flex;gap:5px;min-width:0;padding:0 6px} #plBar .pl-seg button{min-width:0;padding:0;display:flex;align-items:center} .pl-seg i{display:block;width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden} .pl-seg u{display:block;height:4px;width:0;text-decoration:none}
+html.cs-play #libBar{display:none} html.cs-show .cs-panel,html.cs-show .cs-display{display:none}
+html.cs-show #plCap{left:36px;top:32px;max-width:calc(100vw - 72px)} html.cs-show #plBar{left:50%;width:min(640px,calc(100vw - 32px))}
+@media (max-width:1100px){.pl-row{padding:4px 16px 8px} html:not(.l2phone):not(.cs-show) #plCap{left:336px;max-width:calc(100vw - 620px)} html:not(.l2phone):not(.cs-show) #plBar{left:calc(50% + 25px);width:calc(100vw - 620px)} }
+@media (max-width:1340px){html:not(.cs-show) #plBar{flex-wrap:wrap;border-radius:26px;justify-content:center} html:not(.cs-show) .pl-seg{order:-1;flex:0 0 100%} html:not(.cs-show) #plBar .pl-seg button{min-height:28px}}
+html.cstablet:not(.cs-show) #plCap{left:336px;max-width:calc(100vw - 620px)} html.cstablet:not(.cs-show) #plBar{left:calc(50% + 25px);width:calc(100vw - 620px)}
+html.l2phone .pl-row{padding:0 16px 6px} html.l2phone .pl-one{min-height:44px}
+html.l2phone #plCap,html.l2phone.cs-show #plCap{left:16px;right:16px;top:calc(env(safe-area-inset-top) + 66px);max-width:none;gap:12px} html.l2phone #plCap b{font-size:36px} html.l2phone #plCap strong{font-size:18px} html.l2phone #plCap p{font-size:13px} html.l2phone #plCap dl{gap:2px 16px;margin-top:8px} html.l2phone #plCap dd{font-size:15px}
+html.l2phone #plBar{left:8px;right:8px;width:auto;transform:none;bottom:150px;z-index:60;flex-wrap:wrap;border-radius:26px;justify-content:space-around;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.92)} html.l2phone #plBar button{min-height:44px} html.l2phone .pl-seg{order:-1;flex:0 0 100%} html.l2phone #plBar .pl-seg button{min-height:30px} 
+html.l2phone.cs-show #plBar{bottom:calc(env(safe-area-inset-bottom) + 12px)} html.l2phone.l2ph-open #plBar{display:none}
 </style>
 </head>
 <body>
@@ -211,7 +231,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
       <div class="cs-body"><p class="cs-note" data-zh="一个聚落中心和归它的地块是一个组团，画面里一个颜色。建筑面积按画出来的每层量，按 80% 算使用面积：每人 30 m² 住宅，每个岗位 12 m² 办公或 18 m² 商业。点表格里的一行看那个组团。" data-en="A settlement centre and the parcels that belong to it make a cluster, one colour in the view. The floor area is measured on the floors drawn, 80% of it counted as usable: 30 m² of housing a resident, 12 m² of offices or 18 m² of shops a job. Tap a row to see that cluster."></p>
         <div class="cs-kv" id="kv5"></div><table class="cs-tab" id="tab5"></table></div></section>
   </div>
-  <div class="cs-foot"><button type="button" class="cs-btn" id="runBtn" data-zh="重新生成" data-en="Generate again"></button></div>
+  <div class="cs-foot"><button type="button" class="cs-btn ghost" id="runBtn" data-zh="重新生成" data-en="Generate again"></button></div>
 </aside>
 
 <aside id="display" class="cs-display">
@@ -240,6 +260,7 @@ html.l2phone .cs-seg button,html.l2phone #langSw button{min-height:44px;padding-
 <script src="engine/climate.js?v=1"></script>
 <script src="engine/site.js?v=12"></script>
 <script src="engine/build.js?v=15"></script>
+<script src="play.js?v=1"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LANG_KEY = 'clusterStudio.uiLanguage';
@@ -336,9 +357,9 @@ const busy = t => { $('busy').textContent = t || ''; $('busy').classList.toggle(
 const fail = e => { busy(''); const el = $('err'); el.textContent = (e && e.message) || String(e); el.style.display = 'block'; clearTimeout(fail.t); fail.t = setTimeout(() => { el.style.display = 'none'; }, 7000); console.error(e); };
 const tick = () => new Promise(r => setTimeout(r, 30));
 const painted = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 150); });   // the frame drawn (or a moment, where frames are not drawn), then on
-let running = false, again = -1;
+let running = false, again = -1, PLAY = null;
 // from: 0 the site, 1 uses, 2 parks, 3 masses (and bridges), 4 bridges only (the annealing kept: CS.massing reuse), 5 the accounts only
-async function run(from) { if (running) { again = again < 0 ? from : Math.min(again, from); return; } running = true; $('runBtn').disabled = true;
+async function run(from) { if (PLAY) { PLAY.stop(true); PLAY.ready(false); } if (running) { again = again < 0 ? from : Math.min(again, from); return; } running = true; $('runBtn').disabled = true;
   try {
     const load = from <= 0 || !B;   // a new site: the picture is drawn as each step is ready (a change to one step keeps the last picture until it is done)
     if (load) { busy(L('读入场地…', 'Reading the site…')); await tick(); const r = await readSource($('src').value), opt = { sub: PHONE ? 1 : undefined, cell: PHONE ? 3 : 2, noBottom: PHONE }; NAME = r.name;
@@ -355,7 +376,7 @@ async function run(from) { if (running) { again = again < 0 ? from : Math.min(ag
     CLIM = null; if (ENV) climate();
     A = CS.account(B, K, M, undefined, BUILD && BUILD.stats.gfa, BUILD && SITE && { glassA: BUILD.stats.land.glassA, glassLand: BUILD.stats.land.glassLand, trayA: SITE.stats.trayA || 0, floorA: SITE.stats.floorA || 0, forms: BUILD.stats.forms }); GA = null; if (SEL5 >= A.clusters.length) SEL5 = -1; buildScene();   /* (16 Dec 2026) the accounts by the forms drawn */ texts(); busy('');
   } catch (e) { fail(e); }
-  running = false; $('runBtn').disabled = false; if (again >= 0) { const f = again; again = -1; run(f); } }
+  running = false; $('runBtn').disabled = false; if (PLAY) PLAY.ready(!!A); if (again >= 0) { const f = again; again = -1; run(f); } }
 
 // ---- drawing: three.js, z up, metres from the middle of the site -------------------------------------------------
 const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
@@ -522,12 +543,12 @@ function texts() { document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en
     [L('种植塔叶菜 · 每年', 'Leaf crops of the planting towers · a year'), fmt(T.food.leaf) + L(' 吨', ' t') + `<em>${L('另算，不计入上一行', 'apart, not in the line above')}</em>`]]);
   $('tab5').innerHTML = `<tr><th>${L('组团', 'Cluster')}</th><th>${L('地块', 'Land')}<small>ha</small></th><th>${L('农业', 'Farm')}<small>%</small></th><th>${L('居民', 'Res.')}</th><th>${L('岗位', 'Jobs')}</th><th>${L('公园/人', 'Park/res.')}<small>m²</small></th></tr>` + A.clusters.map(c => `<tr data-c="${c.id}" class="${SEL5 === c.id ? 'on' : ''}"><td><i class="cs-cdot" style="background:${CPAL[c.id % CPAL.length]}"></i>${c.id + 1}${c.tower ? `<small>${L('种植塔', 'tower')}</small>` : ''}</td><td>${fmt(c.a / 1e4, 1)}</td><td>${fmt(c.farm * 100, 0)}</td><td>${fmt(c.residents)}</td><td>${fmt(c.jobs)}</td><td class="${c.residents && c.parkPer < 8 ? 'lo' : ''}">${c.residents ? fmt(c.parkPer, 1) : '—'}</td></tr>`).join('');
  }
-function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} texts(); }
+function setLang(l) { LANG = l === 'en' ? 'en' : 'zh'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} texts(); if (PLAY) PLAY.labels(); }
 
 // ---- controls ---------------------------------------------------------------------------------------------------
 $('langSw').addEventListener('click', e => { const b = e.target.closest('button[data-language]'); if (b) setLang(b.dataset.language); });
 $('envSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ENV = b.dataset.env; if (ENV) { busy(L('算日照和风…', 'Reading the sun and the wind…')); setTimeout(() => { try { climate(); } catch (err) { fail(err); } busy(''); }, 30); } else { envMesh(); envText(); dirty = true; } });
-$('steps').addEventListener('click', e => { const h = e.target.closest('.cs-step > button'); if (!h) return; STEP = +h.parentNode.dataset.step; texts(); if (groundMissing()) buildScene(); else show(); });
+$('steps').addEventListener('click', e => { const h = e.target.closest('.cs-step > button'); if (!h) return; if (PLAY) PLAY.stop(true); STEP = +h.parentNode.dataset.step; texts(); if (groundMissing()) buildScene(); else show(); });
 $('tab5').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) pick5(+r.dataset.c); }); $('cl5').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) pick5(+b.dataset.c); });
 $('viewSeg').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (!b) return; cam.view = b.dataset.view; texts(); dirty = true; });
 $('key').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; SHOW[k] = e.target.checked; show(); });
@@ -563,13 +584,26 @@ $('exObj').addEventListener('click', () => { if (!M) return; const parts = ['# C
   save('cluster-studio.obj', new Blob(parts, { type: 'text/plain' })); });
 $('exPng').addEventListener('click', () => { renderer.render(scene, place()); canvas.toBlob(b => b && save('cluster-studio.png', b)); });
 
+// ---- the steps played (play.js, 23 Dec 2026): it draws these same meshes and changes none of the results ----------------
+const HOME = { az: cam.az, el: cam.el };
+PLAY = CSPlay.mount({ THREE, L, fmt, canvas, scene, cam, COL, GROUND, HOME, get reach() { return P.parks.reach || CS.DEFAULTS.parks.reach; }, get B() { return B; }, get Z() { return Z; }, get K() { return K; }, get M() { return M; }, get A() { return A; }, get SITE() { return SITE; }, get MESH() { return MESH; }, get CX() { return CX; }, get CY() { return CY; }, get STEP() { return STEP; },
+  ready: () => !running && !!A && !!BUILD, paint: () => { dirty = true; }, wide: () => { const s = Math.sin(HOME.az), c = Math.cos(HOME.az), e = Math.sin(HOME.el), asp = canvas.clientWidth / Math.max(1, canvas.clientHeight), show = !PHONE && document.documentElement.classList.contains('cs-show'), q = [1e9, -1e9, 1e9, -1e9];
+    for (const u of B.parcels) { const x = u.x - CX, y = u.y - CY, a = c * y - s * x, b = -c * x - s * y; q[0] = Math.min(q[0], a); q[1] = Math.max(q[1], a); q[2] = Math.min(q[2], b); q[3] = Math.max(q[3], b); }   // the site across the screen, and up it
+    if (!show) return { x: 0, y: 0, zoom: Math.min(1, asp * cam.span / 2 / (Math.max(-q[0], q[1]) + 90)) };   // the page's own view; on a narrow screen the whole site across it
+    const m = (q[0] + q[1]) / 2, n = (q[2] + q[3]) / 2; return { x: -s * m - c * n, y: c * m - s * n, zoom: Math.min(2, asp * cam.span / 2 / ((q[1] - q[0]) / 2 + 110), cam.span / 2 / ((q[3] - q[2]) / 2 * e + 190)) }; },   // the panels put away: the site as large as the screen holds it
+  compile: () => renderer.compile(scene, place()),
+  flat: () => { if (cam.view === 'plan') { cam.view = 'axo'; texts(); } if (ENV) { ENV = ''; envMesh(); envText(); } SEL5 = -1; if (PHONE && document.documentElement.classList.contains('l2ph-open')) { const f = document.querySelector('.l2ph-fold'); if (f) f.click(); } },   // the heights are not seen in plan; the reading of the sun and the wind would lie over the ground
+  prepare: () => { const s = STEP; for (const n of [1, 2, 3, 5]) { STEP = n; if (groundMissing()) buildScene(); } STEP = s; show(); },                    // the ground of every step made once, so no step waits for it
+  setStep: n => { STEP = n; texts(); show(); }, after: () => { texts(); show(); } });
+PLAY.ready(false);
+
 texts();
 loopReady.then(() => { const m = /[#&]site=([\w:]+)/.exec(location.hash || ''); texts(); if (m && SRC.some(x => x.id === m[1])) $('src').value = m[1]; run(0); });
 </script>
 <script src="../../shared/ui/phone.js?v=3"></script>
 <script>
 /* the phone: the one layout of shared/ui/phone. The process panel is the sheet along the bottom, the display panel opens from Display at the top left. */
-if (window.L2Phone && L2Phone.is && L2Phone.is()) L2Phone.init({ sheet: $('panel'), display: $('display'), lang: $('langSw'), quick: [$('runBtn')], hide: [$('csHead')],
+if (window.L2Phone && L2Phone.is && L2Phone.is()) L2Phone.init({ sheet: $('panel'), display: $('display'), lang: $('langSw'), quick: [$('playBtn'), $('runBtn')], hide: [$('csHead')],
   zh: () => LANG === 'zh', title: () => L('组团工作室', 'Cluster Studio'), status: () => A ? L(`第 ${STEP} 步 · ${NAME}`, `Step ${STEP} · ${NAME}`) : '', onChange: () => { dirty = true; libPlace(); setTimeout(libPlace, 350); } });
 </script>
 </body>
