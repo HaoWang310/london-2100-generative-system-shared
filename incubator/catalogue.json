@@ -704,6 +704,38 @@
       "owner": "HaoWang310"
     },
     {
+      "id": "lattice-farming-factory",
+      "href": "incubator/lattice-farming-factory/",
+      "cover": { "zh": "assets/catalogue/lattice-farming-factory-zh.webp", "en": "assets/catalogue/lattice-farming-factory.webp" },
+      "status": "incubating",
+      "title": { "zh": "格构农场工厂 · 农场层、高线公园与种植塔", "en": "Lattice Farming Factory · farm floors, high line and towers" },
+      "short": { "zh": "格构农场工厂", "en": "Farming Factory" },
+      "desc": {
+        "zh": "架空结构里面发生什么：平台成为玻璃后的农场层，种植行沿平台边缘偏移排布；屋顶成为公共高线公园；三个枢纽的塔基连接农场层、市集大厅和地下食品中心，托起九座种植塔。打开时有一段实时绘制的八步开场；可以逐层打开每一种节点，也可以在人眼高度行走。",
+        "en": "What happens inside the raised structure: the decks become farm floors behind glass, their rows offset from the deck edge; the roof becomes a public high line; in three hubs a shared base ties the farm floors to a market hall and a food hub below ground, and carries nine farming towers. It opens with an eight-step introduction drawn live; every kind of junction can be opened floor by floor or walked at eye height."
+      },
+      "detail": {
+        "subtitle": "London 2100 · after Structure Studio · Lattice Farming Factory · Farm Floors, High Line and Towers",
+        "sections": [
+          { "h": { "zh": "研究定位", "en": "Research position" }, "lead": { "zh": "结构里面和上面放什么", "en": "What goes inside the structure, and on top of it" },
+            "body": [ { "p": { "zh": "结构工作室给出抬高的平台网，组团工作室回答网眼里放什么；这一步回答结构本身里面放什么。所有种植行、步道和玻璃都是平台边缘的偏移线，跟着结构的曲线走，不越出平台，也不重画结构。", "en": "Structure Studio gives the raised net of decks, and Cluster Studio answers what goes into its meshes; this step answers what goes into the structure itself. Every row, walk and pane of glass is an offset of the deck edge: it follows the structure's curves, never leaves the deck, and the structure is not redrawn." } } ] },
+          { "h": { "zh": "八步开场", "en": "Eight steps" }, "lead": { "zh": "场地 → 平台 → 拉开 → 种植行 → 动线 → 玻璃 → 高线 → 枢纽", "en": "Site → decks → pulled apart → rows → ways → glass → high line → hubs" },
+            "body": [ { "list": [
+              { "zh": "**各层**：开放的地面、两层农场和作为公共高线公园的屋顶，层高 7.2 m", "en": "**Levels**: open ground, two farm floors and the roof as a public high line, 7.2 m from deck to deck" },
+              { "zh": "**种植行**：离玻璃 8 m 内用日光，更深处是避光墙后的暗架；节点里种植行绕核心筒成环", "en": "**Rows**: daylight within 8 m of the glass, dark racks behind a light-tight wall; at the junctions the rows bend into rings round one core" },
+              { "zh": "**作物**：按居民需求的比例分配，并符合光照、荷载和高度条件", "en": "**Crops**: shared out in proportion to what residents need, where light, load and height allow" },
+              { "zh": "**枢纽**：地下食品中心、开放地面、市集大厅、农场层和高线公园叠在一个塔基里，上面是 240、199、166 m 的三座塔", "en": "**Hubs**: food hub, open ground, market hall, farm floor and high line stacked in one base, with three towers of 240, 199 and 166 m on it" } ] } ] },
+          { "h": { "zh": "输入与输出", "en": "Inputs and outputs" }, "lead": { "zh": "自带数据，不读也不改其他应用", "en": "Carries its own data; reads and changes no other app" },
+            "body": [ { "list": [
+              { "zh": "**输入**：结构工作室规则在 2.4 × 1.8 km 场地上的结构网格（已导出）", "en": "**Input**: the structure's mesh on a 2.4 × 1.8 km site, exported from Structure Studio's rules" },
+              { "zh": "**输出**：在页面里看和走；可以调整作物比例，保存自己的视图", "en": "**Output**: to look at and walk through; the crop mix can be changed and your own views kept" },
+              { "zh": "**限制**：目前只有这一片场地；建议用带显卡的电脑", "en": "**Limits**: this one site for now; best on a computer with a graphics card" } ] } ] }
+        ]
+      },
+      "tags": [{ "zh": "种植工厂", "en": "Vertical farm" }, { "zh": "高线公园", "en": "High line" }, { "zh": "三维", "en": "3D" }],
+      "owner": "sawhneyshreyadesign-1602"
+    },
+    {
       "id": "special-parcel-test",
       "href": "incubator/special-parcel-test/",
       "cover": {
